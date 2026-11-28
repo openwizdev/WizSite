@@ -80,8 +80,8 @@ function committedDate(path, fallback) {
 const home = { name: 'Home', path: '/' };
 const staticPages = [
   ['/', 'Home', 'pages', '2026-11-27',
-    'OpenWiz: the open source agent factory for coding agents',
-    'OpenWiz is the open source kernel for agent factories. It runs fleets of coding agents like Claude Code and Codex on your own machines. Free, Apache-2.0.'],
+    'OpenWiz, the open source agent factory for coding agents',
+    'OpenWiz, the open source agent factory, runs fleets of coding agents like Claude Code and Codex on your own machines. Free and Apache-2.0.'],
   ['/what-is-openwiz/', 'What is OpenWiz?', 'pages', '2026-11-26',
     'What is OpenWiz?',
     'Learn how OpenWiz runs fleets of coding agents, where the agents run, how work is tracked on GitHub, and how to install it.'],
@@ -90,7 +90,7 @@ const staticPages = [
     'How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz 0.01, step by step.'],
   ['/faq/', 'FAQ', 'pages', '2026-11-28',
     'FAQ — OpenWiz',
-    'Questions about OpenWiz, the open source kernel for agent factories: what it is, what you need, where your agents run, what it costs.'],
+    'Questions about OpenWiz, the open source kernel for agent factories: what it is, what you need, where your agents run and what it costs.'],
   ['/drivers/', 'Drivers', 'pages', '2026-11-27',
     'Drivers — OpenWiz',
     'OpenWiz drivers use four commands and one test kit. See results for the shipped drivers: boat.dev, CloudRoom and your own computer or VPS.'],

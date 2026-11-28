@@ -6,8 +6,9 @@ import { readRegistry, render as renderMarket, summary as marketSummary, withMar
 import { readReach, render as renderReach, summary as reachSummary, withReach } from './scripts/reach.mjs';
 import { withDrivers } from './scripts/drivers.mjs';
 import { aboutPage, crawlerFiles, guidePage, withMetadata } from './scripts/discovery.mjs';
+import { mirrorPath, toMarkdown } from './scripts/mirrors.mjs';
 import { withCheckout } from './scripts/pricing.mjs';
-import { pageFile, siteRegistry } from './scripts/registry.mjs';
+import { pageFile, site, siteRegistry } from './scripts/registry.mjs';
 import { sitemapFiles } from './scripts/sitemap.mjs';
 
 const root = new URL('./', import.meta.url);
@@ -52,10 +53,12 @@ console.log(`Market: ${marketSummary(registry)}`);
 const reach = await readReach();
 console.log(`Reach: ${reachSummary(reach)}`);
 await rm(output, { recursive: true, force: true });
+let publicFiles = files.length;
 const put = async (name, data) => {
   const target = new URL(name, output);
   await mkdir(new URL('./', target), { recursive: true });
   await writeFile(target, data);
+  publicFiles += 1;
 };
 const names = {};
 for (const file of fonts) {
@@ -77,6 +80,7 @@ for (const file of hashed) {
 }
 let about, guide;
 const pages = [...pageRegistry.values()];
+const mirrors = new Map();
 for (const entry of pages) {
   const page = pageFile(entry.path);
   let html = await readFile(new URL(page, root), 'utf8');
@@ -97,8 +101,13 @@ for (const entry of pages) {
   if (page === 'drivers/index.html') html = withDrivers(html, registry);
   if (page === 'pricing/index.html') html = withCheckout(html);
   await put(page, html);
+  if (entry.indexable) {
+    const markdown = toMarkdown(html, new URL(entry.path, site).href);
+    mirrors.set(page, markdown);
+    await put(mirrorPath(page), markdown);
+  }
 }
-const discovery = { ...crawlerFiles(about, faq, guide), ...sitemapFiles(pageRegistry) };
+const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry) };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));
 for (const [file, source] of Object.entries(npmVendor)) await put(file, await readFile(new URL(source, root)));
@@ -106,5 +115,6 @@ for (const file of files) {
   await mkdir(new URL('./', new URL(file, output)), { recursive: true });
   await copyFile(new URL(file, root), new URL(file, output));
 }
+await (await import('./showcase/build.mjs')).buildShowcase(put);
 execFileSync('python3', ['-B', 'scripts/check.py', '--discovery-only'], { cwd: root, stdio: 'inherit' });
-console.log(`Static site: ${pages.length + fonts.length + hashed.length + files.length + Object.keys(npmVendor).length + Object.keys(discovery).length + 1} public files in dist/ (${Object.values(names).join(', ')})`);
+console.log(`Static site: ${publicFiles} public files in dist/ (${Object.values(names).join(', ')})`);
