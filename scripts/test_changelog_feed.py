@@ -26,9 +26,16 @@ class ChangelogFeed(unittest.TestCase):
         self.releases = self.root / 'changelog/releases'
         shutil.rmtree(self.releases)
         shutil.copytree(FIXTURES / 'two', self.releases)
+        self.landing = self.root / 'index.html'
+        self.set_install_switch('live')
         self.switch = self.root / 'release.json'
         self.output = self.root / 'dist'
         self.feed = self.output / FEED
+
+    def set_install_switch(self, state):
+        text, count = re.subn(r'(<div class="install-box" data-install=")[^"]+', rf'\g<1>{state}', self.landing.read_text())
+        self.assertEqual(count, 1)
+        self.landing.write_text(text)
 
     def build(self, *, succeeds=True):
         run = subprocess.run(['node', 'build.mjs'], cwd=self.root, capture_output=True, text=True, timeout=120)
@@ -81,8 +88,7 @@ class ChangelogFeed(unittest.TestCase):
                 content = entries[0].findtext('a:content', namespaces=ATOM).splitlines()
                 self.assertEqual(sum(line.startswith('- ') for line in content), 60)
                 self.assertIn('Sample chat', content)
-        landing = self.root / 'index.html'
-        landing.write_text(landing.read_text().replace('data-install="live"', 'data-install="coming-soon"'))
+        self.set_install_switch('coming-soon')
         self.build()
         feed = self.atom()
         self.assertEqual(feed.findall('a:entry', ATOM), [])
@@ -103,6 +109,24 @@ class ChangelogFeed(unittest.TestCase):
         self.build()
         self.assertEqual(self.feed.read_bytes(), previous)
         self.assertEqual(release.read_bytes(), source)
+
+    def test_invalid_release_text_and_dates_fail_before_replacing_the_feed(self):
+        self.build()
+        previous = self.feed.read_bytes()
+        release = self.releases / '0.02.json'
+        source = release.read_text()
+        for original, replacement, error in [
+            ('Two <em>', r'Two \u0000<em>', 'character forbidden in XML'),
+            ('2031-02-03', '2031-02-30', 'requires a valid release date'),
+        ]:
+            with self.subTest(error=error):
+                self.assertIn(original, source)
+                release.write_text(source.replace(original, replacement, 1))
+                self.assertIn(error, self.build(succeeds=False).stderr)
+                self.assertEqual(self.feed.read_bytes(), previous)
+        release.write_text(source)
+        self.build()
+        self.assertEqual(self.feed.read_bytes(), previous)
 
     def test_discovery_rejects_broken_atom_and_feed_metadata(self):
         self.build()
