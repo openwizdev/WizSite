@@ -266,15 +266,14 @@ function trusted() {
 
 const REAL_GIT = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
-function trustedSync(repo, env = {}) {
-  const site = siteCopy();
+function trustedSync(repo, env = {}, site = siteCopy(), keepSite = false) {
   const transport = join(repo.dir, 'transport');
   mkdirSync(transport, { recursive: true });
   writeFileSync(join(transport, 'git'), `#!/bin/sh\nfor a; do shift; [ "$a" = ${JSON.stringify(WIZMARKET)} ] && a=${JSON.stringify(repo.canonical)}; set -- "$@" "$a"; done\nexec ${JSON.stringify(REAL_GIT)} "$@"\n`, { mode: 0o755 });
   const run = spawnSync(process.execPath, [join(site, 'scripts/market-sync.mjs'), repo.work], { cwd: site, encoding: 'utf8',
     env: { ...process.env, ...env, PATH: `${transport}:${process.env.PATH}` } });
   const out = existsSync(join(site, 'market/registry.json')) ? readFileSync(join(site, 'market/registry.json'), 'utf8') : null;
-  rmSync(site, { recursive: true, force: true });
+  if (!keepSite) rmSync(site, { recursive: true, force: true });
   return { ...run, out };
 }
 
@@ -372,4 +371,62 @@ test('market-sync runs no code from the checkout and reads its commit, not its w
   assert.equal(out, atHead.replaceAll('HEAD', head), 'the snapshot is the commit\'s index, not the working tree\'s');
   assert.equal(ran.length, 1, 'the index command ran once');
   assert.ok(!ran[0].startsWith(repo.work), `the index command ran outside the checkout, not in ${ran[0]}`);
+});
+
+test('a mixed v3 index renders every category and status in the supplied driver rank order', () => {
+  const { code, stderr, html } = build(fixture('v3/index.json'));
+  assert.equal(code, 0, stderr);
+  const found = cards(html);
+  assert.equal(Object.keys(found).length, 16);
+  assert.deepEqual(Object.keys(found).filter(id => ['listed-driver', 'unverified-driver', 'verified-pinned'].includes(id)),
+    ['verified-pinned', 'listed-driver', 'unverified-driver']);
+  assert.match(found['unverified-driver'], /data-status="unverified"/);
+  assert.match(text(found['unverified-driver']), /no current receipt/);
+  assert.match(found['experimental-skill'], /data-status="experimental"/);
+  assert.match(text(found['experimental-skill']), /regression failed/);
+  assert.match(found['example-v2-driver'], /data-status="listed"/);
+  assert.ok(hrefs(found['example-driver']).includes(RECEIPT('example-driver')));
+});
+
+test('v3 rejects an unknown field, an escaped duplicate and private text inside new blocks', async () => {
+  const { parse } = await import('../scripts/market.mjs');
+  const index = fixture('v3/index.json');
+  for (const [input, reason] of [
+    [index.replace('"vendor":', '"extra": "", "vendor":'), /unknown field extra/],
+    [index.replace('"rank": 1', '"rank": 1, "ra\\u006ek": 2'), /key rank twice/],
+    [index.replace('Example vendor', 'password: synthetic-example-value'), /looks like a token/],
+    [index.replace('"listing.v3"', '"listing.v4"'), /contract is not a supported listing version/],
+  ]) {
+    assert.throws(() => parse(input), error => reason.test(error.message) && !error.message.includes('synthetic-example-value'));
+  }
+});
+
+test('a failed canonical index read preserves the registry and the same sync can retry', t => {
+  const repo = trusted();
+  const site = siteCopy();
+  t.after(() => {
+    rmSync(repo.dir, { recursive: true, force: true });
+    rmSync(site, { recursive: true, force: true });
+  });
+  const before = readFileSync(join(site, 'market/registry.json'), 'utf8');
+  repo.git('rm', '-q', 'index.out');
+  repo.git('commit', '-qm', 'missing saved index');
+  repo.git('push', '-q', repo.canonical, 'main');
+  const failed = trustedSync(repo, {}, site, true);
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.match(failed.stderr, /index (exited|failed)/);
+  assert.equal(failed.out, before);
+
+  const next = fixture('v3/index.json').replaceAll(C, 'HEAD');
+  writeFileSync(join(repo.work, 'index.out'), next);
+  repo.git('add', 'index.out');
+  repo.git('commit', '-qm', 'restore saved index');
+  repo.git('push', '-q', repo.canonical, 'main');
+  const head = repo.git('rev-parse', 'HEAD').trim();
+  const retried = trustedSync(repo, {}, site, true);
+  assert.equal(retried.status, 0, retried.stderr);
+  assert.equal(retried.out, next.replaceAll('HEAD', head));
+  const rendered = build(retried.out);
+  assert.equal(rendered.code, 0, rendered.stderr);
+  assert.ok(hrefs(cards(rendered.html)['verified-pinned']).some(href => href.includes('/blob/' + head + '/receipts/verified-pinned/')));
 });
