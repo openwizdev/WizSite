@@ -26,6 +26,7 @@ class ChangelogFeed(unittest.TestCase):
         self.releases = self.root / 'changelog/releases'
         shutil.rmtree(self.releases)
         shutil.copytree(FIXTURES / 'two', self.releases)
+        (self.root / 'changelog/stats.json').unlink()
         self.landing = self.root / 'index.html'
         self.set_install_switch('live')
         self.switch = self.root / 'release.json'

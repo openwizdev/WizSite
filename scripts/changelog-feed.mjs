@@ -1,8 +1,8 @@
-import { urlFor } from './discovery.mjs';
+import { site } from './registry.mjs';
 
 export const FEED_PATH = 'changelog/feed.xml';
-const changelog = urlFor('changelog/index.html');
-const self = urlFor(FEED_PATH);
+const changelog = new URL('changelog/', site).href;
+const self = new URL(FEED_PATH, site).href;
 const emptyUpdated = '1970-01-01T00:00:00Z';
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;', '\r': '&#13;' };
 
