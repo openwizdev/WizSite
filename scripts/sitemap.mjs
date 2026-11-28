@@ -1,20 +1,30 @@
-import { SECTIONS, SITE, urlFor } from './registry.mjs';
+import { sections, site } from './registry.mjs';
 
-const xml = text => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+const xml = (tag, entries) => [
+  '<?xml version="1.0" encoding="UTF-8"?>', `<${tag} xmlns="${namespace}">`,
+  ...entries, `</${tag}>`, '',
+].join('\n');
 
-export function sitemapFiles(entries) {
+export function sitemapFiles(registry) {
+  const bySection = new Map(sections.map(section => [section, []]));
+  for (const entry of registry.values()) {
+    for (const { path } of entry.breadcrumbs) {
+      if (path !== '/' && !registry.get(path)) throw new Error(`${entry.path}: breadcrumb page ${path} is not registered`);
+    }
+    if (entry.indexable) bySection.get(entry.section).push(entry);
+  }
   const files = {};
   const index = [];
-  for (const section of SECTIONS) {
-    const pages = entries.filter(entry => entry.indexable && entry.section === section);
-    if (pages.length === 0) continue;
-    if (pages.length > 50000) throw new Error(`the ${section} sitemap has more than 50,000 URLs`);
-    const name = `sitemap-${section}.xml`;
-    files[name] = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      ...pages.map(entry => `  <url><loc>${xml(urlFor(entry.path))}</loc><lastmod>${entry.lastmod}</lastmod></url>`), '</urlset>', ''].join('\n');
-    const newest = pages.map(entry => entry.lastmod).sort().at(-1);
-    index.push(`  <sitemap><loc>${SITE}${name}</loc><lastmod>${newest}</lastmod></sitemap>`);
+  for (const [section, entries] of bySection) {
+    if (entries.length === 0) continue;
+    const file = `sitemaps/${section}.xml`;
+    if (entries.length > 50_000) throw new Error(`The ${section} sitemap has more than 50,000 URLs`);
+    files[file] = xml('urlset', entries.map(({ path, lastmod }) =>
+      `  <url><loc>${new URL(path, site).href}</loc><lastmod>${lastmod}</lastmod></url>`));
+    const newest = entries.map(entry => entry.lastmod).sort().at(-1);
+    index.push(`  <sitemap><loc>${site}${file}</loc><lastmod>${newest}</lastmod></sitemap>`);
   }
-  files['sitemap.xml'] = ['<?xml version="1.0" encoding="UTF-8"?>', '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...index, '</sitemapindex>', ''].join('\n');
+  files['sitemap.xml'] = xml('sitemapindex', index);
   return files;
 }

@@ -1,50 +1,25 @@
-# openwiz.dev discovery contract, version 1 (`openwiz.discovery.v1`)
+# Discovery v1
 
-How a page on openwiz.dev joins search: its registry entry, the sitemaps, its breadcrumb, its Markdown copy, and the structured-data ids other pages may point at. Every page generator (the market, listing, docs and answer pages, the manifesto and the leaderboard) registers its pages here instead of keeping its own list.
-
-**Contract first** (openwizdev/OpenWiz#4067, SO1 of spec openwizdev/OpenWiz#3513). Later tickets build against this file: SO8 (answer pages), SO14 (listing and category pages), SO15 (docs pages), SO17 (share images), and SO5/SO6 (IndexNow), which read the sitemaps. The code is `scripts/registry.mjs` and `scripts/sitemap.mjs`; `scripts/check.py`'s `check_discovery` enforces it on the built `dist/`.
-
-## A registry entry
+Every page generator registers its complete batch with `registry.register(entries)` in the site build. The registry supplies page metadata, sitemap URLs and breadcrumb trails. Registration fails on a duplicate path, title or description, including among pages excluded from indexing.
 
 | Field | Rule |
 | --- | --- |
-| `path` | The built file, relative to `dist/`: `faq/index.html`, `market/<id>/index.html`. An indexable page is always `index.html` in its own folder (or the home's `index.html`), so its URL is `https://openwiz.dev/` plus the folder and ends in `/`; only a noindex page (such as `404.html`) may have another file name. Unique. |
-| `title` | Plain text, 1 to 60 characters, contains `OpenWiz`, unique across the registry. |
-| `description` | Plain text, 1 to 160 characters, unique across the registry. |
-| `section` | One of `pages`, `market`, `docs`, `answers`. It picks the page's section sitemap. |
-| `trail` | The breadcrumb from the home, as a list of `{ name, path }`, ending with the page itself; `[]` for the home. Every `path` in it is a registered or built page. |
-| `lastmod` | `YYYY-MM-DD`: the last commit that touched the page's source (`git log -1 --format=%cs`), or the source data's own date (a listing's `since`, a docs page's pinned commit date, an answer's `checked`), or the build date when neither is known. |
-| `indexable` | `true`, or `false` with `noindex` (the app and the 404). A page that is not indexable is in no sitemap, has no breadcrumb data and no Markdown copy. |
+| `path` | The unique canonical site path, starting with `/`. Directory pages end in `/` and build to an `index.html` file. A standalone HTML page uses its file path. Use the directory path for an `index.html` page. Paths use letters, digits, dots, underscores or hyphens in each segment. |
+| `title` | Unique, contains `OpenWiz`, and has at most 60 characters. |
+| `description` | Unique, nonempty, and at most 160 characters. |
+| `breadcrumbs` | Ordered `{ name, path }` entries from the home page to the page itself. The home page's trail contains only itself. Use the same names and paths in any visible breadcrumb. |
+| `section` | One of `pages`, `market`, `docs` or `answers`. Use `pages` for the general site, `market` for the market and its listings and categories, `docs` for documentation and `answers` for answer and comparison pages. |
+| `lastmod` | The last content modification date in `YYYY-MM-DD`, from Git for checked-in pages or from the source data for generated pages. |
+| `indexable` | Boolean. Indexable pages appear in their section sitemap. Other pages get a `noindex` robots tag and stay out of sitemaps. |
 
-A generator registers its pages with one call, `registry.add(entry)`, before the crawler files are written; the page's head metadata (`withMetadata`) then comes from its entry, and a page with no entry fails the build. The build refuses an entry that breaks a rule above (an impossible date included), a second entry with the same path, title or description, and, when the sitemaps are written, a trail step that names an unregistered page. The site check accepts every section sitemap the index lists and every page those sitemaps list, as long as each is a built, indexable page with its own canonical link.
+`/sitemap.xml` lists the sitemap for each section that has indexable pages. Each `/sitemaps/<section>.xml` lists its indexable canonical URLs once with their `lastmod`. `/robots.txt` points to the index. Each indexable page other than the home page gets one Schema.org `BreadcrumbList` in its HTML head using RDFa. The list uses the registry trail in order, with the page's canonical URL as the last item.
 
-## Sitemaps
+SO4 adds a Markdown copy for each indexable page. Append `.md` to the page path after dropping its trailing slash, as in `/faq.md` and `/guides/run-many-coding-agents.md`. The home page uses `/index.md`.
 
-- `https://openwiz.dev/sitemap.xml` is a **sitemap index** (`<sitemapindex>`). `robots.txt` keeps pointing at it, so search consoles keep the one URL.
-- Each section with at least one indexable page has `https://openwiz.dev/sitemap-<section>.xml`, at the site root so its directory covers every page it lists (a sitemap may only list URLs under its own directory), a `<urlset>` listing each of its indexable pages exactly once, each with its `lastmod`. The index lists each section sitemap once, with the newest `lastmod` of its pages.
-- No page is in two sections. No section sitemap lists more than 50,000 URLs.
+## Shared structured data identifiers
 
-## Breadcrumbs
+Pages may refer to these entities with `{"@id": "..."}`:
 
-Every indexable page except the home has exactly one `BreadcrumbList` JSON-LD block in its head, built from its `trail` with the home first (`OpenWiz`, `https://openwiz.dev/`), positions from 1, and the page itself last. It is a separate `<script type="application/ld+json">` block from the page's own structured data. A page that shows a visible breadcrumb shows the same names.
-
-## Markdown copies
-
-Every indexable page has a Markdown copy of its `<main>` at its URL path plus `.md` (`/faq.md`, `/guides/run-many-coding-agents.md`); the home page's copy is `/index.md`. Its head links it with `<link rel="alternate" type="text/markdown" href="...">`, `llms.txt` lists it, and `llms-full.txt` holds it (SO4, `scripts/mirrors.mjs`).
-
-## Shared structured-data ids
-
-Other pages point at these with `{ "@id": ... }` and never redefine them:
-
-| `@id` | What |
-| --- | --- |
-| `https://openwiz.dev/#organization` | OpenWiz, the organization |
-| `https://openwiz.dev/#website` | openwiz.dev |
-| `https://openwiz.dev/#software` | OpenWiz, the application (the open source agent factory) |
-| `https://openwiz.dev/#source` | The OpenWiz source code (SO2) |
-
-A listing page is `isPartOf` `#software`; a docs page, an answer page and a comparison are `about` `#software`.
-
-## Changes
-
-A new section, field or id is a new version of this file (`discovery.v2.md`), and the tickets relying on v1 are re-checked.
+- `https://openwiz.dev/#organization` identifies the OpenWiz organization.
+- `https://openwiz.dev/#software` identifies the OpenWiz application.
+- `https://openwiz.dev/#source` identifies the OpenWiz source code entity defined by SO2.
