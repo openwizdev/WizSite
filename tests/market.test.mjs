@@ -373,7 +373,9 @@ test('market-sync runs no code from the checkout and reads its commit, not its w
   assert.ok(!ran[0].startsWith(repo.work), `the index command ran outside the checkout, not in ${ran[0]}`);
 });
 
-test('a mixed v3 index renders every category and status in the supplied driver rank order', () => {
+test('a mixed v3 index renders every category and status in the supplied driver rank order', async () => {
+  const { parse } = await import('../scripts/market.mjs');
+  const index = parse(fixture('v3/index.json'));
   const { code, stderr, html } = build(fixture('v3/index.json'));
   assert.equal(code, 0, stderr);
   const found = cards(html);
@@ -386,6 +388,18 @@ test('a mixed v3 index renders every category and status in the supplied driver 
   assert.match(text(found['experimental-skill']), /regression failed/);
   assert.match(found['example-v2-driver'], /data-status="listed"/);
   assert.ok(hrefs(found['example-driver']).includes(RECEIPT('example-driver')));
+  const listed = index.listings.find(row => row.id === 'listed-driver');
+  assert.deepEqual(listed.counts, { checks_failed: 4, checks_passed: 4, factories: 2, installs: 5, updated: '2026-11-02' });
+  assert.equal(listed.success_rate, 0.5);
+  assert.deepEqual(listed.referral, { label: 'referral', url: 'https://example.com/refer', vendor: 'Example vendor' });
+  assert.equal(listed.package.asset_url, 'https://github.com/example-owner/pinned-driver/releases/download/v0.1.0/driver.tar.gz');
+
+  const verified = index.listings.find(row => row.id === 'verified-pinned');
+  [verified.rank, listed.rank] = [listed.rank, verified.rank];
+  const reversed = build(JSON.stringify(index));
+  assert.equal(reversed.code, 0, reversed.stderr);
+  const drivers = Object.keys(cards(reversed.html)).filter(id => ['listed-driver', 'unverified-driver', 'verified-pinned'].includes(id));
+  assert.deepEqual(drivers, ['listed-driver', 'verified-pinned', 'unverified-driver'], 'only the supplied rank changed');
 });
 
 test('v3 rejects an unknown field, an escaped duplicate and private text inside new blocks', async () => {
