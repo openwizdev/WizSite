@@ -157,7 +157,7 @@ class Checks(unittest.TestCase):
                 html = (ROOT / 'dist' / name).read_text()
                 head = html.split('</head>', 1)[0]
                 count = head.count('resource="https://schema.org/BreadcrumbList"')
-                if name in ('index.html', '404.html', 'app/index.html'):
+                if name in ('index.html', '404.html', 'app/index.html', 'counters/index.html'):
                     self.assertEqual(count, 0)
                     continue
                 self.assertEqual(count, 1)

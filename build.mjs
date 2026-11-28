@@ -8,6 +8,7 @@ import { readDrivers, withDrivers } from './scripts/drivers.mjs';
 import { aboutPage, crawlerFiles, guidePage, withMetadata } from './scripts/discovery.mjs';
 import { mirrorPath, toMarkdown } from './scripts/mirrors.mjs';
 import { withCheckout } from './scripts/pricing.mjs';
+import { PAGE as countersPage, readDaily, render as renderCounters, summary as countersSummary, withCounters } from './scripts/counters.mjs';
 import { pageFile, site, siteRegistry } from './scripts/registry.mjs';
 import { sitemapFiles } from './scripts/sitemap.mjs';
 
@@ -53,6 +54,8 @@ const drivers = await readDrivers();
 console.log(`Market: ${marketSummary(registry)}`);
 const reach = await readReach();
 console.log(`Reach: ${reachSummary(reach)}`);
+const counters = await readDaily();
+console.log(countersSummary(counters));
 await rm(output, { recursive: true, force: true });
 let publicFiles = files.length;
 const put = async (name, data) => {
@@ -85,7 +88,7 @@ const mirrors = new Map();
 for (const entry of pages) {
   const page = pageFile(entry.path);
   let html = await readFile(new URL(page, root), 'utf8');
-  if (page === aboutPage || page === guidePage || page === '404.html') {
+  if (page === aboutPage || page === guidePage || page === '404.html' || page === countersPage) {
     html = html.replace('<template data-slot="top-bar"></template>', () => topBar);
   }
   if (page === guidePage) guide = html;
@@ -101,6 +104,7 @@ for (const entry of pages) {
   if (page === 'market/index.html') html = withMarket(html, renderMarket(registry));
   if (page === 'drivers/index.html') html = withDrivers(html, drivers);
   if (page === 'pricing/index.html') html = withCheckout(html);
+  if (page === countersPage) html = withCounters(html, renderCounters(counters));
   await put(page, html);
   if (entry.indexable) {
     const markdown = toMarkdown(html, new URL(entry.path, site).href);
