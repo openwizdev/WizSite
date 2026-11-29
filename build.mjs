@@ -2,14 +2,17 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { installSwitch, readReleases, render, summary, withReleases } from './scripts/changelog.mjs';
+import { FEED_PATH, renderFeed } from './scripts/changelog-feed.mjs';
 import { readRegistry, render as renderMarket, summary as marketSummary, withMarket } from './scripts/market.mjs';
 import { readReach, render as renderReach, summary as reachSummary, withReach } from './scripts/reach.mjs';
-import { withDrivers } from './scripts/drivers.mjs';
+import { readDrivers, withDrivers } from './scripts/drivers.mjs';
 import { aboutPage, crawlerFiles, guidePage, withMetadata } from './scripts/discovery.mjs';
 import { mirrorPath, toMarkdown } from './scripts/mirrors.mjs';
 import { withCheckout } from './scripts/pricing.mjs';
+import { PAGE as countersPage, readDaily, render as renderCounters, summary as countersSummary, withCounters } from './scripts/counters.mjs';
 import { pageFile, site, siteRegistry } from './scripts/registry.mjs';
 import { sitemapFiles } from './scripts/sitemap.mjs';
+import { loadShareImages, withShareImage } from './scripts/og-images.mjs';
 
 const root = new URL('./', import.meta.url);
 const output = new URL('dist/', root);
@@ -47,11 +50,16 @@ const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/open
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const files = ['_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt'];
 const releases = await readReleases();
+const feed = renderFeed(releases, live);
 console.log(`Changelog releases: ${summary(releases, live)}`);
 const registry = await readRegistry();
+const drivers = await readDrivers();
 console.log(`Market: ${marketSummary(registry)}`);
 const reach = await readReach();
 console.log(`Reach: ${reachSummary(reach)}`);
+const counters = await readDaily();
+console.log(countersSummary(counters));
+const shareImages = await loadShareImages(pageRegistry);
 await rm(output, { recursive: true, force: true });
 let publicFiles = files.length;
 const put = async (name, data) => {
@@ -84,7 +92,7 @@ const mirrors = new Map();
 for (const entry of pages) {
   const page = pageFile(entry.path);
   let html = await readFile(new URL(page, root), 'utf8');
-  if (page === aboutPage || page === guidePage || page === '404.html') {
+  if (page === aboutPage || page === guidePage || page === '404.html' || page === countersPage) {
     html = html.replace('<template data-slot="top-bar"></template>', () => topBar);
   }
   if (page === guidePage) guide = html;
@@ -93,13 +101,16 @@ for (const entry of pages) {
     about = html;
   }
   html = withMetadata(page, entry, html, faq);
+  const shareImage = shareImages.get(entry.path);
+  if (shareImage) html = withShareImage(html, entry.title, shareImage.file);
   for (const [file, name] of Object.entries(names)) html = html.replaceAll(`"/${file}"`, `"/${name}"`);
   if (page !== 'app/index.html') html = withFaq(withFooter(withCta(html)));
   if (page === 'index.html') html = withReach(html, renderReach(reach, registry));
   if (page === 'changelog/index.html') html = withReleases(html, render(releases, live));
   if (page === 'market/index.html') html = withMarket(html, renderMarket(registry));
-  if (page === 'drivers/index.html') html = withDrivers(html, registry);
+  if (page === 'drivers/index.html') html = withDrivers(html, drivers);
   if (page === 'pricing/index.html') html = withCheckout(html);
+  if (page === countersPage) html = withCounters(html, renderCounters(counters));
   await put(page, html);
   if (entry.indexable) {
     const markdown = toMarkdown(html, new URL(entry.path, site).href);
@@ -107,7 +118,8 @@ for (const entry of pages) {
     await put(mirrorPath(page), markdown);
   }
 }
-const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry) };
+for (const { file, bytes } of shareImages.values()) await put(file, bytes);
+const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry), [FEED_PATH]: feed };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));
 for (const [file, source] of Object.entries(npmVendor)) await put(file, await readFile(new URL(source, root)));
