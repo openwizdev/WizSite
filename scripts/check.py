@@ -426,7 +426,10 @@ def with_cta(html):
 FONT_FINGERPRINTS = {name: fingerprint(name, (ROOT / name).read_bytes()) for name in FONT_FILES}
 FINGERPRINTS = {name: fingerprint(name, built_asset_bytes(name, FONT_FINGERPRINTS)) for name in HASHED}
 ASK_INDEX = 'ask-index.json'
-DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt'}
+CHANGELOG_FEED = 'changelog/feed.xml'
+ATOM_NS = {'a': 'http://www.w3.org/2005/Atom'}
+ATOM_TYPE = 'application/atom+xml'
+DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt', CHANGELOG_FEED}
 ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
@@ -692,6 +695,9 @@ class Page(HTMLParser):
         elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
                 and attrs.get('type') == 'text/markdown':
             self.head_field('markdown alternate', attrs.get('href'))
+        elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
+                and attrs.get('type') == ATOM_TYPE:
+            self.head_field('Atom alternate', attrs.get('href'))
         if self.in_head and tag in ('link', 'meta') and (attrs.get('about') or '').startswith('[_:breadcrumb'):
             self.breadcrumb_data.append(attrs)
         if 'id' in attrs:
@@ -1100,6 +1106,46 @@ def check_drivers_export(built):
     assert expected == built, f'export differs: {DRIVERS_PAGE}'
 
 
+def check_changelog_feed(root, page):
+    href = '/' + CHANGELOG_FEED
+    url = SITE_URL + CHANGELOG_FEED
+    assert page.head_fields.get('Atom alternate') == [href], 'changelog needs one Atom alternate in the head'
+    rules = parse_headers((root / '_headers').read_text())
+    assert match_headers(rules, href).get('content-type') == [ATOM_TYPE], 'missing or invalid changelog Atom content type'
+    try:
+        feed = ElementTree.parse(root / CHANGELOG_FEED).getroot()
+    except (ElementTree.ParseError, ValueError):
+        raise AssertionError('invalid changelog Atom XML') from None
+    assert feed.tag == '{' + ATOM_NS['a'] + '}feed', 'invalid changelog Atom namespace or root'
+
+    def text(node, path):
+        elements = node.findall(path, ATOM_NS)
+        assert len(elements) == 1 and len(elements[0]) == 0 and (elements[0].text or "").strip(), f'invalid changelog Atom {path}'
+        return elements[0].text
+
+    assert text(feed, 'a:id') == url, 'invalid changelog Atom feed id'
+    text(feed, 'a:title')
+    text(feed, 'a:author/a:name')
+    assert [link.get('href') for link in feed.findall("a:link[@rel='self']", ATOM_NS)] == [url], 'invalid changelog Atom self link'
+    dates, ids = [], set()
+    for entry in feed.findall('a:entry', ATOM_NS):
+        text(entry, 'a:title')
+        stamp = text(entry, 'a:updated')
+        assert re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T00:00:00Z', stamp), 'invalid changelog Atom entry date'
+        date.fromisoformat(stamp[:10])
+        dates.append(stamp)
+        notes = text(entry, 'a:id')
+        assert re.fullmatch(r'https://github\.com/openwizdev/OpenWiz/releases/tag/v[0-9]+\.[0-9]+\.[0-9]+', notes) and notes not in ids, \
+            'changelog Atom entry ids must identify distinct releases'
+        ids.add(notes)
+        assert [link.get('href') for link in entry.findall("a:link[@rel='alternate']", ATOM_NS)] == [notes], \
+            'changelog Atom link must point to the release notes'
+        text(entry, 'a:summary')
+        text(entry, 'a:content')
+        assert entry.find('a:content', ATOM_NS).get('type') == 'text', 'changelog Atom content must be plain text'
+    assert text(feed, 'a:updated') == max(dates, default='1970-01-01T00:00:00Z'), 'invalid changelog Atom feed date'
+
+
 @cache
 def discovery_registry():
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
@@ -1295,6 +1341,7 @@ def check_discovery(root, pages):
     assert skill.startswith('---\nname: install-openwiz\n'), 'invalid SKILL.md'
     urls = [urljoin(SITE_URL, entry['path']) for entry in registry.values() if entry['indexable']]
     check_mirrors(root, pages, urls, brief, full)
+    check_changelog_feed(root, pages['changelog/index.html'])
 
 
 def check_mirrors(root, pages, urls, brief, full):
