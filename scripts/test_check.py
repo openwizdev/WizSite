@@ -12,6 +12,8 @@ from xml.etree import ElementTree
 
 import re
 
+from check import SHARE_IMAGES, SHARE_IMAGE_PINS
+
 from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
 
 REMOVED_ART = (
@@ -251,8 +253,15 @@ class Checks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
             shutil.copytree(ROOT / 'dist', root)
+            card_source = Path(temp) / 'cards'
+            for asset in ('brand/og/card.js', 'brand/og.png', 'fonts/Geist-var.woff2'):
+                target = card_source / asset
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / asset, target)
             fixture = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+                import { pathToFileURL } from 'node:url';
                 import { withMetadata } from './scripts/discovery.mjs';
+                import { loadShareImages, regenerateShareImages, withShareImage } from './scripts/og-images.mjs';
                 import { siteRegistry } from './scripts/registry.mjs';
                 import { sitemapFiles } from './scripts/sitemap.mjs';
                 const path = '/docs/example/';
@@ -263,12 +272,21 @@ class Checks(unittest.TestCase):
                 };
                 const registry = siteRegistry();
                 registry.register([entry]);
-                const html = withMetadata('docs/example/index.html', entry,
-                  '<head><meta property="og:image" content="https://openwiz.dev/brand/og.png">'
-                  + '<template data-slot="page-metadata"></template></head><main><h1 id="example">Example</h1></main>');
-                console.log(JSON.stringify({ entry, html, sitemaps: sitemapFiles(registry) }));
-            """], cwd=ROOT, text=True))
+                const cardRegistry = new Map([[path, entry]]);
+                const base = pathToFileURL(process.argv[1] + '/');
+                await regenerateShareImages(cardRegistry, base);
+                const { file } = (await loadShareImages(cardRegistry, base)).get(path);
+                const metadata = withMetadata('docs/example/index.html', entry,
+                  '<head><template data-slot="page-metadata"></template></head><main><h1 id="example">Example</h1></main>');
+                const html = withShareImage(metadata, entry.title, file);
+                console.log(JSON.stringify({ entry, html, file, sitemaps: sitemapFiles(registry) }));
+            """, str(card_source)], cwd=ROOT, text=True, timeout=120))
             name = 'docs/example/index.html'
+            card = fixture['file']
+            card_bytes = (card_source / card).read_bytes()
+            card_hash = sha256(card_bytes).hexdigest()
+            (root / card).parent.mkdir(parents=True)
+            (root / card).write_bytes(card_bytes)
             page = root / name
             page.parent.mkdir(parents=True)
             page.write_text(fixture['html'])
@@ -282,7 +300,9 @@ class Checks(unittest.TestCase):
             registry = {**discovery_registry(), name: fixture['entry']}
             source = root / 'faq/index.html'
             original = source.read_text()
-            with mock.patch('check.discovery_registry', return_value=registry):
+            with (mock.patch('check.discovery_registry', return_value=registry),
+                  mock.patch.dict(SHARE_IMAGES, {name: (card, card_hash)}),
+                  mock.patch.dict(SHARE_IMAGE_PINS, {card: card_hash})):
                 main = '<main id="main" class="faq-main">'
                 source.write_text(original.replace(main, main + '<a href="/docs/example/#example">Example</a>'))
                 check_site(root)
@@ -1803,6 +1823,23 @@ echo <name>
                 with self.assertRaisesRegex(AssertionError, error):
                     check_site(root)
 
+    def test_share_images(self):
+        for key, attr, wrong in (
+            ('og:image', 'property', Page((ROOT / 'dist/faq/index.html').read_text()).head_fields['og:image'][0]),
+            ('twitter:image', 'name', 'https://openwiz.dev/brand/og.png?v=2'),
+            ('og:image:alt', 'property', 'Wrong title'),
+        ):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                landing = root / 'index.html'
+                html, count = re.subn(fr'<meta {attr}="{re.escape(key)}" content="[^"]+">',
+                                      f'<meta {attr}="{key}" content="{wrong}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
+                with self.assertRaisesRegex(AssertionError, f'missing or invalid {re.escape(key)}'):
+                    check_site(root)
+
     def test_logo_pack(self):
         logo = (ROOT / 'brand/openwiz-lockup.svg').read_bytes()
         for name in ('favicon.svg', 'brand/openwiz-lockup.svg'):
@@ -1823,7 +1860,10 @@ echo <name>
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
                 landing = root / 'index.html'
-                landing.write_text(landing.read_text().replace('content="https://openwiz.dev/brand/og.png?v=2"', f'content="{new}"', 1))
+                html, count = re.subn(r'<meta property="og:image" content="[^"]+">',
+                                      f'<meta property="og:image" content="{new}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
                 with self.assertRaises(AssertionError):
                     check_site(root)
         with tempfile.TemporaryDirectory() as temp:
