@@ -2,15 +2,20 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { installSwitch, readReleases, render, summary, withReleases } from './scripts/changelog.mjs';
+import { FEED_PATH, renderFeed } from './scripts/changelog-feed.mjs';
 import { readRegistry, render as renderMarket, summary as marketSummary, withMarket } from './scripts/market.mjs';
 import { readReach, render as renderReach, summary as reachSummary, withReach } from './scripts/reach.mjs';
-import { withDrivers } from './scripts/drivers.mjs';
-import { aboutPage, crawlerFiles, guidePage, pages, urlFor, withMetadata } from './scripts/discovery.mjs';
+import { readDrivers, withDrivers } from './scripts/drivers.mjs';
+import { aboutPage, crawlerFiles, guidePage, withMetadata } from './scripts/discovery.mjs';
 import { mirrorPath, toMarkdown } from './scripts/mirrors.mjs';
 import { withCheckout } from './scripts/pricing.mjs';
+import { PAGE as countersPage, readDaily, render as renderCounters, summary as countersSummary, withCounters } from './scripts/counters.mjs';
+import { pageFile, site, siteRegistry } from './scripts/registry.mjs';
+import { sitemapFiles } from './scripts/sitemap.mjs';
 
 const root = new URL('./', import.meta.url);
 const output = new URL('dist/', root);
+const pageRegistry = siteRegistry();
 const vendor = ['vendor/gsap-3.15.1.min.js', 'vendor/GSAP-LICENSE.txt', 'vendor/LOBE-ICONS-LICENSE.txt', 'vendor/LUCIDE-LICENSE.txt'];
 const art = (await readdir(new URL('art/', root))).filter(name => /\.(webp|avif)$/.test(name)).sort().map(name => `art/${name}`);
 const driverLogos = ['drivers/logos/boat-dev.svg', 'drivers/logos/cloudroom.png', 'drivers/logos/monitor.svg', 'drivers/logos/amp.svg', 'drivers/logos/antigravity.svg', 'drivers/logos/augment.svg', 'drivers/logos/capy.svg', 'drivers/logos/cline.svg', 'drivers/logos/conductor.svg', 'drivers/logos/crush.png', 'drivers/logos/cursor.svg', 'drivers/logos/devin.svg', 'drivers/logos/factory.svg', 'drivers/logos/gemini-cli.svg', 'drivers/logos/goose.png', 'drivers/logos/hermes.png', 'drivers/logos/kilo-code.svg', 'drivers/logos/kimi-code.svg', 'drivers/logos/kiro.svg', 'drivers/logos/ona.svg', 'drivers/logos/openclaw.svg', 'drivers/logos/opencode.svg', 'drivers/logos/openhands.svg', 'drivers/logos/pane.svg', 'drivers/logos/pi.svg', 'drivers/logos/qwen-code.svg', 'drivers/logos/sculptor.svg', 'drivers/logos/tembo.svg', 'drivers/logos/warp.svg'];
@@ -44,16 +49,22 @@ const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/open
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const files = ['_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt'];
 const releases = await readReleases();
+const feed = renderFeed(releases, live);
 console.log(`Changelog releases: ${summary(releases, live)}`);
 const registry = await readRegistry();
+const drivers = await readDrivers();
 console.log(`Market: ${marketSummary(registry)}`);
 const reach = await readReach();
 console.log(`Reach: ${reachSummary(reach)}`);
+const counters = await readDaily();
+console.log(countersSummary(counters));
 await rm(output, { recursive: true, force: true });
+let publicFiles = files.length;
 const put = async (name, data) => {
   const target = new URL(name, output);
   await mkdir(new URL('./', target), { recursive: true });
   await writeFile(target, data);
+  publicFiles += 1;
 };
 const names = {};
 for (const file of fonts) {
@@ -74,10 +85,12 @@ for (const file of hashed) {
   await put(names[file], data);
 }
 let about, guide;
+const pages = [...pageRegistry.values()];
 const mirrors = new Map();
-for (const [page, [, , robots]] of Object.entries(pages)) {
+for (const entry of pages) {
+  const page = pageFile(entry.path);
   let html = await readFile(new URL(page, root), 'utf8');
-  if (page === aboutPage || page === guidePage || page === '404.html') {
+  if (page === aboutPage || page === guidePage || page === '404.html' || page === countersPage) {
     html = html.replace('<template data-slot="top-bar"></template>', () => topBar);
   }
   if (page === guidePage) guide = html;
@@ -85,22 +98,23 @@ for (const [page, [, , robots]] of Object.entries(pages)) {
     html = html.replace('<template data-slot="install-instructions"></template>', `<p>${install}</p>`);
     about = html;
   }
-  html = withMetadata(page, html, faq);
+  html = withMetadata(page, entry, html, faq);
   for (const [file, name] of Object.entries(names)) html = html.replaceAll(`"/${file}"`, `"/${name}"`);
   if (page !== 'app/index.html') html = withFaq(withFooter(withCta(html)));
   if (page === 'index.html') html = withReach(html, renderReach(reach, registry));
   if (page === 'changelog/index.html') html = withReleases(html, render(releases, live));
   if (page === 'market/index.html') html = withMarket(html, renderMarket(registry));
-  if (page === 'drivers/index.html') html = withDrivers(html, registry);
+  if (page === 'drivers/index.html') html = withDrivers(html, drivers);
   if (page === 'pricing/index.html') html = withCheckout(html);
+  if (page === countersPage) html = withCounters(html, renderCounters(counters));
   await put(page, html);
-  if (!robots) {
-    const markdown = toMarkdown(html, urlFor(page));
+  if (entry.indexable) {
+    const markdown = toMarkdown(html, new URL(entry.path, site).href);
     mirrors.set(page, markdown);
     await put(mirrorPath(page), markdown);
   }
 }
-const discovery = crawlerFiles(about, guide, mirrors);
+const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry), [FEED_PATH]: feed };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));
 for (const [file, source] of Object.entries(npmVendor)) await put(file, await readFile(new URL(source, root)));
@@ -108,5 +122,6 @@ for (const file of files) {
   await mkdir(new URL('./', new URL(file, output)), { recursive: true });
   await copyFile(new URL(file, root), new URL(file, output));
 }
+await (await import('./showcase/build.mjs')).buildShowcase(put);
 execFileSync('python3', ['-B', 'scripts/check.py', '--discovery-only'], { cwd: root, stdio: 'inherit' });
-console.log(`Static site: ${Object.keys(pages).length + fonts.length + hashed.length + files.length + Object.keys(npmVendor).length + Object.keys(discovery).length + mirrors.size + 1} public files in dist/ (${Object.values(names).join(', ')})`);
+console.log(`Static site: ${publicFiles} public files in dist/ (${Object.values(names).join(', ')})`);
