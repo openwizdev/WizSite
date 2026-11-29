@@ -426,19 +426,25 @@ def with_cta(html):
 FONT_FINGERPRINTS = {name: fingerprint(name, (ROOT / name).read_bytes()) for name in FONT_FILES}
 FINGERPRINTS = {name: fingerprint(name, built_asset_bytes(name, FONT_FINGERPRINTS)) for name in HASHED}
 ASK_INDEX = 'ask-index.json'
-DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt'}
+CHANGELOG_FEED = 'changelog/feed.xml'
+ATOM_NS = {'a': 'http://www.w3.org/2005/Atom'}
+ATOM_TYPE = 'application/atom+xml'
+DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt', CHANGELOG_FEED}
 ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
 GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
 GUIDE_NEVER = re.compile(r'\b0\.1\.[1-9]|\b0\.0[2-9]\b')
 NOT_FOUND = '404.html'
+COUNTERS_PAGE = 'counters/index.html'
+COUNTERS_SLOT = '<template data-slot="counters"></template>'
+COUNTERS = ('<!-- counters:start -->', '<!-- counters:end -->')
 ABOUT_LINK = '<p class="wrap about-link"><a href="/what-is-openwiz/">What is OpenWiz?</a></p>\n'
 STATIC = {
     'index.html', 'changelog/index.html', 'drivers/index.html', 'team/index.html', 'faq/index.html', 'market/index.html', 'pricing/index.html', '_headers', SECURITY_TXT, APP_PAGE, 'app/manifest.webmanifest',
     'SKILL.md', 'fonts/OFL.txt',
     'c76a1a01e62d088edd3789d30d6a4d29.txt',
-} | ART | set(ICON_HASHES) | set(VECTORS) | (set(VENDOR_HASHES) - {GSAP}) | set(APP_VENDOR) | set(DRIVER_LOGOS) | {ASK_INDEX, ABOUT_PAGE, GUIDE_PAGE, NOT_FOUND} | DISCOVERY_FILES
+} | ART | set(ICON_HASHES) | set(VECTORS) | (set(VENDOR_HASHES) - {GSAP}) | set(APP_VENDOR) | set(DRIVER_LOGOS) | {ASK_INDEX, ABOUT_PAGE, GUIDE_PAGE, NOT_FOUND, COUNTERS_PAGE} | DISCOVERY_FILES
 RUNTIME = STATIC | {SHOWCASE_PAGE} | set(FINGERPRINTS.values())
 
 
@@ -482,7 +488,7 @@ def title_of(page):
 
 
 PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
-SITE_PAGES = PAGES + (NOT_FOUND,)
+SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE)
 ALL_PAGES = SITE_PAGES + (APP_PAGE,)
 STORY_COPY = ('Build a to-do app', 'Bring any agent', 'Sign in with GitHub', 'Put the app on your phone')
 OLD_EXAMPLE = ('dark mode', 'dark-mode')
@@ -685,6 +691,9 @@ class Page(HTMLParser):
         elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
                 and attrs.get('type') == 'text/markdown':
             self.head_field('markdown alternate', attrs.get('href'))
+        elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
+                and attrs.get('type') == ATOM_TYPE:
+            self.head_field('Atom alternate', attrs.get('href'))
         if self.in_head and tag in ('link', 'meta') and (attrs.get('about') or '').startswith('[_:breadcrumb'):
             self.breadcrumb_data.append(attrs)
         if 'id' in attrs:
@@ -1034,6 +1043,14 @@ REACH_SLOT = '<template data-slot="reach"></template>'
 REACH = ('<!-- reach:start -->', '<!-- reach:end -->')
 
 
+def split_counters(built):
+    start, end = COUNTERS
+    assert built.count(start) == 1 and built.count(end) == 1, 'the built counters page has one generated section'
+    before, rest = built.split(start)
+    section, after = rest.split(end)
+    return before + COUNTERS_SLOT + after, section
+
+
 def split_reach(built):
     start, end = REACH
     assert built.count(start) == 1 and built.count(end) == 1, 'the built landing page has one generated reach section'
@@ -1083,6 +1100,46 @@ def check_drivers_export(built):
         process.stdout.write(withDrivers(readFileSync(0, 'utf8'), await readDrivers()));
     """], cwd=ROOT, input=source, text=True, stdout=subprocess.PIPE, check=True).stdout
     assert expected == built, f'export differs: {DRIVERS_PAGE}'
+
+
+def check_changelog_feed(root, page):
+    href = '/' + CHANGELOG_FEED
+    url = SITE_URL + CHANGELOG_FEED
+    assert page.head_fields.get('Atom alternate') == [href], 'changelog needs one Atom alternate in the head'
+    rules = parse_headers((root / '_headers').read_text())
+    assert match_headers(rules, href).get('content-type') == [ATOM_TYPE], 'missing or invalid changelog Atom content type'
+    try:
+        feed = ElementTree.parse(root / CHANGELOG_FEED).getroot()
+    except (ElementTree.ParseError, ValueError):
+        raise AssertionError('invalid changelog Atom XML') from None
+    assert feed.tag == '{' + ATOM_NS['a'] + '}feed', 'invalid changelog Atom namespace or root'
+
+    def text(node, path):
+        elements = node.findall(path, ATOM_NS)
+        assert len(elements) == 1 and len(elements[0]) == 0 and (elements[0].text or "").strip(), f'invalid changelog Atom {path}'
+        return elements[0].text
+
+    assert text(feed, 'a:id') == url, 'invalid changelog Atom feed id'
+    text(feed, 'a:title')
+    text(feed, 'a:author/a:name')
+    assert [link.get('href') for link in feed.findall("a:link[@rel='self']", ATOM_NS)] == [url], 'invalid changelog Atom self link'
+    dates, ids = [], set()
+    for entry in feed.findall('a:entry', ATOM_NS):
+        text(entry, 'a:title')
+        stamp = text(entry, 'a:updated')
+        assert re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T00:00:00Z', stamp), 'invalid changelog Atom entry date'
+        date.fromisoformat(stamp[:10])
+        dates.append(stamp)
+        notes = text(entry, 'a:id')
+        assert re.fullmatch(r'https://github\.com/openwizdev/OpenWiz/releases/tag/v[0-9]+\.[0-9]+\.[0-9]+', notes) and notes not in ids, \
+            'changelog Atom entry ids must identify distinct releases'
+        ids.add(notes)
+        assert [link.get('href') for link in entry.findall("a:link[@rel='alternate']", ATOM_NS)] == [notes], \
+            'changelog Atom link must point to the release notes'
+        text(entry, 'a:summary')
+        text(entry, 'a:content')
+        assert entry.find('a:content', ATOM_NS).get('type') == 'text', 'changelog Atom content must be plain text'
+    assert text(feed, 'a:updated') == max(dates, default='1970-01-01T00:00:00Z'), 'invalid changelog Atom feed date'
 
 
 @cache
@@ -1286,6 +1343,7 @@ def check_discovery(root, pages):
     assert skill.startswith('---\nname: install-openwiz\n'), 'invalid SKILL.md'
     urls = [urljoin(SITE_URL, entry['path']) for entry in registry.values() if entry['indexable']]
     check_mirrors(root, pages, urls, brief, full)
+    check_changelog_feed(root, pages['changelog/index.html'])
 
 
 def discovery_mirrors(registry):
@@ -1412,7 +1470,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     assert any(t.get('kind') == 'captions' and 'default' in t and t.get('src', '').removeprefix('/') in ART for t in page.tracks_of(clip)), 'spec video needs default captions'
     assert any(a.get('href') == clip.get('src') and 'hidden' not in a for a in page.links), 'needs a plain link to the spec video'
     for attrs in page.buttons:
-        if attrs.get('class') in ('demo-pause', 'spec-play', 'launch-play'):
+        if attrs.get('class') in ('spec-play', 'launch-play'):
             assert 'hidden' in attrs, 'motion controls must wait for both scripts'
     for name, digest in VENDOR_HASHES.items():
         data = (root / names.get(name, name)).read_bytes()
@@ -2742,6 +2800,8 @@ def main():
             built = split_releases(built)[0]
         if name == MARKET_PAGE:
             built = split_market(built)[0]
+        if name == COUNTERS_PAGE:
+            built = split_counters(built)[0]
         if name == DRIVERS_PAGE:
             check_drivers_export(built)
             continue

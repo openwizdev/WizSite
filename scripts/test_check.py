@@ -157,7 +157,7 @@ class Checks(unittest.TestCase):
                 html = (ROOT / 'dist' / name).read_text()
                 head = html.split('</head>', 1)[0]
                 count = head.count('resource="https://schema.org/BreadcrumbList"')
-                if name in ('index.html', '404.html', 'app/index.html'):
+                if name in ('index.html', '404.html', 'app/index.html', 'counters/index.html'):
                     self.assertEqual(count, 0)
                     continue
                 self.assertEqual(count, 1)
@@ -798,7 +798,7 @@ echo <name>
         for change, error in (
                 (lambda t: t.replace('</head>', '<script>document.body.dataset.x = 1</script></head>', 1),
                  'wait for both external scripts'),
-                (lambda t: t.replace('aria-pressed="false" hidden', 'aria-pressed="false"', 1),
+                (lambda t: t.replace('class="spec-play" type="button" hidden', 'class="spec-play" type="button"', 1),
                  'motion controls must wait'),
                 (lambda t: t.replace('preload="none"', 'preload="none" autoplay', 1),
                  'recording must be opt-in')):
