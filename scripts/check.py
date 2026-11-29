@@ -86,6 +86,12 @@ ICON_HASHES = {
     'app/icon-light-192.png': 'ead65f72e280345dda721269b1bfdb5bdd1cec676fce9073b51fc04d2c25f21f',
     'app/icon-light-512.png': 'cc6e0310da3b973b6a9e07f85311f1d556a395733dfae85de255c9bc1d708047',
 }
+SHARE_IMAGES = {
+    name: (f"brand/og/cards/{name.removesuffix('.html')}.{pin['sha256'][:12]}.png", pin['sha256'])
+    for name, pin in json.loads((ROOT / 'brand/og/manifest.json').read_text())['images'].items()
+}
+SHARE_IMAGE_PINS = dict(SHARE_IMAGES.values())
+SHARE_META = re.compile(r'<meta (?:property="og:image(?::(?:alt|width|height))?"|name="twitter:image") content="[^"]*">')
 DOC_HASHES = {
     'docs/evidence/speed/fonts/app-1280x800.png': 'db6128e1d62daf1112ca41246fd04665bcc0b3060b99192bbc66927ef6fb66cf',
     'docs/evidence/speed/fonts/app-390x844.png': 'c7f5f4c1ef45cb111f74bce6014f79aa07eb58c54c9a4a632a55847f5863d679',
@@ -1019,7 +1025,7 @@ def check_market_refs(root, path, page, pages, market):
 
 
 MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a'}
-MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-status', 'data-stage'}
+MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-kind', 'data-status', 'data-stage'}
 
 
 class MarketMarkup(HTMLParser):
@@ -1096,8 +1102,8 @@ def check_ref(root, source, ref, pages, favicons=(), market=None):
         assert target in pages and unquote(url.fragment) in pages[target].ids, f'missing fragment: {ref}'
 
 
-def check_drivers_export(built):
-    source = fingerprinted_page((ROOT / DRIVERS_PAGE).read_text(), cta=True)
+def check_drivers_export(built, source):
+    source = fingerprinted_page(source, cta=True)
     expected = subprocess.run(['node', '--input-type=module', '-e', """
         import { readFileSync } from 'node:fs';
         import { readDrivers, withDrivers } from './scripts/drivers.mjs';
@@ -1224,6 +1230,9 @@ def check_discovery(root, pages):
         assert (root / name).is_file(), f'missing discovery file: {name}'
     registry = discovery_registry()
     assert set(pages) == set(registry), 'discovery registry must cover every built page'
+    assert set(SHARE_IMAGES) == {name for name, entry in registry.items() if entry['indexable']}, \
+        'share images must cover exactly the indexable pages'
+    assert len(set(SHARE_IMAGE_PINS.values())) == len(SHARE_IMAGES), 'share images must have distinct pixels'
     titles = set()
     descriptions = set()
     structured = {}
@@ -1248,9 +1257,16 @@ def check_discovery(root, pages):
                 'og:url': canonical, 'twitter:site': '@openwiz', 'twitter:title': title, 'twitter:description': description,
             }.items():
                 assert fields.get(key) == [value], f'{name}: missing or invalid {key}'
-            image = fields.get('og:image', [])
-            assert len(image) == 1 and image[0].startswith(SITE_URL) and (root / urlsplit(image[0]).path.lstrip('/')).is_file(), \
-                f'{name}: missing or invalid og:image'
+            file, _ = SHARE_IMAGES[name]
+            image = SITE_URL + file
+            for key, value in {'og:image': image, 'twitter:image': image, 'og:image:alt': entry['title'],
+                               'og:image:width': '1200', 'og:image:height': '630'}.items():
+                assert fields.get(key) == [value], f'{name}: missing or invalid {key}'
+            assert (root / file).is_file(), f'{name}: missing share image'
+            data = (root / file).read_bytes()
+            check_privacy('dist/' + file, data)
+            size = (int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big'))
+            assert size == (1200, 630), f'{name}: share image must be 1200 × 630'
             assert not any('noindex' in rule.lower() for rule in fields.get('robots', [])), f'{name}: must be indexable'
         else:
             assert fields.get('robots') == ['noindex'], f'{name}: needs a noindex robots tag'
@@ -1412,7 +1428,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
     sitemap_files = set(section_sitemap_urls(discovery_registry()))
-    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files, 'unexpected or missing build output'
+    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
+        'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in ALL_PAGES}
     parsed = {name: Page(html) for name, html in docs.items()}
     check_discovery(root, parsed)
@@ -1468,7 +1485,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
             check_market_refs(root, path, section, pages, market)
             check_market_markup(split_market(path.read_text())[1])
             page = fixed
-        assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in STATIC for s in page.social), 'social image must be a built file on the site'
+        assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in (STATIC | SHARE_IMAGE_PINS.keys())
+                                   for s in page.social), 'social image must be a built file on the site'
         assert path == root / TEAM_PAGE or not page.books, f'a booking link outside the team page: {path.name}'
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
         if path == root / MARKET_PAGE:
@@ -2709,9 +2727,9 @@ def check_privacy(path, data, mirror_voice=None):
     if path.endswith(('.webp', '.avif', '.mp4', '.vtt')):
         check_art(font, data)
     if path.endswith(('.png', '.ico')):
-        pinned = DOC_HASHES.get(path) or ICON_HASHES.get(font) or DRIVER_LOGOS.get(font, (None,))[0]
+        pinned = DOC_HASHES.get(path) or ICON_HASHES.get(font) or DRIVER_LOGOS.get(font, (None,))[0] or SHARE_IMAGE_PINS.get(font)
         assert pinned and sha256(data).hexdigest() == pinned, 'unreviewed picture'
-        if path.startswith(EVIDENCE) and path.endswith('.png'):
+        if (path.startswith(EVIDENCE) or font in SHARE_IMAGE_PINS) and path.endswith('.png'):
             check_png(data)
         assert not any(marker.encode() in data.lower() for marker in DENYLIST), f'private marker in {path}'
     if font in VECTORS:
@@ -2832,10 +2850,14 @@ def main():
             built = split_market(built)[0]
         if name == COUNTERS_PAGE:
             built = split_counters(built)[0]
+        source = (ROOT / name).read_text()
+        if name in SHARE_IMAGES:
+            head, end, body = source.partition('</head>')
+            source = SHARE_META.sub('', head) + end + body
         if name == DRIVERS_PAGE:
-            check_drivers_export(built)
+            check_drivers_export(built, source)
             continue
-        assert fingerprinted_page((ROOT / name).read_text(), cta=name != APP_PAGE) == built, f'export differs: {name}'
+        assert fingerprinted_page(source, cta=name != APP_PAGE) == built, f'export differs: {name}'
     paths = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT).decode().split('\0')
     for name in set(paths) - {''}:
         path = ROOT / name
