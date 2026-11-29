@@ -8,8 +8,8 @@
 .market h2{margin:0;font:720 clamp(24px,2.6vw,30px)/1.15 var(--ow-font-sans);letter-spacing:-.04em}
 .market-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 22px;margin-top:22px}
 .market:not(:has(.market-card)) .market-tools{display:none}
-.market-search{position:relative;flex:1 1 220px;flex-direction:column;gap:6px;min-width:min(100%,220px)}
-.market-search:not([hidden]){display:flex}
+.market-search{display:none;position:relative;flex:1 1 220px;flex-direction:column;gap:6px;min-width:min(100%,220px)}
+.market.has-search .market-search{display:flex}
 .market-search label,.market-tools legend{margin:0;padding:0;font:600 12px/1 var(--ow-font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--grey)}
 .market-search input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--ink);font:400 16px/1.2 var(--ow-font-sans)}
 .market-search input::placeholder{color:var(--grey)}

@@ -753,7 +753,6 @@ function browseMarket() {
   const container = root.querySelector('.market-cards');
   if (!container) return;
   const cards = [...container.children];
-  const searchBox = tools.querySelector('.market-search');
   const search = tools.querySelector('#market-q');
   const live = tools.querySelector('.market-live');
   const clear = tools.querySelector('#market-clear-tag');
@@ -833,7 +832,7 @@ function browseMarket() {
   const initial = location.hash.match(/^#tag-([a-z0-9-]+)$/);
   if (initial) tag = initial[1];
   apply();
-  searchBox.hidden = false;
+  root.classList.add('has-search');
 }
 
 function driverFilter() {
