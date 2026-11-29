@@ -750,8 +750,10 @@ function browseMarket() {
   const root = document.querySelector('main.market');
   const tools = root?.querySelector('.market-tools');
   if (!tools) return;
-  const cards = [...root.querySelectorAll('.market-card')];
-  if (!cards.length) return;
+  const container = root.querySelector('.market-cards');
+  if (!container) return;
+  const cards = [...container.children];
+  const searchBox = tools.querySelector('.market-search');
   const search = tools.querySelector('#market-q');
   const live = tools.querySelector('.market-live');
   const clear = tools.querySelector('#market-clear-tag');
@@ -787,7 +789,7 @@ function browseMarket() {
       }
       return byName(a, b);
     });
-    root.querySelector('.market-cards').append(...sorted);
+    if (sorted.some((card, index) => card !== container.children[index])) container.append(...sorted);
     const filtering = Boolean(query || tag || selected !== 'all' || onlyVerified);
     root.classList.toggle('is-empty', shown === 0);
     root.classList.toggle('is-filtered', filtering);
@@ -831,6 +833,7 @@ function browseMarket() {
   const initial = location.hash.match(/^#tag-([a-z0-9-]+)$/);
   if (initial) tag = initial[1];
   apply();
+  searchBox.hidden = false;
 }
 
 function driverFilter() {
