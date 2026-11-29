@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 import json
@@ -7,15 +8,27 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
+from xml.etree import ElementTree
 
 import re
 
-from check import ALL_PAGES, CTA, FAQ, FAQ_WHERE, FOOTER, INSTALL_NOTE_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_vector, check_webp, fingerprint
+from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_vector, check_webp, check_avif, check_png, fingerprint
 
-
-def drivers_as_checked(html):
-    from check import DRIVERS_PAGE, drivers_fallback
-    return drivers_fallback(html, (ROOT / DRIVERS_PAGE).read_text())[0]
+REMOVED_ART = (
+    'art/spec-video.mp4',
+    'art/spec-video.vtt',
+    'art/spec-poster.webp',
+    'art/team-boat-poster.webp',
+)
+REMOVED_LOGS = (
+    'tests/ask-red-run.txt',
+    'tests/ask-green-run.txt',
+    'scripts/changelog-fixtures/red-run-1674.log',
+    'scripts/changelog-fixtures/red-run-1674-install.log',
+    'scripts/changelog-fixtures/red-run-46-r1.log',
+    'scripts/changelog-fixtures/red-run-46-r2.log',
+)
+WRONG_POSTER = '/favicon.ico'
 
 
 def edit_built(root, name, change):
@@ -63,6 +76,19 @@ class Checks(unittest.TestCase):
     def test_valid_site(self):
         check_site(ROOT / 'dist')
 
+    def test_replaced_art_and_run_logs_are_not_shipped(self):
+        for name in REMOVED_ART:
+            self.assertFalse((ROOT / name).is_file(), name)
+            self.assertNotIn(name, ART)
+        for name in REMOVED_LOGS:
+            self.assertFalse((ROOT / name).is_file(), name)
+        self.assertNotIn(WRONG_POSTER.removeprefix('/'), ART)
+        text = Path(__file__).read_text()
+        self.assertEqual(text.count(f'poster="{WRONG_POSTER}"'), 2)
+        replaced = 'spec-' + 'video'
+        self.assertNotIn(replaced, (ROOT / 'build.mjs').read_text())
+        self.assertNotIn(replaced, (ROOT / 'scripts/test_loudness.py').read_text())
+
     def test_missing_or_invalid_discovery_output(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
@@ -76,7 +102,7 @@ class Checks(unittest.TestCase):
                 ('app/index.html', r'<meta name="robots"[^>]*>', '', 'noindex'),
                 ('faq/index.html', r'"mainEntity":', '?', 'invalid JSON-LD'),
                 ('faq/index.html', r'"text": "The open source kernel', '"text": "A kernel', 'FAQ JSON-LD'),
-                ('sitemap.xml', r'<url><loc>https://openwiz.dev/</loc>.*?</url>', '', 'sitemap must list'),
+                ('sitemaps/pages.xml', r'(<url><loc>https://openwiz\.dev/</loc>.*?</url>)', '', 'sitemap must list'),
             ]
             for name, pattern, replacement, error in failures:
                 with self.subTest(file=name, error=error):
@@ -100,6 +126,224 @@ class Checks(unittest.TestCase):
                             check_site(root)
                     finally:
                         path.write_bytes(original)
+
+    def test_sitemap_index_and_sections(self):
+        root = ROOT / 'dist'
+        ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+        index = ElementTree.parse(root / 'sitemap.xml').getroot()
+        self.assertEqual(index.tag, f'{{{ns["s"]}}}sitemapindex')
+        self.assertEqual(
+            [entry.text for entry in index.findall('s:sitemap/s:loc', ns)],
+            ['https://openwiz.dev/sitemaps/pages.xml', 'https://openwiz.dev/sitemaps/market.xml'],
+        )
+        market = ElementTree.parse(root / 'sitemaps/market.xml').getroot()
+        self.assertEqual([entry.text for entry in market.findall('s:url/s:loc', ns)], ['https://openwiz.dev/market/'])
+
+    def test_discovery_contract_fields(self):
+        path = ROOT / 'contracts/discovery.v1.md'
+        self.assertTrue(path.is_file(), 'the discovery contract is missing')
+        contract = path.read_text()
+        for field in ('path', 'title', 'description', 'breadcrumbs', 'section', 'lastmod', 'indexable'):
+            self.assertIn(f'`{field}`', contract)
+        for section in ('pages', 'market', 'docs', 'answers'):
+            self.assertIn(f'`{section}`', contract)
+        for entity in ('organization', 'software', 'source'):
+            self.assertIn(f'https://openwiz.dev/#{entity}', contract)
+        self.assertIn('/faq.md', contract)
+
+    def test_breadcrumbs_end_at_each_canonical_page(self):
+        for name in ALL_PAGES:
+            with self.subTest(page=name):
+                html = (ROOT / 'dist' / name).read_text()
+                head = html.split('</head>', 1)[0]
+                count = head.count('resource="https://schema.org/BreadcrumbList"')
+                if name in ('index.html', '404.html', 'app/index.html', 'counters/index.html'):
+                    self.assertEqual(count, 0)
+                    continue
+                self.assertEqual(count, 1)
+                urls = re.findall(r'property="https://schema.org/item" resource="([^"]+)"', head)
+                self.assertEqual(urls[0], 'https://openwiz.dev/')
+                self.assertEqual(urls[-1], Page(html).head_fields['canonical'][0])
+
+    def test_discovery_rejects_bad_section_sitemaps_and_breadcrumbs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            market = 'sitemaps/market.xml'
+            market_url = r'(<url><loc>https://openwiz\.dev/market/</loc>.*?</url>)'
+            market_sitemap = r'(<sitemap><loc>https://openwiz\.dev/sitemaps/market\.xml</loc></sitemap>)'
+            breadcrumb = r'(<link about="\[_:breadcrumb\]" rel="[^"]*" resource="https://schema.org/BreadcrumbList">)'
+            cases = [
+                ('sitemap.xml', market_sitemap, '', 'sitemap index'),
+                ('sitemap.xml', market_sitemap, r'\1\1', 'sitemap index'),
+                (market, market_url, r'\1\1', 'sitemap must list'),
+                (market, r'<lastmod>[^<]*</lastmod>', '<lastmod>2026-02-30</lastmod>', 'lastmod'),
+                ('market/index.html', breadcrumb, '', 'BreadcrumbList'),
+                ('market/index.html', breadcrumb, r'\1\1', 'BreadcrumbList'),
+                ('market/index.html', r'property="https://schema.org/item" resource="https://openwiz\.dev/market/"',
+                 'property="https://schema.org/item" resource="https://openwiz.dev/faq/"', 'BreadcrumbList'),
+            ]
+            for name, pattern, replacement, error in cases:
+                with self.subTest(file=name, replacement=replacement):
+                    path = root / name
+                    original = path.read_text()
+                    changed, count = re.subn(pattern, replacement, original, count=1, flags=re.S)
+                    self.assertEqual(count, 1)
+                    path.write_text(changed)
+                    try:
+                        parsed = {page: Page((root / page).read_text()) for page in ALL_PAGES}
+                        with self.assertRaisesRegex(AssertionError, error):
+                            check_discovery(root, parsed)
+                    finally:
+                        path.write_text(original)
+
+    def test_page_registry_rejects_duplicate_and_invalid_metadata(self):
+        subprocess.run(['node', '--input-type=module', '-e', """
+            import assert from 'node:assert/strict';
+            import { createRegistry } from './scripts/registry.mjs';
+            import { sitemapFiles } from './scripts/sitemap.mjs';
+            const fixture = {
+              path: '/docs/example/', title: 'Example — OpenWiz', description: 'A docs example.',
+              breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Example', path: '/docs/example/' }],
+              section: 'docs', lastmod: '2024-02-29', indexable: true,
+            };
+            const another = {
+              ...fixture, path: '/docs/another/', title: 'Another — OpenWiz', description: 'Another example.',
+              breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Another', path: '/docs/another/' }],
+            };
+            for (const field of ['path', 'title', 'description']) {
+              const registry = createRegistry();
+              registry.register([fixture]);
+              const duplicate = { ...another, [field]: fixture[field] };
+              if (field === 'path') duplicate.breadcrumbs = fixture.breadcrumbs;
+              assert.throws(() => registry.register([duplicate]), new RegExp('duplicate ' + field));
+            }
+            for (const [field, value] of [
+              ['title', 'OpenWiz ' + 'x'.repeat(53)], ['title', 'Example'],
+              ['description', 'x'.repeat(161)], ['lastmod', '2026-02-29'],
+            ]) {
+              assert.throws(() => createRegistry().register([{ ...fixture, [field]: value }]), new RegExp(field));
+            }
+            const registry = createRegistry();
+            const alias = '/docs/example/index.html';
+            assert.throws(() => registry.register([{
+              ...another, path: alias, breadcrumbs: [fixture.breadcrumbs[0], { name: 'Alias', path: alias }],
+            }]), /path/);
+            assert.throws(() => registry.register([fixture, { ...another, title: fixture.title }]), /duplicate title/);
+            registry.register([fixture, { ...another, indexable: false }]);
+            const answer = {
+              path: '/answer/', title: 'Answer — OpenWiz', description: 'An answer example.',
+              breadcrumbs: [fixture.breadcrumbs[0], { name: 'Answer', path: '/answer/' }],
+              section: 'answers', lastmod: '2026-11-28', indexable: true,
+            };
+            registry.register([answer]);
+            const files = sitemapFiles(registry);
+            assert.equal(registry.get(fixture.path).lastmod, fixture.lastmod);
+            assert.deepEqual(Object.keys(files).sort(), ['sitemap.xml', 'sitemaps/answers.xml', 'sitemaps/docs.xml']);
+            assert.match(files['sitemaps/docs.xml'], /<lastmod>2024-02-29/);
+            assert.ok(!files['sitemaps/docs.xml'].includes(another.path));
+            assert.ok(files['sitemaps/answers.xml'].includes(answer.path));
+        """], cwd=ROOT, check=True)
+
+    def test_guide_page_discovery_and_rules(self):
+        guide = 'guides/run-many-coding-agents/index.html'
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            failures = [
+                (guide, r'<title>.*?</title>', '', 'title'),
+                (guide, r'<meta name="description"[^>]*>', '', 'description'),
+                (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
+                (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
+                (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
+                (guide, r'OpenWiz 0\.01 \(version 0\.1\.0\)', 'OpenWiz 0.02 (version 0.1.1)', 'names only OpenWiz 0.01'),
+                ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
+                ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
+                ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
+            ]
+            for name, pattern, replacement, error in failures:
+                with self.subTest(file=name, error=error):
+                    path = root / name
+                    original = path.read_text()
+                    changed, count = re.subn(pattern, replacement, original, count=1)
+                    self.assertEqual(count, 1)
+                    path.write_text(changed)
+                    try:
+                        with self.assertRaisesRegex(AssertionError, error):
+                            check_site(root)
+                    finally:
+                        path.write_text(original)
+            path = root / guide
+            original = path.read_bytes()
+            path.unlink()
+            try:
+                with self.assertRaisesRegex(AssertionError, 'missing build output'):
+                    check_site(root)
+            finally:
+                path.write_bytes(original)
+
+    def test_discovery_rejects_a_missing_markdown_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            (root / 'faq.md').unlink(missing_ok=True)
+            with self.assertRaisesRegex(AssertionError, 'missing Markdown copy: faq.md'):
+                check_discovery(root, {name: Page((root / name).read_text()) for name in ALL_PAGES})
+
+    def test_discovery_checks_markdown_links_and_crawler_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            failures = [
+                ('faq/index.html', r'<link rel="alternate" type="text/markdown"[^>]*>', '', 'Markdown alternate'),
+                ('llms.txt', r'^- .*\(https://openwiz\.dev/faq\.md\).*\n', '', 'llms.txt.*faq.md'),
+                ('llms-full.txt', r'(?m)^6\. .*Watch it ship.*\n', '', 'llms-full.txt.*guide'),
+                ('llms-full.txt', r'(?ms)^## FAQ — OpenWiz\n.*?(?=^## Drivers — OpenWiz\n)', '', 'llms-full.txt.*faq.md'),
+                ('_headers', r'^/\*\.md\n  Content-Type: text/markdown; charset=utf-8\n', '', 'Markdown content type'),
+            ]
+            for name, pattern, replacement, error in failures:
+                with self.subTest(file=name, error=error):
+                    path = root / name
+                    original = path.read_text()
+                    changed, count = re.subn(pattern, replacement, original, count=1, flags=re.M)
+                    self.assertEqual(count, 1)
+                    path.write_text(changed)
+                    try:
+                        with self.assertRaisesRegex(AssertionError, error):
+                            check_discovery(root, {page: Page((root / page).read_text()) for page in ALL_PAGES})
+                    finally:
+                        path.write_text(original)
+
+    def test_markdown_conversion_preserves_main_content(self):
+        html = """<head><title>Head noise</title></head>
+        <body><header>Site header</header><main>
+        <nav>Menu noise</nav><script>window.noise = true;</script>
+        <h1>A &amp; B</h1>
+        <p>Read <a title="2 > 1" href='../intro/?x=1&amp;y=2'><strong>the intro</strong></a>
+        and <a href="#commands">commands</a>.</p>
+        <ol start="3"><li>Start<ul><li>Nested</li></ul></li><li>Finish</li></ol>
+        <pre><code class="language-sh">echo &lt;name&gt;
+  printf '%s' '```'
+</code></pre><footer>Footer noise</footer></main><aside>Aside noise</aside></body>"""
+        result = subprocess.run(['node', '--input-type=module', '-e', """
+            import { readFileSync } from 'node:fs';
+            import { toMarkdown } from './scripts/mirrors.mjs';
+            process.stdout.write(toMarkdown(readFileSync(0, 'utf8'), 'https://openwiz.dev/guides/sample/'));
+        """], cwd=ROOT, input=html, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, """# A & B
+
+Read [**the intro**](https://openwiz.dev/guides/intro/?x=1&y=2) and [commands](https://openwiz.dev/guides/sample/#commands).
+
+3. Start
+   - Nested
+4. Finish
+
+````sh
+echo <name>
+  printf '%s' '```'
+````
+""")
 
     def test_broken_targets_fragments_and_schemes(self):
         root = ROOT / 'dist'
@@ -144,6 +388,13 @@ class Checks(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     check_privacy('scripts/check.py', marker.encode())
         check_privacy('index.html', b'<p>Building in public</p>')
+        placeholder = b'{"state_dir": "/' + b'home/' + b'someone/.local/state/openwiz-agents"}'
+        check_privacy('ask-docs/docs/github-app.md', placeholder)
+        check_privacy('dist/ask-index.json', placeholder)
+        with self.assertRaises(AssertionError):
+            check_privacy('index.html', placeholder)
+        with self.assertRaises(AssertionError):
+            check_privacy('ask-docs/docs/github-app.md', b'{"state_dir": "/' + b'home/' + b'owner/.local"}')
         with self.assertRaises(AssertionError):
             check_privacy('fonts/unreviewed.woff2', b'wOF2')
         with self.assertRaises(AssertionError):
@@ -172,6 +423,108 @@ class Checks(unittest.TestCase):
                     "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cimage href='x'/%3E%3C/svg%3E"):
             with self.subTest(svg=bad), self.assertRaises(AssertionError):
                 check_ref(root, page, 'data:image/svg+xml,' + bad, pages)
+
+    def test_avif_metadata(self):
+        data = (ROOT / 'art/era-2-grill-sq-480.avif').read_bytes()
+        check_avif(data)
+        at = data.index(b'av01', data.index(b'infe'))
+        for bad in (data[:-1], data.replace(b'ftypavif', b'ftypheic', 1), data[:at] + b'Exif' + data[at + 4:], b'GIF89a' + b'\0' * 8):
+            with self.subTest(bad=bad[:16]), self.assertRaises(AssertionError):
+                check_avif(bad)
+        with self.assertRaises(AssertionError):
+            check_privacy('art/new.avif', data)
+        import zlib
+        chunk = lambda kind, body: len(body).to_bytes(4, 'big') + kind + body + zlib.crc32(kind + body).to_bytes(4, 'big')
+        png = lambda *extra: b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', bytes(13)) + b''.join(extra) + chunk(b'IDAT', b'x') + chunk(b'IEND', b'')
+        clean = png()
+        check_png(clean)
+        existing = next(iter(DOC_HASHES))
+        check_privacy(existing, (ROOT / existing).read_bytes())
+        for path in ('docs/evidence/speed/x/home.png', existing, 'docs/new.png'):
+            with self.subTest(unpinned=path), self.assertRaisesRegex(AssertionError, 'unreviewed picture'):
+                check_privacy(path, clean)
+        with mock.patch.dict(DOC_HASHES, {'docs/evidence/speed/x/home.png': sha256(clean).hexdigest()}):
+            check_privacy('docs/evidence/speed/x/home.png', clean)
+        for bad in (png(chunk(b'tEXt', b'Author\0someone')), png(chunk(b'eXIf', b'x')), png(chunk(b'iCCP', b'x')), clean[:-3]):
+            with self.subTest(bad=bad[-24:]), mock.patch.dict(DOC_HASHES, {'docs/evidence/speed/x/home.png': sha256(bad).hexdigest()}):
+                with self.assertRaises(AssertionError):
+                    check_privacy('docs/evidence/speed/x/home.png', bad)
+        marked = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', bytes(13)) + chunk(b'IDAT', ('cr' + '_sub_x').encode()) + chunk(b'IEND', b'')
+        with mock.patch.dict(DOC_HASHES, {'docs/evidence/speed/x/home.png': sha256(marked).hexdigest()}):
+            with self.assertRaisesRegex(AssertionError, 'private marker'):
+                check_privacy('docs/evidence/speed/x/home.png', marked)
+
+    def test_right_sized_images(self):
+        phone = '<link rel="preload" as="image" type="image/avif" media="(max-width: 480px)"'
+        cases = (
+            ('index.html', phone, '<link rel="preload" as="image" type="image/avif" media="(max-width: 480px)" data-x', None),
+            ('index.html', 'class="landscape"', 'class="landscape" loading="lazy"', 'never lazy'),
+            ('index.html', 'class="moment-art" src="/art/moments-sea.webp" alt="" width="1600" height="705" loading="lazy"',
+             'class="moment-art" src="/art/moments-sea.webp" alt="" width="1600" height="705"', 'loading="lazy" decoding="async"'),
+            ('index.html', 'srcset="/art/moments-sea-1600.avif"', 'srcset="/art/moments-sea-9.avif"', 'missing local target'),
+            ('drivers/index.html', '<source type="image/avif" srcset="/art/drivers-d-sea-1536.avif">', '', 'unused art variants'),
+            ('index.html', 'imagesizes="470px"', 'imagesizes="400px"', 'preload the painting'),
+        )
+        for page, old, new, error in cases:
+            with self.subTest(page=page, new=new), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                path = root / page
+                text = path.read_text()
+                self.assertIn(old, text)
+                if page == 'index.html' and old == phone:
+                    head, rest = text.split('</head>', 1)
+                    text = head.replace(old, '<!--', 1).replace('fetchpriority="high">', 'fetchpriority="high">-->', 1) + '</head>' + rest
+                    path.write_text(text)
+                    error = 'preload'
+                else:
+                    path.write_text(text.replace(old, new, 1))
+                with self.assertRaisesRegex(AssertionError, error or '.'):
+                    check_site(root)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            edit_built(root, 'site.css', lambda css: css.replace('.hero-fleet span { display: block;', '.hero-fleet span { background-image: url(/art/fleet-frames.webp); display: block;', 1))
+            with self.assertRaisesRegex(AssertionError, 'sprite sheet'):
+                check_site(root)
+
+    def test_image_preloads_match_active_sources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            drivers = root / 'drivers/index.html'
+            old = '<link rel="preload" href="/art/drivers-d-sea-1536.avif" as="image" type="image/avif" fetchpriority="high">'
+            new = '<link rel="preload" href="/art/drivers-d-sea.webp" as="image" type="image/webp">'
+            text = drivers.read_text()
+            self.assertIn(old, text)
+            drivers.write_text(text.replace(old, new, 1))
+            with self.assertRaisesRegex(AssertionError, 'does not match an active'):
+                check_site(root)
+        check_image_preloads(
+            'plain.html',
+            '<html><head><link rel="preload" href="/art/hero-cave.webp" as="image" type="image/webp"></head>'
+            '<body><img src="/art/hero-cave.webp" alt=""></body></html>',
+        )
+        check_image_preloads(
+            'picture.html',
+            '<html><head><link rel="preload" as="image" type="image/avif" imagesrcset="/art/a-800.avif 800w" imagesizes="100vw"></head>'
+            '<body><picture><source type="image/avif" srcset="/art/a-800.avif 800w" sizes="100vw"><img src="/art/a.webp" alt=""></picture></body></html>',
+        )
+        for bad, error in (
+            ('<html><head><link rel="preload" href="/art/a.webp" as="image" type="image/webp"></head>'
+             '<body><picture><source type="image/avif" srcset="/art/a-800.avif"><img src="/art/a.webp" alt=""></picture></body></html>',
+             'does not match an active'),
+            ('<html><head><link rel="preload" as="image" type="image/avif" imagesrcset="/art/a-800.avif 800w" imagesizes="50vw"></head>'
+             '<body><picture><source type="image/avif" srcset="/art/a-800.avif 800w" sizes="100vw"><img src="/art/a.webp" alt=""></picture></body></html>',
+             'does not match an active'),
+            ('<html><head><link rel="preload" href="/art/unused.webp" as="image" type="image/webp"></head>'
+             '<body><img src="/art/other.webp" alt=""></body></html>',
+             'does not match an active'),
+            ('<html><head></head><body><link rel="preload" href="/art/a.webp" as="image" type="image/webp"><img src="/art/a.webp" alt=""></body></html>',
+             'must live in <head>'),
+        ):
+            with self.subTest(bad=bad[:80]), self.assertRaisesRegex(AssertionError, error):
+                check_image_preloads('bad.html', bad)
 
     def test_css_escapes_and_unreadable_urls(self):
         for bad in ('\np { background: url(https://exa\\\nmple.com/x.png) }\n',
@@ -354,6 +707,7 @@ class Checks(unittest.TestCase):
         page = CHANGELOG.replace('</main>', '<!-- releases:start -->' + LIVE + '<!-- releases:end --></main>')
         self.assertEqual(split_releases(page), (CHANGELOG, LIVE))
         check_releases(LIVE, DATA, True)
+        check_releases(LIVE.replace('<h2 id="v0-02">0.02 <small>', '<h2 id="v0-02">0.02 <small class="semver">'), DATA, True)
         check_releases(SOON, DATA, False)
         check_releases(SOON, {}, True)
         for built in (CHANGELOG, page.replace('</main>', '</main><!-- releases:start --><!-- releases:end -->'),
@@ -370,6 +724,9 @@ class Checks(unittest.TestCase):
                 (LIVE.replace(second + '</article>', second + '</article>' + second + '</article>'), True, 'entries shown'),
                 (LIVE.replace(first + '</article>', '').replace(second + '</article>', second + '</article>' + first + '</article>'), True, 'newest first'),
                 (LIVE.replace('(0.1.10)', '(0.1.11)'), True, 'newest first'),
+                (LIVE.replace('<h2 id="v0-02">0.02 <small>· <time datetime="2031-02-03">Feb 3, 2031</time> (0.1.10)</small></h2>',
+                              '<h2 id="v0-02"><small class="semver">· <time datetime="2031-02-03">Feb 3, 2031</time> (0.1.10)</small> 0.02</h2>'), True, 'public name'),
+                (LIVE.replace('<h2 id="v0-02">0.02 <small>', '<h2 id="v0-02">0.0<small>').replace('(0.1.10)</small></h2>', '(0.1.10)</small>2</h2>'), True, 'public name'),
                 (LIVE.replace('Feb 3, 2031', 'Feb 4, 2031'), True, 'newest first'),
                 (LIVE.replace('datetime="2031-02-03"', 'datetime="2031-02-04"'), True, "entry's date"),
                 (LIVE.replace('Two things.', 'Two things!'), True, "entry's headline"),
@@ -438,7 +795,7 @@ class Checks(unittest.TestCase):
                 ('index.html', 'preload="none" playsinline controls', 'preload="none" playsinline controls muted', 'plays inline with sound'),
                 ('index.html', 'preload="none" playsinline controls', 'preload="none" controls', 'plays inline with sound'),
                 ('index.html', 'preload="none" playsinline controls', 'preload="none" playsinline', 'keeps native controls'),
-                ('index.html', 'poster="/art/launch-poster.webp"', 'poster="/art/spec-poster.webp"', 'pinned poster'),
+                ('index.html', 'poster="/art/launch-poster.webp"', 'poster="/favicon.ico"', 'pinned poster'),
                 ('index.html', '<track kind="captions" src="/art/launch-video.vtt" srclang="en" label="English">', '', 'needs its own English captions'),
                 ('index.html', ' aria-describedby="launch-about"', '', 'two-sentence text alternative'),
                 ('index.html', 'It then shows how', 'Then it shows. It shows how', 'two-sentence text alternative'),
@@ -600,6 +957,16 @@ class Checks(unittest.TestCase):
                 (root / '_headers').read_text().replace('  ! Content-Security-Policy\n', '')),
             'missing /app/* Referrer-Policy detach': lambda root: (root / '_headers').write_text(
                 (root / '_headers').read_text().replace('  ! Referrer-Policy\n', '')),
+            'Turnstile allowed site-wide': lambda root: (root / '_headers').write_text(
+                (root / '_headers').read_text().replace("script-src 'self' https://static.cloudflareinsights.com;", "script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com;", 1)),
+            'Turnstile allowed under /app/': lambda root: (root / '_headers').write_text(
+                (root / '_headers').read_text().replace("default-src 'none'; script-src 'self';", "default-src 'none'; script-src 'self' https://challenges.cloudflare.com;")),
+            'missing /faq/* Turnstile rule': lambda root: (root / '_headers').write_text(
+                re.sub(r'^/faq/\*\n(  .*\n)*', '', (root / '_headers').read_text(), flags=re.M)),
+            'Turnstile frame-src wider than its origin': lambda root: (root / '_headers').write_text(
+                (root / '_headers').read_text().replace('frame-src https://challenges.cloudflare.com;', 'frame-src https:;')),
+            'Ask a Wiz CSP without analytics': lambda root: (root / '_headers').write_text(
+                (root / '_headers').read_text().replace(" https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com", "; frame-src https://challenges.cloudflare.com")),
             'missing security.txt Expires': lambda root: (root / '.well-known/security.txt').write_text(
                 re.sub(r'^Expires:.*\n', '', (root / '.well-known/security.txt').read_text(), flags=re.M)),
             'missing robots.txt Disallow': lambda root: (root / 'robots.txt').write_text('User-agent: *\nAllow: /\n'),
@@ -756,7 +1123,7 @@ class Checks(unittest.TestCase):
             ('index.html', note, ''),
             ('index.html', note, note + note),
             ('index.html', note, note.replace('x86_64 Linux', 'Linux')),
-            ('index.html', note, note.replace('Apple-silicon Mac', 'Mac')),
+            ('index.html', note, note.replace('Mac (Apple silicon or Intel)', 'Mac')),
             ('index.html', note, note.replace('No CloudRoom needed to install. ', '')),
             ('index.html', note, note.replace(link, 'CloudRoom')),
             ('index.html', note, note.replace('https://cloudroom.dev', 'https://cloudroom.dev/x')),
@@ -764,6 +1131,8 @@ class Checks(unittest.TestCase):
             ('index.html', note, ''),
             ('index.html', '</main>', f'<p>{link}</p></main>'),
             ('drivers/index.html', '</main>', f'<p>{link}</p></main>'),
+            ('index.html', INSTALL_PREREQS_HTML, ''),
+            ('index.html', INSTALL_PREREQS_HTML, INSTALL_PREREQS_HTML.replace('Python 3.9 or later', 'Python')),
         ]
         for i, (page, good, bad) in enumerate(breaks):
             with self.subTest(page=page, bad=bad), tempfile.TemporaryDirectory() as temp:
@@ -841,28 +1210,18 @@ class Checks(unittest.TestCase):
                     check_site(root)
 
     def broken(self, name, old, new, error, css=None):
-        source_path = ROOT / name if name == 'drivers/index.html' else None
-        original = source_path.read_text() if source_path else None
-        try:
-            with self.subTest(name=name, old=old[:60], error=error), tempfile.TemporaryDirectory() as temp:
-                root = Path(temp) / 'dist'
-                shutil.copytree(ROOT / 'dist', root)
-                if css:
-                    edit_built(root, 'site.css', lambda t: t + css)
-                else:
-                    page = root / name
-                    text = page.read_text()
-                    if old and old in text:
-                        page.write_text(text.replace(old, new, 1))
-                    elif not (original is not None and old and old in original):
-                        self.assertIn(old, text)
-                    if original is not None and old and old in original:
-                        source_path.write_text(original.replace(old, new, 1))
-                with self.assertRaisesRegex(AssertionError, error):
-                    check_site(root)
-        finally:
-            if original is not None and source_path.read_text() != original:
-                source_path.write_text(original)
+        with self.subTest(name=name, old=old[:60], error=error), tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            if css:
+                edit_built(root, 'site.css', lambda t: t + css)
+            else:
+                page = root / name
+                text = page.read_text()
+                self.assertIn(old, text)
+                page.write_text(text.replace(old, new, 1))
+            with self.assertRaisesRegex(AssertionError, error):
+                check_site(root)
 
     def test_team_page_and_buy_button(self):
         def planted(page, change):
@@ -901,9 +1260,9 @@ class Checks(unittest.TestCase):
             'no embed, form or script': (T, lambda t: t.replace('</main>', '<iframe src="/drivers/" title="x"></iframe></main>', 1)),
             'no embed, form or script ': (T, lambda t: t.replace('</main>', '<form></form></main>', 1)),
             'folds nothing away': (T, lambda t: t.replace('<ul class="team-facts">', '<details><summary>Facts</summary><ul class="team-facts">', 1).replace('</ul>', '</ul></details>', 1)),
-            'one video': (T, lambda t: t.replace('</main>', '<video src="/art/spec-video.mp4" preload="none"></video></main>', 1)),
+            'one video': (T, lambda t: t.replace('</main>', '<video src="/art/todo-spec.mp4" preload="none"></video></main>', 1)),
             'the launch film sits in the hero': (T, lambda t: re.sub(r'(<div class="team-copy">[\s\S]*?</div>\n)(  <figure class="launch team-film">[\s\S]*?</figure>\n)', r'\2\1', t, count=1)),
-            'over its pinned poster': (T, lambda t: t.replace('poster="/art/launch-poster.webp"', 'poster="/art/spec-poster.webp"', 1)),
+            'over its pinned poster': (T, lambda t: t.replace('poster="/art/launch-poster.webp"', 'poster="/favicon.ico"', 1)),
             'never autoplays': (T, lambda t: t.replace('preload="none" playsinline', 'preload="none" autoplay playsinline', 1)),
             'never autoplays ': (T, lambda t: t.replace('preload="none" playsinline', 'preload="auto" playsinline', 1)),
             'never autoplays  ': (T, lambda t: t.replace('preload="none" playsinline', 'preload="none" muted playsinline', 1)),
@@ -994,9 +1353,9 @@ class Checks(unittest.TestCase):
                 ('fixed', '<a href="https://github.com/openwizdev/WizMarket/blob/main/contracts/listing.v1.md">x</a>', None),
                 ('generated', f'<img src="{escape(listed)}" alt="x">', 'unexpected external URL'),
                 ('generated', f'<link rel="prefetch" href="{escape(listed)}">', 'unexpected external URL'),
-                ('generated', f'<img srcset="{escape(listed)} 1x" alt="x">', 'unexpected markup in the generated Market section'),
-                ('generated', f'<picture><source srcset="{escape(listed)}"></picture>', 'unexpected markup in the generated Market section'),
-                ('generated', f'<link rel="preload" as="image" imagesrcset="{escape(listed)} 1x">', 'unexpected markup in the generated Market section'),
+                ('generated', f'<img srcset="{escape(listed)} 1x" alt="x">', 'unexpected external URL'),
+                ('generated', f'<picture><source srcset="{escape(listed)}"></picture>', 'unexpected external URL'),
+                ('generated', f'<link rel="preload" as="image" imagesrcset="{escape(listed)} 1x">', 'unexpected external URL'),
                 ('generated', f'<p style="background:url({escape(listed)})">x</p>', 'unexpected markup in the generated Market section'),
                 ('generated', f'<a href="{escape(listed)}" ping="{escape(listed)}">x</a>', 'unexpected markup in the generated Market section'),
                 ('generated', f'<svg><image xlink:href="{escape(listed)}"></image></svg>', 'unexpected markup in the generated Market section'),
@@ -1017,8 +1376,6 @@ class Checks(unittest.TestCase):
             with self.subTest(place=place, html=html), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
-                driver_path = root / 'drivers/index.html'
-                driver_path.write_text(drivers_as_checked(driver_path.read_text()))
                 market_path = root / 'market/index.html'
                 rendered = subprocess.run(['node', '--input-type=module', '-e', """
                     import { readFileSync } from 'node:fs';
@@ -1037,61 +1394,6 @@ class Checks(unittest.TestCase):
                     check_site(root, registry)
                 else:
                     with self.assertRaisesRegex(AssertionError, re.escape(error)):
-                        check_site(root, registry)
-
-    def test_drivers_registry_links(self):
-        from check import fingerprinted_page
-
-        fixtures = ROOT / 'tests/market-fixtures'
-        snapshot = json.loads((fixtures / 'contract-index.json').read_text())
-        listed = json.loads((fixtures / 'edge-index.json').read_text())['listings'][0]
-        listings = sorted([*snapshot['listings'], listed], key=lambda item: item['id'])
-        tracker = next(item for item in listings if item['id'] == 'example-tracker-harness')
-        work = tracker['links'][0]['url']
-        receipt = listings[0]['proof']['receipt']['url']
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'dist'
-            shutil.copytree(ROOT / 'dist', root)
-            path = root / 'drivers/index.html'
-            registry = Path(temp) / 'registry.json'
-            registry.write_text(json.dumps({**snapshot, 'listings': listings}))
-            source = {name: fingerprinted_page((ROOT / name).read_text(), cta=True)
-                      for name in ('drivers/index.html', 'market/index.html')}
-            for name, html in source.items():
-                built = (root / name).read_text()
-                metadata = re.search(r'<!-- metadata:start -->[\s\S]*?<!-- metadata:end -->', built)[0]
-                source[name] = html.replace('<template data-slot="page-metadata"></template>', metadata)
-            exports = subprocess.run(['node', '--input-type=module', '-e', """
-                import { readFileSync } from 'node:fs';
-                import { withDrivers } from './scripts/drivers.mjs';
-                import { readRegistry, render, withMarket } from './scripts/market.mjs';
-                const pages = JSON.parse(readFileSync(0, 'utf8'));
-                const registry = await readRegistry(process.argv[1]);
-                process.stdout.write(JSON.stringify({
-                  drivers: withDrivers(pages['drivers/index.html'], registry),
-                  market: withMarket(pages['market/index.html'], render(registry)),
-                }));
-            """, str(registry)], cwd=ROOT, input=json.dumps(source), check=True, capture_output=True, text=True).stdout
-            pages = json.loads(exports)
-            rendered = pages['drivers']
-            (root / 'market/index.html').write_text(pages['market'])
-            self.assertIn(f'href="{escape(work)}"', rendered)
-            self.assertIn(f'href="{receipt}"', rendered)
-            self.assertIn(f'href="{escape(listed["url"])}"', rendered)
-            path.write_text(rendered)
-            check_site(root, registry)
-            unexpected = 'https://unrelated.example.com/'
-            for old, new, reason in (
-                    (f'href="{escape(work)}"', f'href="{unexpected}"', 'registry URL'),
-                    (f'href="{escape(work)}"', f'href="{receipt}"', 'registry URL'),
-                    (f'href="{escape(work)}"', 'href="https://github.com/openwizdev/OpenWiz/issues/1"', 'registry URL'),
-                    (f'href="{escape(work)}"', f'href="{escape(work)}" src="{escape(work)}"', 'unexpected external URL'),
-                    ('</main>', f'<a href="{escape(work)}">Another link</a></main>', 'unexpected external URL'),
-                    (f'href="{escape(work)}"', f'href="{escape(work)}" ping="{escape(work)}"', 'resource attributes')):
-                with self.subTest(new=new):
-                    self.assertIn(old, rendered)
-                    path.write_text(rendered.replace(old, new, 1))
-                    with self.assertRaisesRegex(AssertionError, reason):
                         check_site(root, registry)
 
     def test_report_a_problem_link(self):
@@ -1136,7 +1438,7 @@ class Checks(unittest.TestCase):
         for message, (page, change) in {
             'the index.html page needs the one Questions': ('index.html', lambda t: t.replace(FAQ, '', 1)),
             'the faq/index.html page needs the one Questions': ('faq/index.html', lambda t: t.replace('>What is a kernel?<', '>What is a core?<', 1)),
-            'the team/index.html page shows no Questions|never uses: CloudRoom': ('team/index.html', lambda t: t.replace('</main>', FAQ + '</main>', 1)),
+            'the team/index.html page shows no Questions|never uses: (?:CloudRoom|install)|the team page shows no price': ('team/index.html', lambda t: t.replace('</main>', FAQ + '</main>', 1)),
             'needs faq.js': ('faq/index.html', lambda t: re.sub(r'<script src="/faq\.[0-9a-f]+\.js" defer></script>', '', t)),
         }.items():
             temp, root = planted(page, change)
@@ -1151,6 +1453,7 @@ class Checks(unittest.TestCase):
             'open and disabled until faq.js runs ': lambda f: f.replace('aria-expanded="true"', 'aria-expanded="false"', 1),
             'a button that names its answer ': lambda f: f.replace('aria-controls="faq-a2"', 'aria-controls="faq-a1"', 1),
             'links off the site': lambda f: f.replace('href="/team/#book"', 'href="https://example.com/"', 1),
+            'answer to What do I need before installing': lambda f: f.replace('Python 3.9 or later', 'Python', 1),
             'answer to Where do my agents run': lambda f: f.replace(FAQ_WHERE, 'Wherever you choose: your own computer or a VPS, Cloudroom, or boat.dev. Each has a driver that passed the same five-check test.', 1),
             'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.01, you start builders by hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.', '', 1),
             'answer to Where do my agents run  ': lambda f: f.replace(FAQ_WHERE, 'Anywhere.', 1).replace('OpenWiz is free and open source', FAQ_WHERE + ' OpenWiz is free and open source', 1),
@@ -1175,15 +1478,61 @@ class Checks(unittest.TestCase):
         del htmls['drivers/index.html']
         check.check_faq(htmls, pages, names)
 
+    def test_drivers_data(self):
+        import copy
+        import check
+        data = check.read_drivers()
+        check.check_drivers_data(data)
+        by_id = lambda d, key: next(e for e in d['entries'] if e['id'] == key)
+
+        def promote_live(d):
+            e = by_id(d, 'hermes')
+            e.update(state='live', kit={'date': '2026-11-24', 'url': e.pop('evidence')})
+
+        def ship(d):
+            e = by_id(d, 'amp')
+            e.update(state='shipped', note='Built into the local driver, on your computer or a VPS.')
+
+        def duplicate(d):
+            d['entries'].append(copy.deepcopy(by_id(d, 'pi')))
+
+        for change, error in (
+                (promote_live, 'no live-check receipt'),
+                (ship, 'not in a release'),
+                (lambda d: by_id(d, 'amp').update(evidence='https://github.com/openwizdev/OpenWiz/issues/2550'), 'links its pull request'),
+                (lambda d: by_id(d, 'opencode').update(evidence='https://github.com/openwizdev/OpenWiz/pull/2462'), 'links its ticket'),
+                (lambda d: by_id(d, 'tembo').update(docs='https://github.com/openwizdev/OpenWiz/tree/main/adapters/tembo'), 'no merged folder'),
+                (lambda d: by_id(d, 'hermes').update(docs='https://github.com/openwizdev/WizMarket/blob/main/listings/hermes.json'), 'folder on OpenWiz main'),
+                (lambda d: by_id(d, 'vps').update(kit={'date': '2026-11-21', 'url': by_id(d, 'vps')['kit']['url']}), 'its kit run is'),
+                (lambda d: by_id(d, 'cloudroom').update(login='stays on your machine'), 'its login line reads'),
+                (lambda d: by_id(d, 'codex').update(kit={'date': '2026-11-20', 'url': 'https://github.com/openwizdev/OpenWiz/pull/1455'}), 'no kit run of its own'),
+                (lambda d: by_id(d, 'openclaw').update(state='merged', evidence='https://github.com/openwizdev/OpenWiz/pull/2018'), 'a kit run makes it|live entries are exactly'),
+                (lambda d: d['entries'].remove(by_id(d, 'openclaw')), 'live entries are exactly'),
+                (lambda d: by_id(d, 'copilot').update(logo='cursor.svg'), "owner's terms"),
+                (lambda d: by_id(d, 'pi').update(logo='kiro.svg'), 'its one official logo'),
+                (lambda d: by_id(d, 'claude-code').update(mark=by_id(d, 'claude-code')['mark'].replace('#D97757', '#2b2bff')), "landing's own mark"),
+                (lambda d: by_id(d, 'grok-bot').update(reason='It works now'), 'gives its reason'),
+                (lambda d: by_id(d, 'devin').update(note='Ready to use.'), 'only a shipped entry'),
+                (lambda d: by_id(d, 'kiro').update(reason='Waiting'), 'only a held or parked entry'),
+                (lambda d: by_id(d, 'amp').update(login='held by Amp'), 'keeps its login on your machine'),
+                (lambda d: by_id(d, 'ona').update(released=True), 'unexpected or missing'),
+                (lambda d: by_id(d, 'ona').update(state='shipping'), 'a state from the ladder'),
+                (lambda d: d['read'].update(openwiz='main'), 'names the day'),
+                (lambda d: d.update(release='0.02'), 'latest release'),
+                (duplicate, 'one Drivers entry per id')):
+            with self.subTest(error=error):
+                broken = copy.deepcopy(data)
+                change(broken)
+                with self.assertRaisesRegex(AssertionError, error):
+                    check.check_drivers_data(broken)
+        with mock.patch.dict('check.DRIVER_REASONS', {'cline': 'Cline has no headless wake by session'}):
+            broken = copy.deepcopy(data)
+            by_id(broken, 'cline')['reason'] = 'Cline has no headless wake by session'
+            with self.assertRaisesRegex(AssertionError, 'five words'):
+                check.check_drivers_data(broken)
+
     def test_drivers_page(self):
-        boat = '<article class="driver hero" id="boat-dev"'
         for name, old, new, error in (
-                ('drivers/index.html', 'id="cloudroom"', 'id="cloud"', 'shipped driver cards'),
-                ('drivers/index.html', '<span>Cloudroom</span></h3>', '<span>Cloud</span></h3>', 'shipped driver cards'),
-                ('drivers/index.html', 'Passed the kit on a Linux PC', 'Passed the kit on a Mac', 'driver facts'),
-                ('drivers/index.html', 'Passed the kit, run from a Cloudroom cloud thread', 'Passed the kit, run from a laptop', 'driver facts'),
-                ('drivers/index.html', boat, boat.replace(' hero', ''), 'boat.dev is the hero|spotlight'),
-                ('drivers/index.html', '<article class="driver" id="cloudroom"', '<article class="driver hero" id="cloudroom"', 'boat.dev is the hero'),
                 ('drivers/index.html', 'href="https://github.com/openwizdev/OpenWiz/tree/main/adapters/template"', 'href="https://github.com/openwizdev/WizSkills"', 'only to the public OpenWiz'),
                 ('drivers/index.html', '>Changelog</a>', '>Changes</a>', 'identical to the landing'),
                 ('drivers/index.html', ' aria-current="page" data-count="drivers">Drivers', '>Drivers', 'aria-current'),
@@ -1191,6 +1540,9 @@ class Checks(unittest.TestCase):
                 ('drivers/index.html', '</main>', '<p hidden>Later.</p></main>', 'without a script|waits for a script'),
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
+                ('drivers/index.html', 'In OpenWiz 0.01 you start builders by hand', 'In OpenWiz 0.01 the automatic fleet runs', 'where 0.01 runs agents'),
+                ('drivers/index.html', '<code class="install-line">Install OpenWiz from github.com/openwizdev/OpenWiz</code>', '<code class="install-line">Install OpenWiz</code>', 'one install line'),
+                ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
                 ('changelog/index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'Changelog top bar needs one Drivers')):
             self.broken(name, old, new, error)
@@ -1203,83 +1555,98 @@ class Checks(unittest.TestCase):
         with mock.patch('check.DRIVER_ART_BUDGET', 1000), self.assertRaisesRegex(AssertionError, 'the drivers art'):
             check_site(ROOT / 'dist')
 
-    def test_drivers_login_lines(self):
+    def test_drivers_directory(self):
         import check
-        main = re.search(r'<main\b[\s\S]*?</main>', drivers_as_checked((ROOT / 'dist' / check.DRIVERS_PAGE).read_text()))[0]
-        check.check_driver_logins(main)
-        held, local = '<p class="driver-login">Login: held by Cloudroom</p>', '<p class="driver-login">Login: stays on your machine</p>'
+        page = 'drivers/index.html'
+        main = re.search(r'<main\b[\s\S]*?</main>', (ROOT / 'dist' / page).read_text())[0]
+        check.check_driver_directory(main, check.read_drivers())
+        devin = '<h4 class="row-name">Devin</h4><p class="badge" data-state="merged">Merged</p></div><p class="row-login">Login: held by Devin</p>'
+        grok = '<h4 class="row-name">Grok Bot</h4>'
+        vibe = '<h4 class="row-name">Mistral Vibe</h4>'
         for old, new, error in (
-                (held, '', 'Cloudroom: its login line'),
-                (held, '<p class="driver-login">Login: stays on your machine</p>', 'Cloudroom: its login line'),
-                ('<p class="driver-login">Login: held by boat.dev</p>', '<p class="driver-login">Login: held by Cloudroom</p>', 'boat.dev: its login line'),
-                (local, '<p class="driver-login">Login: your machine</p>', 'Your own computer or VPS: its login line'),
-                ('<h4 class="tile-name">Devin</h4>', '<h4 class="tile-name">Devin</h4>' + held, 'Devin: its login line|a login line only on a driver card'),
-                ('<p class="driver-login">Login: held by Conductor</p>', '', 'Conductor: its login line|a login line only on a driver card'),
-                ('</ul>\n  </section>', '</ul>\n' + local + '  </section>', 'only on a driver card')):
-            self.broken('drivers/index.html', old, new, error)
-        line = '<p class="driver-line">Passed the kit, run from a Cloudroom cloud thread against real Cloudroom</p>'
-        self.broken('drivers/index.html', held + '\n        ' + line, line + '\n        ' + held, 'right after its name')
-
-    def test_drivers_wall(self):
-        import check
-        main = re.search(r'<main\b[\s\S]*?</main>', drivers_as_checked((ROOT / 'dist' / check.DRIVERS_PAGE).read_text()))[0]
-        check.check_driver_wall(main)
-        grok, vibe = '<h4 class="tile-name">Grok Bot</h4>', '<h4 class="tile-name">Mistral Vibe</h4>'
-        for old, new, error in (
-                ('<h2 id="harnesses-title">Which agent you already use</h2>', '<h2 id="harnesses-title">Harnesses</h2>', 'is headed'),
-                ('<li class="tile no-mark" id="opencomputer" data-state="held">', '<li class="tile no-mark" id="opencomputer" data-state="building">', 'carries its state|holds only'),
-                ('<p class="tile-state">Held: its key header is unsupported</p>', '<p class="tile-state">Held: its key header is not supported yet</p>', 'reads exactly'),
-                ('<p class="tile-state">Parked: the host has no programmatic wake or stop</p>', '<p class="tile-state">Coming soon</p>', 'reads exactly'),
-                ('<h4 class="tile-name">OpenHands Cloud</h4>\n          <p class="tile-state">In review</p>', '<h4 class="tile-name">OpenHands Cloud</h4>\n          <p class="tile-state">Being built</p>', 'reads exactly'),
-                ('<h4 class="tile-name">Amp</h4>\n          <p class="tile-state">Built, waiting on its live check</p>', '<h4 class="tile-name">Amp</h4>\n          <p class="tile-state">In review</p>', 'reads exactly'),
-                ('/pull/2767" data-count="github">Pull request</a>', '/pull/2767" data-count="github">Draft pull request</a>', 'one link'),
-                ('<h4 class="tile-name">Devin</h4>\n          <p class="tile-state">Built, waiting on its live check</p>', '<h4 class="tile-name">Devin</h4>\n          <p class="tile-state">In review</p>', 'reads exactly'),
-                ('<p class="driver-login">Login: held by GitHub</p>', '', 'its login line|a login line only on a driver card'),
-                ('<a class="tile-link" href="https://github.com/openwizdev/OpenWiz/pull/2490" data-count="github">Pull request</a>', '<a class="tile-link" href="https://github.com/openwizdev/OpenWiz/pull/2490" data-count="github">Pull request</a><p>Available now.</p>', 'nothing more'),
-                ('<div class="wall-group" id="hosts-review"', '<p>Devin is supported.</p><div class="wall-group" id="hosts-review"', 'shows only its kicker'),
-                ('<a class="tile-link" href="https://github.com/openwizdev/OpenWiz/pull/2490" data-count="github">', '<a class="tile-link" style="display:none" href="https://github.com/openwizdev/OpenWiz/pull/2490" data-count="github">', 'hides nothing'),
-                ('<li class="tile" id="devin" data-state="waiting">', '<li class="tile" id="devin" data-state="waiting" hidden>', 'hides nothing|waits for a script'),
-                ('</h2>\n    <p class="wall-lead">Each host', '</h2>\n    <a href="https://github.com/openwizdev/OpenWiz">Try it</a>\n    <p class="wall-lead">Each host', 'shows only its kicker|links only its tiles'),
-                ('/pull/2774" data-count="github">Pull request</a>', '/pull/2773" data-count="github">Pull request</a>', 'one link'),
-                ('/pull/2774" data-count="github">Pull request</a>', '/pull/2774" data-count="github">Pull request, released</a>', 'one link'),
-                ('<a class="tile-link" href="https://github.com/openwizdev/OpenWiz/issues/2540" data-count="github">Ticket</a>', '', 'one link'),
-                ('<b>0</b> being built', '<b>10</b> being built', 'true numbers'),
-                ('<b>12</b> waiting on live checks', '<b>9</b> waiting on live checks', 'true numbers'),
-                ('<b>3</b> shipped', '<b>4</b> shipped', 'true numbers'),
-                ('In review <span class="group-count">6</span>', 'In review <span class="group-count">1</span>', 'true count'),
-                ('In review <span>11</span>', 'In review <span>12</span>', 'jump row'),
-                ('not a partnership, and not what runs today: each tile says its state.', 'and show what OpenWiz can run on.', 'not a partnership'),
-                (grok, grok + '<img src="/drivers/logos/cursor.svg" alt="Cursor logo">', 'no Grok logo'),
+                (devin, devin.replace('>Merged<', '>Live-checked<'), 'its badge reads exactly'),
+                (devin, devin.replace('>Merged<', '>Shipped in 0.01<'), 'its badge reads exactly'),
+                ('id="devin" data-kind="host" data-state="merged"', 'id="devin" data-kind="host" data-state="live"', 'carries its kind and state'),
+                ('id="amp" data-kind="harness"', 'id="amp" data-kind="host"', 'carries its kind and state'),
+                (devin, devin + '<p>Available now.</p>', 'shows exactly'),
+                ('<h4 class="row-name">Tembo</h4><p class="badge" data-state="review">In review</p>', '<h4 class="row-name">Tembo</h4><p class="badge" data-state="review">In review, ready soon</p>', 'its badge reads exactly'),
+                ('<p class="row-reason">Its key header is unsupported</p>', '<p class="row-reason">Its key header is not supported yet</p>', 'its reason'),
+                ('<p class="row-reason">The host has no programmatic wake or stop</p>', '<p class="row-reason">Coming soon</p>', 'its reason'),
+                ('/pull/2767" data-count="github">Pull request</a>', '/pull/2767" data-count="github">Pull request, released</a>', 'its links'),
+                ('/pull/2774" data-count="github">Pull request</a>', '/pull/2773" data-count="github">Pull request</a>', 'its links'),
+                ('Kit run, <time datetime="2026-11-20">2026-11-20</time>', 'Kit run, <time datetime="2026-11-21">2026-11-21</time>', 'its links|dates its kit run|invented number'),
+                ('<a href="https://github.com/openwizdev/OpenWiz/pull/1455#issuecomment-7034588211" data-count="github">Kit run', '<a href="https://github.com/openwizdev/OpenWiz/pull/1458#issuecomment-7034556153" data-count="github">Kit run', 'its links|linked to its public evidence'),
+                ('<li class="row" id="sculptor"', '<li class="row" id="sculptor-x"', 'lists every entry once'),
+                ('Hosts <span class="dir-count">19</span>', 'Hosts <span class="dir-count">20</span>', 'true count'),
+                ('In review <span>14</span>', 'In review <span>15</span>', 'true count'),
+                ('Harnesses <span>21</span>', 'Harnesses <span>22</span>', 'true counts'),
+                ('<dd>An open pull request.</dd>', '<dd>Ready soon.</dd>', 'what each state in use means'),
+                ('States as of <time datetime="2026-11-27">2026-11-27</time>', 'States as of <time datetime="2026-11-28">2026-11-28</time>', 'the day its states were read'),
+                ('placeholder="Search by name" autocomplete="off" spellcheck="false" disabled>', 'placeholder="Search by name" autocomplete="off" spellcheck="false">', 'one search box'),
+                ('<li class="row" id="devin" data-kind="host" data-state="merged" data-name="devin">', '<li class="row" id="devin" data-kind="host" data-state="merged" data-name="devin" hidden>', 'hides nothing|waits for a script'),
+                ('<p class="row-login">Login: held by Devin</p>', '<p class="row-login" style="display:none">Login: held by Devin</p>', 'hides nothing'),
+                ('not a partnership, and not what runs today: each row says its state.', 'and show what OpenWiz can run on.', 'not a partnership'),
+                (grok, grok + '<img src="/drivers/logos/cursor.svg" alt="Cursor logo">', 'no Grok logo|name only'),
                 (vibe, vibe + '<img src="/drivers/logos/cursor.svg" alt="Cursor logo">', 'name only'),
-                ('<img src="/drivers/logos/pi.svg" alt="Pi logo"', '<img src="/drivers/logos/kiro.svg" alt="Pi logo"', 'official logo|alt text naming'),
-                ('<li class="tile" id="sculptor"', '<li class="tile" id="sculptor-x"', 'lists every entry once')):
-            self.broken('drivers/index.html', old, new, error)
-        with mock.patch.dict('check.DRIVER_REASONS', {'cline': 'Held: Cline has no headless wake by session'}):
-            text = main.replace('Held: no headless wake by session', 'Held: Cline has no headless wake by session')
-            with self.assertRaisesRegex(AssertionError, 'five words'):
-                check.check_driver_wall(text)
-        self.broken('drivers/index.html', '', '', 'hidden by a style', css='\n.drivers-page .tile-link { display: none; }\n')
-        self.broken('drivers/index.html', '', '', 'hidden by a style', css='\n.drivers-page .tile .driver-login { visibility: hidden; }\n')
+                ('<img src="/drivers/logos/pi.svg" alt="Pi logo"', '<img src="/drivers/logos/kiro.svg" alt="Pi logo"', 'its one logo|alt text naming'),
+                ('<p class="dir-lead">A host is where', '<p class="dir-lead">Every agent is supported. A host is where', 'the directory lead')):
+            self.broken(page, old, new, error)
+        for bad, error in (
+                ('\n.drivers-page .row-links { display: none; }\n', 'hidden by a style'),
+                ('\n.drivers-page .badge { visibility: hidden; }\n', 'hidden by a style'),
+                ('\n.drivers-page .dir-states { display: none; }\n', 'hidden by a style'),
+                ('\n.drivers-page .row-mark img { border-radius: 4px; }\n', 'official marks show whole'),
+                ('\n.drivers-page .row-lockup { object-fit: cover; }\n', 'official marks show whole')):
+            self.broken(page, '', '', error, css=bad)
+
+    def test_drivers_login_lines(self):
+        page = 'drivers/index.html'
+        for old, new, error in (
+                ('<p class="row-login">Login: held by Cloudroom</p>', '', 'its login line'),
+                ('<p class="row-login">Login: held by Cloudroom</p>', '<p class="row-login">Login: stays on your machine</p>', 'its login line'),
+                ('<p class="driver-login">Login: held by boat.dev</p>', '<p class="driver-login">Login: held by Cloudroom</p>', 'boat.dev: its login line'),
+                ('<p class="row-reason">Its key header is unsupported</p>', '<p class="row-reason">Its key header is unsupported</p><p class="row-login">Login: held by OpenComputer</p>', 'its login line|a login line only'),
+                ('</ul>\n  </section>', '</ul>\n<p class="driver-login">Login: stays on your machine</p>  </section>', 'a login line only')):
+            self.broken(page, old, new, error)
 
     def test_drivers_spotlight(self):
         page = 'drivers/index.html'
         for old, new, error in (
-                ('class="spotlight', 'class="boat-other', 'one boat.dev spotlight'),
+                ('<section class="spotlight wrap" id="kit"', '<section class="boat-other wrap" id="kit"', 'one five-check test part|before the five-check test'),
+                ('<h2 id="kit-title">What a pass proves</h2>', '<h2 id="kit-title">Everything passes</h2>', 'headed What a pass proves'),
                 ('class="proof-check" data-check="wake" data-state="passed"', 'class="proof-check" data-check="wake" data-state="in progress"', 'each passed'),
                 ('class="proof-check" data-check="start"', 'class="proof-check" data-check="begin"', 'five checks in order|each passed'),
                 ('<span class="proof-state">passed</span>', '<span class="proof-state"></span>', 'says passed in words'),
                 ('that note was edited, never a second one.', 'it works.', 'explains what it proved'),
                 ('<img class="proof-art" src="/art/drivers-c-boat.webp"', '<img class="proof-art-x" src="/art/drivers-c-boat.webp"', 'painting of the crew'),
-                ('</main>', '<img src="/art/drivers-d-ship.webp" alt="The ship again"></main>', 'shown twice')):
+                ('</main>', '<img src="/art/drivers-d-ship.webp" alt="The ship again"></main>', 'shown twice'),
+                ('<p class="driver-date">', '<p class="driver-meta">', 'own date line'),
+                ('<p class="driver-line">Passed all five checks</p>', '<p class="driver-line">Passed all five checks on a real account, 2026-11-19</p>', 'own date line'),
+                ('On a real account, <time', 'Real account, <time', 'own date line'),
+                ('<a href="https://github.com/openwizdev/OpenWiz/pull/1444" data-count="github">On a real', '<a href="https://github.com/openwizdev/OpenWiz" data-count="github">On a real', 'spotlight date links to its public evidence'),
+                ('</ol>\n        <p class="proof-also">', '</ol>\n        <p class="proof-other">', 'boat.dev is one of three'),
+                ('passed the same five checks on <time', 'may pass the same five checks on <time', 'boat.dev is one of three'),
+                ('No credential appeared in its output', 'No credential showed in its output', 'explains what it proved|token check inspected'),
+                ('appeared in its output, command lines or environment, and it refused a token field</dd>', 'appeared in its output</dd>', 'token check inspected'),
+                ('</main>', '<p>The token check proves no credential leaks.</p></main>', 'broader token claim')):
             self.broken(page, old, new, error)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
             shutil.copytree(ROOT / 'dist', root)
             path = root / page
-            text = drivers_as_checked(path.read_text())
+            text = path.read_text()
             section = re.search(r'\s*<section class="spotlight[\s\S]*?</section>', text)[0]
-            path.write_text(text.replace(section, '').replace('<section class="own-driver', section.strip() + '<section class="own-driver', 1))
-            with mock.patch('check.driver_listing_urls', return_value={}), self.assertRaisesRegex(AssertionError, 'boat.dev first|right after the hero'):
+            path.write_text(text.replace(section, '').replace('<section class="directory', section.strip() + '<section class="directory', 1))
+            with self.assertRaisesRegex(AssertionError, 'right after the hero, before the five-check test'):
+                check_site(root)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            path = root / page
+            text = path.read_text()
+            scene = re.search(r'\s*<div class="proof-scene">[\s\S]*?</div>', text)[0]
+            path.write_text(text.replace(scene, '').replace('<div class="proof-copy">', scene.strip() + '<div class="proof-copy">', 1))
+            with self.assertRaisesRegex(AssertionError, 'come before its painting'):
                 check_site(root)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
@@ -1291,39 +1658,50 @@ class Checks(unittest.TestCase):
                     self.assertRaisesRegex(AssertionError, 'unused drivers art'):
                 check_site(root)
         for bad, error in (
-                ('\n.drivers-page .driver-kit { font: 600 11px/1.3 monospace; }\n', 'under 12px'),
+                ('\n.drivers-page .badge { font: 600 11px/1.3 monospace; }\n', 'under 12px'),
                 ('\n.drivers-page .x { font-size: 10px; }\n', 'under 12px'),
                 ('\n.drivers-page .x-label { font: 600 12px/1 monospace; letter-spacing: .02em; text-transform: uppercase; }\n', 'tracking'),
-                ('\n.drivers-page .x-label { font: 600 12px/1 monospace; text-transform: uppercase; }\n', 'tracking')):
+                ('\n.drivers-page .x-label { font: 600 12px/1 monospace; text-transform: uppercase; }\n', 'tracking'),
+                ('\n@media (max-width: 760px) { .drivers-page .proof-scene { aspect-ratio: 1 / 1; } }\n', 'shorter supporting image'),
+                ('\n@media (max-width: 760px) { .drivers-page .proof-scene { order: -1; } }\n', 'keeps its reading order')):
             self.broken(page, '', '', error, css=bad)
 
-    def test_drivers_round_3h(self):
+    def test_drivers_hero_and_words(self):
         page = 'drivers/index.html'
         explainer = '<div class="drivers-explainer">'
-        row = '<li class="kit-check" data-check="token" data-state="not yet run">token not yet run</li>'
-        grok = '<h4 class="tile-name">Grok Bot</h4>'
+        grok = '<h4 class="row-name">Grok Bot</h4>'
+        pill = '<li data-host="boat-dev" data-state="passed">'
+        vps, cloud, boat = (f'<li data-host="{k}" data-state="' for k in ('vps', 'cloudroom', 'boat-dev'))
         for old, new, error in (
                 (explainer, '<div class="drivers-intro">', 'one explainer of what a driver is'),
                 ('five-check test on its real host.</p>', 'five-check test. It is free. It is fast.</p>', 'two sentences at most'),
                 ('every driver answers the same four commands', 'every driver answers the same commands', 'explainer must name'),
                 ('answers four commands, plus its schema. Pass', 'answers four commands. Pass', 'says a driver'),
                 ('build software from tickets', 'build software', 'explainer must name'),
-                ('every driver answers the same four commands, plus its schema', 'every driver answers the same four commands, plus its schema (<code>version</code>, <code>start</code>, <code>wake</code>, <code>stop</code>)', 'stays out of the hero'),
                 ('five-check test on its real host.</p>', 'five-check test on its real host, token included.</p>', 'stays out of the hero'),
                 ('must pass the same five-check test', 'passes the same five-check test', 'a requirement, never'),
-                ('<span>Kit: passed, 5 of 5</span></p>', '<span>Kit: passed, 5 of 5</span></p><ul>' + row + '</ul>', 'no per-check rows'),
-                ('<span>Kit: passed, 5 of 5</span></p>', '<span>Kit: passed, 5 of 5</span></p><ol><li class="proof-check" data-check="token">x</li></ol>', 'one kit line, never per-check rows'),
-                ('<span>Kit: passed, 5 of 5</span>', '<span>Kit: passed, 5 of 5. Its next run comes later.</span>', 'one kit line must read'),
-                ('<span>Kit: passed, 5 of 5</span>', '<span>Kit: passed</span>', 'one kit line must read'),
-                ('<p class="driver-kit passed" data-state="passed">', '<p class="driver-kit passed" data-state="not yet run">', 'one kit line must read'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>4 words, 5 checks in the kit</p>', 'jargon count'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>1 passed, 3 of 5</p>', 'jargon count'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>boat.dev passed all five checks.</p>', 'at most 2 times'),
+                ('<span class="host-state">passed 5 of 5</span>', '', 'works today in words'),
+                ('<span class="host-state">passed 5 of 5</span>', '<span class="host-state">works</span>', 'passed 5 of 5'),
+                ('<li data-host="vps" data-state="passed">', '<li data-host="computer" data-state="passed">', 'host pills, in order'),
+                ('<span class="host-mark"><img class="host-lockup"', '<span class="host-mark"></span><img class="host-lockup"', 'fixed-height slot'),
+                (pill, pill + '<span class="host-mark"><img src="/drivers/logos/boat-dev.svg" alt="boat.dev"></span>', 'fixed-height slot'),
+                ('<span class="host-name">Cloudroom</span>', '<span class="host-name">Cloud</span>', 'names its host'),
+                (vps + 'passed">', vps + 'being fixed">', "pill's state is 'passed'|shown as anything but passed"),
+                (cloud + 'passed">', cloud + 'works today">', "pill's state is 'passed'|shown as anything but passed"),
+                (boat + 'passed">', boat + 'coming soon">', "pill's state is 'passed'|shown as anything but passed"),
+                ('<li data-host="boat-dev"', '<li data-host="openclaw" data-state="passed"><span class="host-name">OpenClaw</span> <span class="host-state">passed 5 of 5</span></li>\n        <li data-host="boat-dev"', 'host pills, in order|host pill only'),
                 ('<div class="own-token"><dt><code>token</code></dt>', '<div class="own-token"><dt><code>tokens</code></dt>', 'fifth check, token'),
                 ('alt="Cloudroom logo" width="256"', 'alt="" width="256"', 'alt text naming Cloudroom|names its host'),
-                (grok, grok + '<img src="/drivers/logos/cloudroom.png" alt="Grok Bot logo">', 'no Grok logo'),
-                (grok, grok + '<svg viewBox="0 0 8 8"><circle cx="4" cy="4" r="4"/></svg>', 'no Grok logo'),
-                ('</main>', '<img src="/favicon.svg" alt="Grok"></main>', 'no Grok logo')):
+                (grok, grok + '<svg viewBox="0 0 8 8"><circle cx="4" cy="4" r="4"/></svg>', 'no Grok logo|name only'),
+                ('</main>', '<img src="/favicon.svg" alt="Grok"></main>', 'no Grok logo'),
+                ('</main>', '<p>4 words, 5 checks in the kit</p></main>', 'jargon count'),
+                ('</main>', '<p>1 passed, 3 of 5</p></main>', 'jargon count'),
+                ('</main>', '<p>boat.dev passed all five checks, five of five.</p></main>', 'at most 2 times'),
+                ('</main>', '<p>Cloudroom is being fixed.</p></main>', 'stale driver state word'),
+                ('</main>', '<p>Kit: in progress</p></main>', 'stale driver state word'),
+                ('</main>', '<p>Its kit run is next; not run yet.</p></main>', 'stale driver state word'),
+                ('</main>', '<p>Only boat.dev has passed.</p></main>', 'never the only one'),
+                ('<li><a href="/market/" data-count="market">', '<li><a href="/team/">For teams</a></li><li><a href="/market/" data-count="market">', 'only to the public OpenWiz repository and the Market')):
             self.broken(page, old, new, error)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
@@ -1331,18 +1709,8 @@ class Checks(unittest.TestCase):
             path = root / page
             text = path.read_text()
             block = re.search(r'<div class="drivers-explainer">[\s\S]*?</div>', text)[0]
-            self.assertIn('  <p class="logo-note', text)
             path.write_text(text.replace(block, '').replace('  <p class="logo-note', block + '\n  <p class="logo-note', 1))
-            with self.assertRaisesRegex(AssertionError, 'sits in the hero|above the cards'):
-                check_site(root)
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'dist'
-            shutil.copytree(ROOT / 'dist', root)
-            path = root / page
-            text = drivers_as_checked(path.read_text())
-            spot = re.search(r'\s*<section class="spotlight[\s\S]*?</section>', text)[0]
-            path.write_text(text.replace(spot, '').replace('<section class="own-driver', spot.strip() + '\n  <section class="own-driver', 1))
-            with mock.patch('check.driver_listing_urls', return_value={}), self.assertRaisesRegex(AssertionError, 'boat.dev first'):
+            with self.assertRaisesRegex(AssertionError, 'sits in the hero|above the directory'):
                 check_site(root)
         for logo in ('drivers/logos/boat-dev.svg', 'drivers/logos/cloudroom.png', 'drivers/logos/monitor.svg', 'drivers/logos/devin.svg', 'drivers/logos/crush.png'):
             with self.subTest(logo=logo), tempfile.TemporaryDirectory() as temp:
@@ -1353,73 +1721,19 @@ class Checks(unittest.TestCase):
                     check_site(root)
                 with self.assertRaisesRegex(AssertionError, 'logo changed bytes|unreviewed picture'):
                     check_privacy(logo, (ROOT / logo).read_bytes().replace(b'</svg>', b'<!-- x --></svg>') if logo.endswith('.svg') else b'\x89PNG tampered')
-        from check import check_driver_logos, DriverOutline
-        html = drivers_as_checked((ROOT / 'dist' / page).read_text())
-        main = re.search(r'<main\b[^>]*>[\s\S]*?</main>', html)[0]
-        check_driver_logos(main, DriverOutline(main))
+        from check import check_driver_logos
+        main = re.search(r'<main\b[^>]*>[\s\S]*?</main>', (ROOT / 'dist' / page).read_text())[0]
+        check_driver_logos(main)
         for extra, error in (('drivers/logos/extra.svg', 'unused drivers logos'), ('drivers/logos/grok.svg', 'unused drivers logos|no Grok logo')):
             with self.subTest(extra=extra), mock.patch.dict('check.DRIVER_LOGOS', {extra: ('0' * 64, 'Extra')}), \
                     self.assertRaisesRegex(AssertionError, error):
-                check_driver_logos(main, DriverOutline(main))
-
-    def test_drivers_round_3_final(self):
-        page = 'drivers/index.html'
-        pill = '<li data-host="boat-dev" data-state="passed">'
-        for old, new, error in (
-                ('<span class="host-state">passed 5 of 5</span>', '', 'works today in words'),
-                ('<span class="host-state">passed 5 of 5</span>', '<span class="host-state">works</span>', 'passed 5 of 5'),
-                ('<li data-host="vps" data-state="passed">', '<li data-host="computer" data-state="passed">', 'host pills, in order'),
-                ('<span class="host-mark"><img class="host-lockup"', '<span class="host-mark"></span><img class="host-lockup"', 'fixed-height slot'),
-                (pill, pill + '<span class="host-mark"><img src="/drivers/logos/boat-dev.svg" alt="boat.dev"></span>', 'fixed-height slot'),
-                ('<span class="host-name">Cloudroom</span>', '<span class="host-name">Cloud</span>', 'names its host'),
-                ('<p class="driver-date">', '<p class="driver-meta">', 'own date line'),
-                ('<p class="driver-line">Passed all five checks</p>', '<p class="driver-line">Passed all five checks on a real account, 2026-11-19</p>', 'driver facts|own date line'),
-                ('On a real account, <time', 'Real account, <time', 'own date line'),
-                ('<span>Cloudroom</span></h3>', 'Cloudroom</h3>', 'one header structure'),
-                ('No credential appeared in its output', 'No credential showed in its output', 'explains what it proved|token check inspected'),
-                ('appeared in its output, command lines or environment, and it refused a token field</dd>', 'appeared in its output</dd>', 'token check inspected'),
-                ('</main>', '<p>The token check proves no credential leaks.</p></main>', 'broader token claim')):
-            self.broken(page, old, new, error)
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'dist'
-            shutil.copytree(ROOT / 'dist', root)
-            path = root / page
-            text = drivers_as_checked(path.read_text())
-            scene = re.search(r'\s*<div class="proof-scene">[\s\S]*?</div>', text)[0]
-            path.write_text(text.replace(scene, '').replace('<div class="proof-copy">', scene.strip() + '<div class="proof-copy">', 1))
-            with mock.patch('check.driver_listing_urls', return_value={}), self.assertRaisesRegex(AssertionError, 'come before its painting'):
-                check_site(root)
+                check_driver_logos(main)
         for bad, error in (
                 ('\n.drivers-page .host-marks .host-lockup { height: 26px; }\n', 'sized apart from its slot'),
                 ('\n.drivers-page .host-mark .host-tile { width: 30px; }\n', 'sized apart from its slot'),
                 ('\n.drivers-page .host-mark .host-tile { border-radius: 4px; }\n', 'official marks show whole'),
-                ('\n.drivers-page .driver-logo.host-tile { border-radius: 7px; }\n', 'official marks show whole'),
-                ('\n.drivers-page .spot-logo { object-fit: cover; }\n', 'official marks show whole'),
-                ('\n@media (max-width: 760px) { .drivers-page .proof-scene { aspect-ratio: 1 / 1; } }\n', 'shorter supporting image'),
-                ('\n@media (max-width: 760px) { .drivers-page .proof-scene { order: -1; } }\n', 'keeps its reading order')):
+                ('\n.drivers-page .spot-logo { object-fit: cover; }\n', 'official marks show whole')):
             self.broken(page, '', '', error, css=bad)
-
-    def test_drivers_kit_results(self):
-        page = 'drivers/index.html'
-        vps, cloud, boat = (f'<li data-host="{k}" data-state="' for k in ('vps', 'cloudroom', 'boat-dev'))
-        for old, new, error in (
-                (vps + 'passed">', vps + 'being fixed">', "pill's state is 'passed'|shown as anything but passed"),
-                (cloud + 'passed">', cloud + 'works today">', "pill's state is 'passed'|shown as anything but passed"),
-                (boat + 'passed">', boat + 'coming soon">', "pill's state is 'passed'|shown as anything but passed"),
-                ('<p class="driver-kit passed" data-state="passed">', '<p class="driver-kit unrun" data-state="passed">', 'shown as anything but passed in its kit line'),
-                ('<p class="tile-state">Passed live, not in a release yet</p>', '<p class="tile-state">Passed live, ships next release</p>', 'reads exactly|invented number'),
-                ('<li data-host="boat-dev"', '<li data-host="openclaw" data-state="passed"><span class="host-name">OpenClaw</span> <span class="host-state">passed 5 of 5</span></li>\n        <li data-host="boat-dev"', 'host pills, in order|host pill only'),
-                ('Kit run, <time datetime="2026-11-20">2026-11-20</time>', 'Kit run, <time datetime="2026-11-21">2026-11-21</time>', 'dates its kit run 2026-11-20|invented number'),
-                ('<a href="https://github.com/openwizdev/OpenWiz/pull/1455#issuecomment-7034588211" data-count="github">', '<a href="https://github.com/openwizdev/OpenWiz/pull/1458#issuecomment-7034556153">', 'linked to its public evidence'),
-                ('<a href="https://github.com/openwizdev/OpenWiz/pull/1444" data-count="github">', '<a href="https://github.com/openwizdev/OpenWiz">', 'spotlight date links to its public evidence'),
-                ('</ol>\n        <p class="proof-also">', '</ol>\n        <p class="proof-other">', 'boat.dev is one of three'),
-                ('passed the same five checks on <time', 'may pass the same five checks on <time', 'boat.dev is one of three'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>Cloudroom is being fixed.</p>', 'stale driver state word'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>Kit: in progress</p>', 'stale driver state word'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>Its kit run is next; not run yet.</p>', 'stale driver state word'),
-                ('Passed the kit on a Linux PC', 'Works today on a Linux PC', 'driver facts|status sentence says so'),
-                ('<h2 id="more-title">Also shipped</h2>', '<h2 id="more-title">Also shipped</h2><p>Only boat.dev has passed.</p>', 'never the only one')):
-            self.broken(page, old, new, error)
 
     def test_drivers_nav_and_description(self):
         for name in ('index.html', 'changelog/index.html', 'drivers/index.html'):

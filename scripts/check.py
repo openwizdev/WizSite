@@ -1,4 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from functools import cache
 from hashlib import sha256
 from html import escape, unescape
 from html.parser import HTMLParser
@@ -8,7 +10,7 @@ import re
 import subprocess
 import sys
 from xml.etree import ElementTree
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 import font_chars
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,25 +45,46 @@ ART_HASHES = {
     'art/todo-spec-poster.webp': '94a69b2033a98e4ae6663b61bf9f0af0ba06d5a4d4d28aa4b46247570cac5b72',
     'art/todo-spec.vtt': '47e9ffb41081dd72f541110c43312521a8dd92f1c8e58c11092ecd0daa74eee2',
     'art/todo-app.webp': 'ccc5be87687b1d4ac387cfb623033c0f567890cfe73570f8e4d4bb4b8a81de54',
-    'art/spec-video.mp4': '3422378bc03f4c8fb358f4a4c895774e7405c4ff00468acd81b4cc51dc2ac13b',
-    'art/spec-poster.webp': '4922f6d265ed8c0c57dead86a62288c94d97159dda34f95969db0ee42b72fdc4',
-    'art/spec-video.vtt': '570f5621ff3d84152587612d1be5d78ba5e0fbf6a7da306088a5897c755dc09d',
     'art/drivers-d-sea.webp': 'f2699bd8fe4763993a492dfac2bdbfc3eae46ec33bae0ab74127ad6ebc6a6285',
     'art/drivers-d-ship.webp': '885dd800aae2e75d45f2b88e1e69232bbf987df44beec9fa8070d4354b64cd04',
     'art/drivers-c-boat.webp': '39fd43d08aa36bce84e964699d493a03af090499a63dffbfaa43e61804b7e1ef',
     'art/moments-sea.webp': '903adfdf5e77c61d49bbbfba6b5aa7942a45a12293dbce40cf04175949d1fbb7',
-    'art/team-boat-poster.webp': '656c0c75f92a17390beda0d8afb45be3f9164330357635295998406dad3a69d4',
+    'art/drivers-c-boat-1200.avif': '5c49b9c25ce422afa5773da974c1f396f2e0f54a759c46026774c5efaf0b7a32',
+    'art/drivers-c-boat-1200.webp': 'e0f7d5f42765bd0c886c8917c06bf54d0c6f9766a37b9e3a340dcfa77f57e3ef',
+    'art/drivers-c-boat-1672.avif': '89b7b8f8844cea6c6806b49d48e344583532b4805c8b22010fb6511b8c46e71e',
+    'art/drivers-c-boat-800.avif': '28581a0186f94b307e7662e5d24117e8ab44d7bc50346b480fa2ddce23a49f70',
+    'art/drivers-c-boat-800.webp': '38caf231287e7111f37c50dcc87036b6bd5e93155cf97fc7b8156baec57334f7',
+    'art/drivers-d-sea-1536.avif': '533b15ed1c911ce55ec46449e1138f745c34ee5abcc163188163b7033f0413a8',
+    'art/drivers-d-ship-1100.avif': '395477e51b54fecf70998c1a4a6e4a8bf879003411f5ca023691cf8ef9a9d2c9',
+    'art/drivers-d-ship-800.avif': 'aab9bc386a9cba37c4df3f4ed92a065f18ebe232637da8b81caed12bf093ecf8',
+    'art/drivers-d-ship-800.webp': '734e64357ace721f5f92cdac2229e305774030116969beeb053cdf1940ffedf8',
+    'art/era-2-grill-1200.avif': '0fac1ed5cc376afd1ded06f96a8bd02e3704d59559f08a7db22046081bfa9bdf',
+    'art/era-2-grill-1200.webp': '84337460eef59977a6f16deb0138111e40e1d584738e0d92b7dded3ceca7a40e',
+    'art/era-2-grill-1672.avif': 'aed921cf396cf3917d213baebe408b8d96016979ad7a76c8694e1659de7819bb',
+    'art/era-2-grill-800.avif': 'c738002ca629d5286e80cc09a8764f2fb8625df627d5a67db37a0fa9e7ed6224',
+    'art/era-2-grill-800.webp': 'ab69e99e5dc9bbba9aff1b136ba55a395b77a6c2ac5f8516d73ce2894c9ed7f2',
+    'art/era-2-grill-sq-480.avif': '4cfe13a861504ac8a7976566b88ddd5698144ce9d16ebf22d9ffd0cc5c9f6312',
+    'art/era-2-grill-sq-480.webp': '1e23f855abf2ea8e3e49c7c218741b8586cd85dd0ba76f3fc627ae1901f8eb56',
+    'art/era-2-grill-sq-940.avif': 'b6e45c2bb1280a9fdec7e475be8f2872c1a3f5759f612d519c363916d9a3d3be',
+    'art/era-2-grill-sq-940.webp': '9d99ff47aca6a48c3bdbe3219d97d841b8f83c0cdfbd11bfd07cdcd16ca9ffc5',
+    'art/moments-sea-1600.avif': '5bcadfc555f59c6fc8d5250b72c28541cf15ed7662446905ae41c58d1fc9e36f',
     'art/launch-video.mp4': '1e775d875b23a946346748cb62bd7853abc9dcf278f76addf0cf60136f8662dc',
     'art/launch-poster.webp': '2d27919d8cf70b2e4746b23eee605468f8308243452021e0418d021d8e2bfb3a',
     'art/launch-video.vtt': '591e52c30fb91d0afba1da4228e0240d08929c01e8291fe494102a1d76bfb4e4',
 }
 ART = set(ART_HASHES)
+VARIANT = re.compile(r'(art/.+?)-(?:sq-)?\d+\.(?:avif|webp)')
+VARIANTS = {name: f'{m[1]}.webp' for name in ART if (m := VARIANT.fullmatch(name)) and f'{m[1]}.webp' in ART}
+LANDING_EAGER = ('landscape', 'hero-wiz')
 ICON_HASHES = {
     'favicon.ico': '7b1652147d449f4003ce051d157fc9db68ae69d596b3b38f426be71efcca04b4',
     'apple-touch-icon.png': '86ba37a310f7640af172e1b64b5ac71c1f427f8a941f7c020c5040c19e4cc208',
     'brand/og.png': '4e976988aed9f9d5a37e4254165f6267aeb376d8749e05c0a280520c10df0c5a',
     'app/icon.ico': '33a21c61aa051f91475b46678bc0c4f537ab507273c088c4ed016d5ddce2b9cd',
     'app/icon-180.png': 'deb93ec39812c224c1470e2f1730f7f4ead7be3d27428a20a2a83284b77fbc2f',
+    'app/icon-light-180.png': 'c5fd63e77a201a4d99ecabdf510104f38de66efa88404107e97945f7ee6b7a99',
+    'app/icon-light-192.png': 'ead65f72e280345dda721269b1bfdb5bdd1cec676fce9073b51fc04d2c25f21f',
+    'app/icon-light-512.png': 'cc6e0310da3b973b6a9e07f85311f1d556a395733dfae85de255c9bc1d708047',
 }
 DOC_HASHES = {
     'docs/evidence/speed/fonts/app-1280x800.png': 'db6128e1d62daf1112ca41246fd04665bcc0b3060b99192bbc66927ef6fb66cf',
@@ -111,7 +134,7 @@ DOC_HASHES = {
     'docs/evidence/speed/speed-gsap-after-load/motion-hero-390.png': '07fc459d518ed9fe82187a32b4325779594672f208e10cabd83e9b45f151bf85',
     'docs/evidence/speed/speed-gsap-after-load/waterfall-390.png': 'd0a02240a419ea61e38eeb59ee76b29ee2d5624ecf97e8834e49c6131d2cc2b9',
 }
-VECTORS = ('favicon.svg', 'brand/openwiz-lockup.svg', 'app/mark.svg', 'app/icon.svg', 'app/wiz-reviewer.svg')
+VECTORS = ('favicon.svg', 'brand/openwiz-lockup.svg', 'app/mark.svg', 'app/icon.svg', 'app/icon-light.svg', 'app/wiz-reviewer.svg')
 MARK, OLD_MARK = '#cfc6b8', '#2b2bff'
 SITE_URL = 'https://openwiz.dev/'
 ART_BUDGET = 2_000_000
@@ -167,7 +190,10 @@ DRIVER_LOGOS = {
 
 FONT_FILES = ('fonts/Geist-var.woff2', 'fonts/GeistMono-var.woff2')
 PAGE_STYLES = {'changelog/index.html': 'changelog/changelog.css', 'market/index.html': 'market/market.css'}
-HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), GSAP, 'site.js', 'faq.js')
+LOADER_STYLE, LOADER_SCRIPT = 'wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'
+LOADER_PAGES = ('index.html', 'faq/index.html')
+LOADER_BUDGET = 10_240
+HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
 APP_PAGE = 'app/index.html'
 APP_STYLE = 'app/ember.css'
 APP_FOUND = {(folder, ext): tuple(sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).glob(f'*.{ext}')))
@@ -180,6 +206,8 @@ APP_SCRIPTS = ('app/data.js', 'app/records.js', 'app/ui.js') + APP_PARTS + ('app
 APP_VENDOR = {'app/vendor/dagre-3.1.3.min.js': ('node_modules/@dagrejs/dagre/dist/dagre.min.js', 'app/pages/spec.js'),
               'app/vendor/dagre-LICENSE.txt': ('node_modules/@dagrejs/dagre/LICENSE', None)}
 HASHED += (APP_STYLE,) + APP_PART_STYLES + APP_SCRIPTS
+SHOWCASE_PAGE = 'showcase/index.html'
+HASHED += ('showcase/showcase.css', 'showcase/showcase.js')
 SITE_CSP = ("default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; "
             "img-src 'self' data:; media-src 'self'; font-src 'self'; "
             "connect-src 'self' https://api.github.com https://cloudflareinsights.com; frame-src 'none'; object-src 'none'; "
@@ -193,6 +221,10 @@ SITE_HEADERS = (
     'X-Content-Type-Options: nosniff',
     'Referrer-Policy: strict-origin-when-cross-origin',
 )
+TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
+ASK_CSP = re.sub(r"(script-src [^;]*);", rf"\1 {TURNSTILE_ORIGIN};", SITE_CSP, count=1).replace("frame-src 'none';", f"frame-src {TURNSTILE_ORIGIN};")
+assert ASK_CSP.count(TURNSTILE_ORIGIN) == 2, 'the Ask a Wiz CSP must add Turnstile to script-src and frame-src'
+ASK_PATHS = ('/', '/faq/*')
 APP_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; "
            "connect-src 'self' https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 CACHE_HTML = 'public, max-age=0, must-revalidate'
@@ -280,6 +312,16 @@ def built_asset_bytes(name, font_names=None):
     return data
 
 
+def fill_checkout(html):
+    if 'data-slot="checkout"' not in html:
+        return html
+    return subprocess.run(
+        ['node', '--input-type=module', '-e',
+         "import { readFileSync } from 'node:fs'; import { withCheckout } from './scripts/pricing.mjs';"
+         "process.stdout.write(withCheckout(readFileSync(0, 'utf8')));"],
+        cwd=ROOT, input=html, text=True, stdout=subprocess.PIPE, check=True).stdout
+
+
 def fingerprinted_page(html, cta=False):
     for name, hashed in FINGERPRINTS.items():
         html = html.replace(f'"/{name}"', f'"/{hashed}"')
@@ -289,6 +331,7 @@ def fingerprinted_page(html, cta=False):
         copy = ('Paste this line into your coding agent.' if live else
                 'Public installation is coming soon. This is the line to paste into your coding agent when it is available.')
         html = html.replace('<template data-slot="install-instructions"></template>', f'<p>{copy}</p>')
+    html = fill_checkout(html)
     return with_faq(with_footer(with_cta(html))) if cta else html
 
 
@@ -318,7 +361,7 @@ TEAM_NEVER = re.compile(r'\binstall|\bguarantee|\bpric(?:e|es|ing)\b|\bcost|\bfr
 REPORT_LINK = 'https://github.com/openwizdev/openwiz/issues/new?template=feedback.yml'
 FOOTER = (ROOT / 'footer.html').read_text()
 FOOTER_SLOT = '<template data-slot="footer"></template>\n'
-FOOTER_LINKS = (('/what-is-openwiz/', 'What is OpenWiz?'), ('/drivers/', 'Drivers'), ('/market/', 'Market'), ('/changelog/', 'Changelog'), ('https://github.com/openwizdev/openwiz#readme', 'Docs'),
+FOOTER_LINKS = (('/what-is-openwiz/', 'What is OpenWiz?'), ('/guides/run-many-coding-agents/', 'Guide'), ('/drivers/', 'Drivers'), ('/market/', 'Market'), ('/changelog/', 'Changelog'), ('/pricing/', 'Pricing'), ('https://github.com/openwizdev/openwiz#readme', 'Docs'),
                 ('/faq/', 'FAQ'), ('/app/', 'The app'), (REPORT_LINK, 'Report a problem'), ('/team/', 'For teams'),
                 ('https://github.com/openwizdev/openwiz', 'GitHub'), ('https://x.com/openwiz', 'X @openwiz'))
 FOOTER_LINE = 'Apache-2.0. Owned by no one.'
@@ -326,6 +369,7 @@ COUNT_NOTICE = ('openwiz.dev counts visits with Cloudflare Web Analytics and sel
                 'without cookies or personal data.')
 X_ACCOUNT = 'https://x.com/openwiz'
 CLOUDROOM_LINK = 'https://cloudroom.dev'
+INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/main/docs/install.md#openwiz-010'
 INSTALL_LINKS = (
     'https://claude.com/product/claude-code',
     'https://openai.com/codex/',
@@ -333,10 +377,13 @@ INSTALL_LINKS = (
 )
 INSTALL_NOTE = ("No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this computer, with the Claude Code "
                 "or Codex you're signed in to, or on boat.dev; the automatic fleet runs in CloudRoom. "
-                'For an Apple-silicon Mac or x86_64 Linux.')
+                'For a Mac (Apple silicon or Intel) or x86_64 Linux.')
+INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
+INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
 INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this '
                      "computer, with the Claude Code or Codex you're signed in to, or on boat.dev; the automatic fleet runs in "
-                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a>. For an Apple-silicon Mac or x86_64 Linux.</p></details>')
+                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a>. For a Mac (Apple silicon or Intel) or x86_64 Linux.</p>'
+                     + INSTALL_PREREQS_HTML + '</details>')
 FAQ = (ROOT / 'faq.html').read_text()
 FAQ_TOP = re.sub(r'<(/?)h3\b', r'<\1h2', re.sub(r'<(/?)h2\b', r'<\1h1', FAQ))
 FAQ_SLOTS = {'<template data-slot="faq"></template>\n': FAQ, '<template data-slot="faq-h1"></template>\n': FAQ_TOP}
@@ -344,10 +391,17 @@ FAQ_PAGE = 'faq/index.html'
 FAQ_ON = {'index.html': FAQ, FAQ_PAGE: FAQ_TOP}
 FAQ_ROWS = re.compile(r'<div class="faq-row">\s*<h3 class="faq-q"><button ([^>]*)>([\s\S]*?)</button></h3>\s*<div class="faq-a" id="([^"]*)"><div>([\s\S]*?)</div></div>\s*</div>')
 FAQ_TITLE = ('Questions', 'The short ones are here.')
-FAQ_QUESTIONS = ('What is OpenWiz?', 'What is a kernel?', 'What do I need to run it?', 'Where do my agents run?',
-                 'Does OpenWiz see my code or my logins?', 'What does it cost?', 'Can you set it up for my team?',
-                 'How does openwiz.dev count visits and clicks?')
+FAQ_QUESTIONS = ('What is OpenWiz?', 'What is a kernel?', 'What do I need to run it?', 'What do I need before installing?',
+                 'Where do my agents run?', 'Does OpenWiz see my code or my logins?', 'What does it cost?',
+                 'Is this the OpenWiz for the GP2X Wiz?',
+                 'Can you set it up for my team?', 'How does openwiz.dev count visits and clicks?')
+DISAMBIGUATION = ('This OpenWiz is the open source agent factory for coding agents. It is not the open firmware for the GP2X Wiz handheld '
+                  'or the Windows utility of the same name.')
+FAQ_PREREQS = ('A Mac (Apple silicon or Intel) or x86_64 Linux, with Python 3.9 or later, git, and the GitHub CLI (gh). '
+               'See the install guide for every step and command.')
 FAQ_TEAM = 'Yes. Book a 30-minute call. Your first fleet ships on it.'
+FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). Supporter is $5 per month for priority support and to support the project, '
+            'and it adds nothing else. See Pricing. You still pay only for the models and machines you already use.')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
              'or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.01, you start builders by '
              'hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.')
@@ -374,14 +428,21 @@ FINGERPRINTS = {name: fingerprint(name, built_asset_bytes(name, FONT_FINGERPRINT
 ASK_INDEX = 'ask-index.json'
 DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt'}
 ABOUT_PAGE = 'what-is-openwiz/index.html'
+GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
+GUIDE_H1 = 'How to run many coding agents at once'
+GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
+GUIDE_NEVER = re.compile(r'\b0\.1\.[1-9]|\b0\.0[2-9]\b')
 NOT_FOUND = '404.html'
+COUNTERS_PAGE = 'counters/index.html'
+COUNTERS_SLOT = '<template data-slot="counters"></template>'
+COUNTERS = ('<!-- counters:start -->', '<!-- counters:end -->')
 ABOUT_LINK = '<p class="wrap about-link"><a href="/what-is-openwiz/">What is OpenWiz?</a></p>\n'
 STATIC = {
-    'index.html', 'changelog/index.html', 'drivers/index.html', 'team/index.html', 'faq/index.html', 'market/index.html', '_headers', SECURITY_TXT, APP_PAGE, 'app/manifest.webmanifest',
+    'index.html', 'changelog/index.html', 'drivers/index.html', 'team/index.html', 'faq/index.html', 'market/index.html', 'pricing/index.html', '_headers', SECURITY_TXT, APP_PAGE, 'app/manifest.webmanifest',
     'SKILL.md', 'fonts/OFL.txt',
     'c76a1a01e62d088edd3789d30d6a4d29.txt',
-} | ART | set(ICON_HASHES) | set(VECTORS) | (set(VENDOR_HASHES) - {GSAP}) | set(APP_VENDOR) | set(DRIVER_LOGOS) | {ASK_INDEX, ABOUT_PAGE, NOT_FOUND} | DISCOVERY_FILES
-RUNTIME = STATIC | set(FINGERPRINTS.values())
+} | ART | set(ICON_HASHES) | set(VECTORS) | (set(VENDOR_HASHES) - {GSAP}) | set(APP_VENDOR) | set(DRIVER_LOGOS) | {ASK_INDEX, ABOUT_PAGE, GUIDE_PAGE, NOT_FOUND, COUNTERS_PAGE} | DISCOVERY_FILES
+RUNTIME = STATIC | {SHOWCASE_PAGE} | set(FINGERPRINTS.values())
 
 
 def built_fingerprints(root):
@@ -398,13 +459,37 @@ BANNED_COPY = ('play' 'book',)
 # PRIVACY: generic private-context markers only; never copy personal literal lists here.
 DENYLIST = ('closedwiz', '/users/', '/home/', 'private/evidence/',
             'docs/grills/', 'thr_', 'cr_sub_')
+ASK_DOC_HOME = '/' + 'home/' + 'someone/'
 FONT_HASHES = {
     'fonts/Geist-var.woff2': '048e449054f7b224ba304b13c430f8e381f5eeda7777ba4d88a5e7dafa3f4b26',
     'fonts/GeistMono-var.woff2': '9e8aaba5adee50826485cff3187dc86d45f7dd4799a80371af0f369bbd999989',
     'fonts/OFL.txt': 'c683bfbcc7e087f5d37a54ef628f10387c451a83ddc459b151403a164ac46c90',
 }
-PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE)
-SITE_PAGES = PAGES + (NOT_FOUND,)
+PRICING_PAGE = 'pricing/index.html'
+PRICING_LEAD = ('OpenWiz stays free and open source. Supporter is $5 per month: priority support, and you support the project. '
+                'The software is the same either way.')
+PRICING_FREE = ('The whole product, open source under Apache-2.0.', 'Install it, run fleets, and use the app.',
+                'You pay your own model and machine bills.')
+PRICING_SUPPORTER = ('Priority support.', 'You support the project.', 'Nothing else. The same OpenWiz as Free.')
+PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves. Neither plan includes those charges.'
+ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. Supporter is $5 per month for priority support and to support the project. '
+              'It adds nothing else to the software. See Pricing. You pay for the models and machines you use.')
+GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. Supporter is $5 per month for priority support and to support the project, '
+              'and the software stays the same. See Pricing. You pay only for the models and machines you use: your Claude Code or Codex plan, '
+              'and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom\u2019s charges are its own, on your plan with it.')
+ENTITY_NAME = 'OpenWiz, the open source agent factory'
+
+
+def title_of(page):
+    return page.head_fields['title'][0]
+
+
+PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
+MIRROR_PATHS = {
+    page: 'index.md' if page == 'index.html' else page.removesuffix('/index.html').removesuffix('.html') + '.md'
+    for page in PAGES
+}
+SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE)
 ALL_PAGES = SITE_PAGES + (APP_PAGE,)
 STORY_COPY = ('Build a to-do app', 'Bring any agent', 'Sign in with GitHub', 'Put the app on your phone')
 OLD_EXAMPLE = ('dark mode', 'dark-mode')
@@ -420,6 +505,11 @@ RELEASE_FIELDS = ('name', 'semver', 'date', 'headline', 'bullets', 'notes')
 RELEASE_BULLETS = (1, 6)
 RELEASE_BULLET_MAX = 120
 RELEASE_HEADLINE_MAX = 80
+RELEASE_AREAS = (2, 12)
+RELEASE_AREA_NAME_MAX = 40
+RELEASE_LINES_MAX = 80
+RELEASE_LINE_MAX = 300
+RELEASE_SWITCH = ROOT / 'release.json'
 PRE_RELEASES = 'https://github.com/openwizdev/OpenWiz/releases'
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 DRIVERS_PAGE = 'drivers/index.html'
@@ -428,12 +518,29 @@ MARKET = ('<!-- market:start -->', '<!-- market:end -->')
 MARKET_SLOT = '<template data-slot="market"></template>'
 MARKET_REPO = 'https://github.com/openwizdev/WizMarket'
 DRIVERS_LINKS = ('/drivers/', '/drivers')
-DRIVERS = (
-    ('boat-dev', 'boat.dev', 'Passed all five checks', 'passed'),
-    ('vps', 'Your own computer or VPS', 'Passed the kit on a Linux PC', 'passed'),
-    ('cloudroom', 'Cloudroom', 'Passed the kit, run from a Cloudroom cloud thread against real Cloudroom', 'passed'),
-)
-DRIVER_HERO = 'boat-dev'
+DRIVERS_DATA = 'drivers/drivers.json'
+DRIVER_RELEASE = ('0.01', 'v0.1.0')
+DRIVER_KINDS = {'host': ('Hosts', 'Where your agents run. Each host has its own driver.'),
+                'harness': ('Harnesses', 'Which agent you already use. Each runs on the local driver, on your computer or a VPS.')}
+DRIVER_LADDER = {
+    'shipped': ('Shipped in 0.01', 'In the release. Its driver passed the five-check test on its real host.'),
+    'live': ('Live-checked', 'Passed the five-check test on its real host. Merged, not in a release yet.'),
+    'merged': ('Merged', 'On OpenWiz main, waiting on its live check. Not in a release yet.'),
+    'review': ('In review', 'An open pull request.'),
+    'planned': ('Planned', 'A ticket, not built yet.'),
+    'held': ('Held', 'Stopped until the reason on its row is solved.'),
+    'parked': ('Parked', 'Set aside: the host lacks something every driver needs.'),
+}
+DRIVER_FILTERS = (('shipped',), ('live',), ('merged',), ('review',), ('planned',), ('held', 'parked'))
+DRIVER_ENTRY_KEYS = {'id', 'name', 'kind', 'state', 'logo', 'mark', 'login', 'note', 'reason', 'kit', 'evidence', 'docs'}
+DRIVER_SHIPPED = {
+    'boat-dev': ('host', 'boat.dev', 'In 0.01 you start builders by hand here.', 'boat'),
+    'vps': ('host', 'Your own computer or VPS', "In 0.01 you start builders by hand here, with the Claude Code or Codex you're signed in to.", 'local'),
+    'cloudroom': ('host', 'Cloudroom', 'In 0.01 the automatic fleet runs here.', 'cloudroom'),
+    'claude-code': ('harness', 'Claude Code', 'Built into the local driver, on your computer or a VPS.', 'local'),
+    'codex': ('harness', 'Codex', 'Built into the local driver, on your computer or a VPS.', 'local'),
+}
+DRIVER_LIVE = {'openclaw': ('host', 'OpenClaw', '2026-11-22', 'https://github.com/openwizdev/OpenWiz/issues/1991#issuecomment-7087326408')}
 DRIVER_DATE = 'On a real account, 2026-11-19'
 DRIVER_PASSED = {
     'boat-dev': ('2026-11-19', 'https://github.com/openwizdev/OpenWiz/pull/1444'),
@@ -444,23 +551,19 @@ DRIVER_LOGINS = {
     'boat-dev': 'Login: held by boat.dev',
     'vps': 'Login: stays on your machine',
     'cloudroom': 'Login: held by Cloudroom',
+    'claude-code': 'Login: stays on your machine',
+    'codex': 'Login: stays on your machine',
 }
+DRIVER_HARNESS_LOGIN = 'stays on your machine'
 DRIVER_ALSO = 'Cloudroom and your own computer or VPS passed the same five checks on 2026-11-20.'
-DRIVER_CARD_DATE = 'Kit run, {}'
 DRIVER_STALE = re.compile(r'being fixed|works today|kit run next|in progress|not (?:yet )?run(?: yet)?|kit run (?:comes )?next', re.I)
-DRIVER_WORDS = ('version', 'start', 'wake', 'stop')
 KIT_CHECKS = ('version', 'start', 'wake', 'stop', 'token')
-KIT_STATES = ('passed', 'in progress', 'not yet run')
-DRIVER_KIT_LINES = {
-    'vps': 'Kit: passed, 5 of 5',
-    'cloudroom': 'Kit: passed, 5 of 5',
-}
 HOST_PILLS = (
     ('vps', 'Your computer or VPS', 'passed 5 of 5', 'passed'),
     ('cloudroom', 'Cloudroom', 'passed 5 of 5', 'passed'),
     ('boat-dev', 'boat.dev', 'passed 5 of 5', 'passed'),
 )
-DRIVER_NUMBERS = {'2026', '11', '19', '20', '22', '1', '2', '3', '5', '6', '7', '9', '14'}
+DRIVER_NUMBERS = {'0', '01', '1', '5'}
 DRIVER_JARGON = re.compile(r'\b\d+\s+(?:drivers?|words?|checks?|commands?|passed)\b|\b(?!5 of 5\b)\d+\s+of\s+\d+\b', re.I)
 DRIVER_RESULT = re.compile(r'\ball five checks\b|\bfive passed checks\b|\bfive of five\b', re.I)
 DRIVER_RESULT_MAX = 2
@@ -479,78 +582,39 @@ DRIVER_LOGO_MAX = 30_000
 DRIVER_MIN_FONT = 12
 DRIVER_LABEL_TRACKING = 0.06
 OWN_DRIVER = 'Write your own driver'
+OWN_DRIVER_LOCAL = ('/market/',)
 OPENWIZ_REPO = 'https://github.com/openwizdev/OpenWiz'
 DRIVER_DESCRIPTION = 'OpenWiz drivers use four commands and one test kit. See results for the shipped drivers: boat.dev, CloudRoom and your own computer or VPS.'
 DRIVER_ART_BUDGET = 400_000
-PR, ISSUE = OPENWIZ_REPO + '/pull/', OPENWIZ_REPO + '/issues/'
-DRIVER_WALL = (
-    ('openclaw', 'OpenClaw', 'hosts', 'live', ISSUE + '1991#issuecomment-7087326408', 'openclaw.svg'),
-    ('hermes', 'Hermes', 'hosts', 'waiting', PR + '2017', 'hermes.png'),
-    ('conductor', 'Conductor', 'hosts', 'waiting', PR + '2020', 'conductor.svg'),
-    ('cursor', 'Cursor cloud agents', 'hosts', 'waiting', PR + '2021', 'cursor.svg'),
-    ('factory', 'Factory', 'hosts', 'waiting', PR + '2022', 'factory.svg'),
-    ('pane', 'Pane', 'hosts', 'waiting', PR + '2029', 'pane.svg'),
-    ('codespaces', 'GitHub Codespaces', 'hosts', 'waiting', PR + '2559', None),
-    ('devin', 'Devin', 'hosts', 'waiting', PR + '2490', 'devin.svg'),
-    ('sprites', 'Fly Sprites', 'hosts', 'review', PR + '2720', None),
-    ('openhands', 'OpenHands Cloud', 'hosts', 'review', PR + '2567', 'openhands.svg'),
-    ('warp-oz', 'Warp Oz', 'hosts', 'review', PR + '2555', 'warp.svg'),
-    ('tembo', 'Tembo', 'hosts', 'review', PR + '2662', 'tembo.svg'),
-    ('capy', 'Capy', 'hosts', 'review', PR + '2652', 'capy.svg'),
-    ('ona', 'Ona', 'hosts', 'review', PR + '2699', 'ona.svg'),
-    ('opencomputer', 'OpenComputer', 'hosts', 'held', ISSUE + '2587', None),
-    ('grok-bot', 'Grok Bot', 'hosts', 'parked', ISSUE + '2318', None),
-    ('amp', 'Amp', 'harnesses', 'waiting', PR + '2767', 'amp.svg'),
-    ('antigravity', 'Antigravity CLI', 'harnesses', 'waiting', PR + '2773', 'antigravity.svg'),
-    ('warp-local', 'Warp local agent', 'harnesses', 'waiting', PR + '2766', 'warp.svg'),
-    ('auggie', 'Augment Auggie', 'harnesses', 'waiting', PR + '2639', 'augment.svg'),
-    ('junie', 'JetBrains Junie', 'harnesses', 'waiting', PR + '2638', None),
-    ('copilot', 'GitHub Copilot CLI', 'harnesses', 'review', PR + '2782', None),
-    ('cursor-cli', 'Cursor CLI', 'harnesses', 'review', PR + '2778', 'cursor.svg'),
-    ('gemini', 'Gemini CLI', 'harnesses', 'review', PR + '2776', 'gemini-cli.svg'),
-    ('goose', 'Goose', 'harnesses', 'review', PR + '2779', 'goose.png'),
-    ('kimi', 'Kimi Code', 'harnesses', 'review', PR + '2785', 'kimi-code.svg'),
-    ('pi', 'Pi', 'harnesses', 'review', PR + '2774', 'pi.svg'),
-    ('qwen', 'Qwen Code', 'harnesses', 'review', PR + '2794', 'qwen-code.svg'),
-    ('kiro', 'Kiro', 'harnesses', 'review', PR + '2631', 'kiro.svg'),
-    ('crush', 'Crush', 'harnesses', 'review', PR + '2649', 'crush.png'),
-    ('kilo', 'Kilo Code', 'harnesses', 'review', PR + '2640', 'kilo-code.svg'),
-    ('vibe', 'Mistral Vibe', 'harnesses', 'review', PR + '2643', None),
-    ('opencode', 'OpenCode', 'harnesses', 'planned', ISSUE + '2462', 'opencode.svg'),
-    ('sculptor', 'Sculptor', 'harnesses', 'planned', ISSUE + '2540', 'sculptor.svg'),
-    ('cline', 'Cline', 'harnesses', 'held', ISSUE + '2530', 'cline.svg'),
-)
-DRIVER_LADDER = {
-    'live': ('Passed live, not in a release yet', 'Live check receipt'),
-    'waiting': ('Built, waiting on its live check', 'Pull request'),
-    'review': ('In review', 'Pull request'),
-    'building': ('Being built', 'Draft pull request'),
-    'planned': ('Planned', 'Ticket'),
-    'held': ('Held', 'Ticket'),
-    'parked': ('Parked', 'Ticket'),
+DRIVER_EVIDENCE = re.compile(r'https://github\.com/openwizdev/OpenWiz/(pull|issues)/[1-9]\d*(?:#issuecomment-[1-9]\d*)?')
+DRIVER_LOGO_OF = {
+    'boat-dev': 'boat-dev.svg', 'vps': 'monitor.svg', 'cloudroom': 'cloudroom.png', 'openclaw': 'openclaw.svg',
+    'hermes': 'hermes.png', 'factory': 'factory.svg', 'devin': 'devin.svg', 'conductor': 'conductor.svg', 'cursor': 'cursor.svg',
+    'pane': 'pane.svg', 'openhands': 'openhands.svg', 'warp-oz': 'warp.svg', 'tembo': 'tembo.svg', 'capy': 'capy.svg', 'ona': 'ona.svg',
+    'amp': 'amp.svg', 'antigravity': 'antigravity.svg', 'warp-local': 'warp.svg', 'auggie': 'augment.svg', 'gemini': 'gemini-cli.svg',
+    'goose': 'goose.png', 'kimi': 'kimi-code.svg', 'pi': 'pi.svg', 'qwen': 'qwen-code.svg', 'kilo': 'kilo-code.svg',
+    'cursor-cli': 'cursor.svg', 'kiro': 'kiro.svg', 'crush': 'crush.png', 'opencode': 'opencode.svg', 'sculptor': 'sculptor.svg',
+    'cline': 'cline.svg',
 }
+DRIVER_NO_MARK = {'codespaces', 'sprites', 'opencomputer', 'grok-bot', 'junie', 'copilot', 'vibe'}
+DRIVER_INLINE_MARKS = {'claude-code': 'bc1015824536e73f5b3e928d351221d563286280016ce869f3611e10a3c03eff', 'codex': 'a7752631d26b26095c4671f55cd7556ce89445c5ed6d2dd473ac248f227d62a4'}
+DRIVER_LOCKUPS = {'boat-dev.svg'}
 DRIVER_REASONS = {
-    'opencomputer': 'Held: its key header is unsupported',
-    'cline': 'Held: no headless wake by session',
-    'grok-bot': 'Parked: the host has no programmatic wake or stop',
+    'opencomputer': 'Its key header is unsupported',
+    'cline': 'No headless wake by session',
+    'grok-bot': 'The host has no programmatic wake or stop',
 }
-DRIVER_WALL_LOGINS = {
-    'openclaw': 'Login: stays on your machine', 'hermes': 'Login: stays on your machine', 'conductor': 'Login: held by Conductor',
-    'cursor': 'Login: held by Cursor', 'factory': 'Login: held by Factory', 'pane': 'Login: stays on your machine',
-    'codespaces': 'Login: held by GitHub', 'devin': 'Login: held by Devin',
-}
-DRIVER_WALLS = (('hosts', 'Where your agents run', 'Hosts'), ('harnesses', 'Which agent you already use', 'Harnesses'))
-DRIVER_WALL_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
-DRIVER_WALL_LEADS = {
-    'hosts': 'Each host gets its own driver. It ships only after it passes the same five-check test on its real host and lands in a release.',
-    'harnesses': 'Harnesses run as rows on the local driver, on your computer or a VPS. Today that driver runs Claude Code and Codex; every row below is still on its way.',
-}
-DRIVER_RECEIPT = ('openclaw', '2026-11-22')
-DRIVER_TALLY = (('shipped', 'shipped'), ('live', 'passed live, not in a release yet'), ('waiting', 'waiting on live checks'),
-                ('review', 'in review'), ('building', 'being built'), ('planned', 'planned'), ('held', 'held'), ('parked', 'parked'))
+DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
+DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
+DRIVER_START_NOTE = ("In OpenWiz 0.01 you start builders by hand on your own computer, with the Claude Code or Codex you're signed in to, "
+                     'or on boat.dev. The automatic fleet runs in Cloudroom.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
-                    'not a partnership, and not what runs today: each tile says its state.')
+                    'not a partnership, and not what runs today: each row says its state.')
 DRIVER_UNSHIPPED_CLAIM = re.compile(r'\b(?:supported|supports?|released|passed|passes|available|ready|works|ships?|shipped|soon|today|live)\b', re.I)
+
+
+def srcset_urls(value):
+    return [part.split()[0] for part in (value or '').split(',') if part.strip()]
 
 
 class Page(HTMLParser):
@@ -562,6 +626,7 @@ class Page(HTMLParser):
         self.social = []
         self.buttons = []
         self.images = []
+        self.sources, self.image_preloads = [], []
         self.videos = []
         self.tracks = []
         self.video_tracks = []
@@ -572,8 +637,10 @@ class Page(HTMLParser):
         self.head_fields = {}
         self.title = None
         self.json_ld = []
+        self.breadcrumb_data = []
         self.json_data = None
         self.books = []
+        self.checkout = []
         self.x_links = 0
         self.launch_posts = 0
         self.report_links = 0
@@ -622,10 +689,20 @@ class Page(HTMLParser):
         elif self.in_head and tag == 'link' and attrs.get('rel') == 'canonical':
             self.head_field('canonical', attrs.get('href'))
             return
+        elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
+                and attrs.get('type') == 'text/markdown':
+            self.head_field('markdown alternate', attrs.get('href'))
+        if self.in_head and tag in ('link', 'meta') and (attrs.get('about') or '').startswith('[_:breadcrumb'):
+            self.breadcrumb_data.append(attrs)
         if 'id' in attrs:
             assert attrs['id'] not in self.ids, 'duplicate HTML id'
             self.ids.add(attrs['id'])
-        if tag == 'a' and 'data-book' in attrs:
+        if tag == 'a' and 'data-checkout' in attrs:
+            assert 'noreferrer' in (attrs.get('rel') or '').lower().split() and 'referrerpolicy' not in attrs, \
+                'the checkout link needs rel="noreferrer"'
+            self.checkout.append(attrs.get('href') or '')
+            attrs = {key: value for key, value in attrs.items() if key != 'href'}
+        elif tag == 'a' and 'data-book' in attrs:
             self.books.append(attrs.get('href') or '')
             attrs = {key: value for key, value in attrs.items() if key != 'href'}
         elif tag == 'a' and attrs.get('href') == X_ACCOUNT:
@@ -650,8 +727,18 @@ class Page(HTMLParser):
         for key in ('href', 'src', 'poster'):
             if attrs.get(key):
                 self.refs.append(attrs[key])
+        for key in ('srcset', 'imagesrcset'):
+            self.refs += srcset_urls(attrs.get(key))
+        if tag == 'source':
+            self.sources.append(attrs)
+        if tag == 'link' and attrs.get('rel') == 'preload' and attrs.get('as') == 'image':
+            self.image_preloads.append(attrs)
         if tag == 'button':
             self.buttons.append(attrs)
+            if 'data-checkout' in attrs:
+                assert attrs.get('type') == 'button' and 'disabled' in attrs and not attrs.get('formaction'), \
+                    'a checkout button ships disabled and posts nothing'
+                self.checkout.append('')
         if tag == 'img':
             self.images.append(attrs)
         if tag == 'video':
@@ -715,6 +802,57 @@ def check_webp(data):
     assert at == len(data), 'truncated WebP'
 
 
+EVIDENCE = 'docs/evidence/'
+
+
+def check_png(data):
+    # PRIVACY: before/after screenshots under docs/evidence/ are plain pixels: no text, EXIF or colour-profile chunks.
+    assert data[:8] == b'\x89PNG\r\n\x1a\n', 'invalid PNG signature'
+    at, kinds = 8, []
+    while at < len(data):
+        size, kind = int.from_bytes(data[at:at + 4], 'big'), data[at + 4:at + 8]
+        assert kind in (b'IHDR', b'PLTE', b'IDAT', b'IEND', b'tRNS', b'sRGB', b'gAMA', b'cHRM', b'pHYs', b'bKGD'), f'unexpected PNG chunk {kind!r}'
+        kinds.append(kind)
+        at += 12 + size
+    assert at == len(data) and kinds[0] == b'IHDR' and kinds[-1] == b'IEND', 'truncated PNG'
+
+
+def avif_boxes(data, at, end):
+    while at < end:
+        assert at + 8 <= end, 'truncated AVIF'
+        size, kind, head = int.from_bytes(data[at:at + 4], 'big'), data[at + 4:at + 8], 8
+        if size == 1:
+            size, head = int.from_bytes(data[at + 8:at + 16], 'big'), 16
+        elif size == 0:
+            size = end - at
+        assert size >= head and at + size <= end, 'truncated AVIF'
+        yield kind, at + head, at + size
+        at += size
+
+
+def check_avif(data):
+    # PRIVACY: a plain AVIF still: image items only (no Exif or XMP items) and no embedded ICC profile.
+    top = list(avif_boxes(data, 0, len(data)))
+    kinds = [kind for kind, _, _ in top]
+    assert kinds and kinds[0] == b'ftyp' and data[top[0][1]:top[0][1] + 4] == b'avif', 'invalid AVIF signature'
+    assert kinds.count(b'meta') == 1 and set(kinds) <= {b'ftyp', b'meta', b'mdat', b'free'}, f'unexpected AVIF boxes {kinds}'
+    _, start, end = top[kinds.index(b'meta')]
+    meta = {kind: (a, b) for kind, a, b in avif_boxes(data, start + 4, end)}
+    a, b = meta[b'iinf']
+    wide = data[a] > 0
+    entries = list(avif_boxes(data, a + 4 + (4 if wide else 2), b))
+    assert len(entries) == int.from_bytes(data[a + 4:a + (8 if wide else 6)], 'big'), 'truncated AVIF item list'
+    for kind, ea, _ in entries:
+        assert kind == b'infe' and data[ea] in (2, 3), 'unexpected AVIF item entry'
+        at = ea + 4 + (2 if data[ea] == 2 else 4) + 2
+        assert data[at:at + 4] in (b'av01', b'grid'), f'unexpected AVIF item {data[at:at + 4]!r}'
+    a, b = meta[b'iprp']
+    for kind, pa, pb in avif_boxes(data, a, b):
+        if kind == b'ipco':
+            for prop, ca, _ in avif_boxes(data, pa, pb):
+                assert prop != b'colr' or data[ca:ca + 4] == b'nclx', 'an AVIF with an embedded colour profile'
+
+
 class Text(HTMLParser):
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
@@ -749,6 +887,79 @@ def guards_motion(rule):
     preference = MOTION_OK.removeprefix('@media ')
     return preference in conditions and all(
         condition == preference or PHONE_QUERY.fullmatch(condition) for condition in conditions)
+
+
+IMAGE_MIMES = {'.avif': 'image/avif', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml'}
+
+
+def check_image_preloads(name, html):
+    page = Page(html)
+    if not page.image_preloads:
+        return
+    head = Page(html.split('</head>', 1)[0])
+    assert len(head.image_preloads) == len(page.image_preloads), f'{name}: image preloads must live in <head>'
+    candidates = []
+    for pic_html in re.findall(r'<picture>(.*?)</picture>', html, re.S):
+        pic = Page(pic_html)
+        if pic.sources:
+            avif = [source for source in pic.sources if source.get('type') == 'image/avif']
+            active = avif or pic.sources
+            has_media = any(source.get('media') for source in pic.sources)
+            for source in active:
+                candidates.append((source.get('type'), source.get('media'), source.get('srcset'), source.get('sizes'), has_media))
+        else:
+            for img in pic.images:
+                candidates.append((None, None, img.get('srcset') or img.get('src'), img.get('sizes'), False))
+    outside = re.sub(r'<picture>.*?</picture>', '', html, flags=re.S)
+    for img in Page(outside).images:
+        candidates.append((None, None, img.get('srcset') or img.get('src'), img.get('sizes'), False))
+    for preload in head.image_preloads:
+        srcset = preload.get('imagesrcset') or preload.get('href')
+        sizes = preload.get('imagesizes')
+        kind = preload.get('type')
+        media = preload.get('media')
+        first_url = srcset_urls(srcset)[0] if srcset else ''
+        ext_mime = IMAGE_MIMES.get(Path(first_url).suffix.lower())
+        matched = any(
+            srcset == c_srcset
+            and sizes == c_sizes
+            and (kind == c_type if c_type is not None else (kind is None or kind == ext_mime))
+            and (media == c_media if c_media is not None else (media is None or has_media))
+            for c_type, c_media, c_srcset, c_sizes, has_media in candidates
+        )
+        assert matched, f'{name}: image preload does not match an active <picture> source or <img>: {srcset}'
+
+
+def check_images(root, landing, page, site_css, htmls):
+    for name, base in VARIANTS.items():
+        assert (root / name).stat().st_size < (root / base).stat().st_size, f'{name} is not smaller than {base}'
+    assert all(name in VARIANTS for name in ART if name.endswith('.avif')), 'an AVIF without its pinned WebP original'
+    offered = {url.removeprefix('/') for html in htmls for value in re.findall(r'\b(?:image)?srcset="([^"]*)"', html) for url in srcset_urls(value)}
+    assert not set(VARIANTS) - offered, f'unused art variants: {sorted(set(VARIANTS) - offered)}'
+    hero = [i for i in page.images if i.get('class') == 'landscape']
+    assert len(hero) == 1 and hero[0].get('fetchpriority') == 'high' and 'loading' not in hero[0] \
+        and hero[0].get('width') and hero[0].get('height') and hero[0].get('srcset') and hero[0].get('sizes'), \
+        'the landing painting needs width, height, srcset, sizes and fetchpriority="high", and is never lazy'
+    picture = re.search(r'<picture>((?:(?!</picture>).)*?class="landscape".*?)</picture>', landing, re.S)
+    sources = Page(picture[1]).sources if picture else []
+    avif = [source for source in sources if source.get('type') == 'image/avif']
+    assert avif and all(source.get('srcset') and source.get('sizes') for source in sources), \
+        'the landing painting is a <picture> offering AVIF, each source with srcset and sizes'
+    head = Page(landing.split('</head>', 1)[0])
+    preloads = {(p.get('media'), p.get('imagesrcset'), p.get('imagesizes')) for p in head.image_preloads
+                if p.get('fetchpriority') == 'high' and p.get('type') == 'image/avif'}
+    for source in avif:
+        assert any(srcset == source['srcset'] and sizes == source['sizes'] and (media is None or media == source.get('media') or not source.get('media'))
+                   for media, srcset, sizes in preloads), f'<head> must preload the painting\'s AVIF set: {source["srcset"]}'
+    assert len(head.image_preloads) == len(page.image_preloads) == len(preloads) == len(avif), 'one image preload per AVIF set, in <head>'
+    for attrs in page.images:
+        if attrs.get('class') not in LANDING_EAGER:
+            assert attrs.get('loading') == 'lazy' and attrs.get('decoding') == 'async', \
+                f'a landing image below the first phone viewport must be loading="lazy" decoding="async": {attrs.get("src")}'
+    for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', site_css):
+        assert '-frames.webp' not in body or '.is-playing' in selector, f'a sprite sheet that loads before its demo plays: {selector.strip()}'
+    for name in ALL_PAGES:
+        check_image_preloads(name, (root / name).read_text())
 
 
 def check_motion(css):
@@ -826,6 +1037,26 @@ def split_market(built):
     return before + MARKET_SLOT + after, section
 
 
+REACH_SLOT = '<template data-slot="reach"></template>'
+REACH = ('<!-- reach:start -->', '<!-- reach:end -->')
+
+
+def split_counters(built):
+    start, end = COUNTERS
+    assert built.count(start) == 1 and built.count(end) == 1, 'the built counters page has one generated section'
+    before, rest = built.split(start)
+    section, after = rest.split(end)
+    return before + COUNTERS_SLOT + after, section
+
+
+def split_reach(built):
+    start, end = REACH
+    assert built.count(start) == 1 and built.count(end) == 1, 'the built landing page has one generated reach section'
+    before, rest = built.split(start)
+    section, after = rest.split(end)
+    return before + REACH_SLOT + after, section
+
+
 def check_ref(root, source, ref, pages, favicons=(), market=None):
     if ref.startswith('data:image/svg+xml,') and not favicons:
         svg = unquote(ref.split(',', 1)[1])
@@ -859,91 +1090,102 @@ def check_ref(root, source, ref, pages, favicons=(), market=None):
         assert target in pages and unquote(url.fragment) in pages[target].ids, f'missing fragment: {ref}'
 
 
-DRIVER_SLOTS = ('marks', 'tally', 'spotlight', 'shipped', 'hosts', 'harnesses')
-DRIVER_SLOT = re.compile(
-    r'(<template data-slot="drivers-([a-z]+)-start"></template>)([\s\S]*?)(<template data-slot="drivers-\2-end"></template>)')
-
-
-def drivers_fallback(built, source):
-    slots = {match[2]: match[3] for match in DRIVER_SLOT.finditer(source)}
-    assert tuple(slots) == DRIVER_SLOTS, 'the Drivers source has its six build slots'
-    changed = []
-
-    def restore(match):
-        opening, name, body, closing = match.groups()
-        if body != slots[name]:
-            changed.append(body)
-        return opening + slots[name] + closing
-
-    assert tuple(match[2] for match in DRIVER_SLOT.finditer(built)) == DRIVER_SLOTS, 'the Drivers export has its six build slots'
-    fallback = DRIVER_SLOT.sub(restore, built)
-    fixed = DRIVER_SLOT.sub(lambda match: match[0] if match[3] == slots[match[2]] else match[1] + match[4], built)
-    return fallback, fixed, changed
-
-
-def driver_listing_urls(registry):
-    urls = {}
-    for listing in json.loads(registry.read_text())['listings']:
-        if not {'driver', 'harness'}.intersection(listing['tags']):
-            continue
-        allowed = {listing['url'], *(entry['url'] for entry in listing.get('links', ()))}
-        receipt = listing.get('proof', {}).get('receipt')
-        if receipt:
-            allowed.add(receipt['url'])
-        urls[listing['id']] = allowed
-    return urls
-
-
-class DriverSlot(Page):
-    def __init__(self, markup, listing_urls):
-        self.listing_urls = listing_urls
-        self.listing = self.listing_tag = None
-        super().__init__(markup)
-
-    def handle_starttag(self, tag, attrs):
-        fields = dict(attrs)
-        assert not {'srcset', 'imagesrcset', 'ping'} & fields.keys(), 'unexpected Drivers resource attributes'
-        if 'data-listing' in fields:
-            assert tag in ('article', 'li') and self.listing is None, 'unexpected Drivers listing markup'
-            self.listing, self.listing_tag = fields['data-listing'], tag
-            assert self.listing in self.listing_urls, 'unexpected Drivers listing'
-        if tag == 'a' and self.listing is not None:
-            href = fields.get('href') or ''
-            url = urlsplit(href)
-            assert href in self.listing_urls[self.listing] and url.scheme == 'https' and url.netloc \
-                and url.username is None and url.password is None, 'unexpected Drivers registry URL'
-            assert sum(key == 'href' for key, _ in attrs) == 1, 'duplicate Drivers anchor href'
-            assert 'data-book' not in fields, 'a booking link outside the team page'
-            attrs = [(key, value) for key, value in attrs if key != 'href']
-        super().handle_starttag(tag, attrs)
-
-    def handle_endtag(self, tag):
-        if tag == self.listing_tag:
-            self.listing = self.listing_tag = None
-        super().handle_endtag(tag)
-
-
 def check_drivers_export(built):
     source = fingerprinted_page((ROOT / DRIVERS_PAGE).read_text(), cta=True)
     expected = subprocess.run(['node', '--input-type=module', '-e', """
         import { readFileSync } from 'node:fs';
-        import { withDrivers } from './scripts/drivers.mjs';
-        import { readRegistry } from './scripts/market.mjs';
-        process.stdout.write(withDrivers(readFileSync(0, 'utf8'), await readRegistry()));
+        import { readDrivers, withDrivers } from './scripts/drivers.mjs';
+        process.stdout.write(withDrivers(readFileSync(0, 'utf8'), await readDrivers()));
     """], cwd=ROOT, input=source, text=True, stdout=subprocess.PIPE, check=True).stdout
     assert expected == built, f'export differs: {DRIVERS_PAGE}'
+
+
+@cache
+def discovery_registry():
+    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+        import { pageFile, siteRegistry } from './scripts/registry.mjs';
+        console.log(JSON.stringify(Object.fromEntries(
+            Array.from(siteRegistry().values(), entry => [pageFile(entry.path), entry])
+        )));
+    """], cwd=ROOT, text=True))
+
+
+def section_sitemap_urls(registry):
+    sitemaps = {}
+    for entry in registry.values():
+        if entry['indexable']:
+            sitemaps.setdefault(f"sitemaps/{entry['section']}.xml", set()).add(urljoin(SITE_URL, entry['path']))
+    return sitemaps
+
+
+def check_sitemaps(root, registry):
+    ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+    expected = section_sitemap_urls(registry)
+
+    def entries(file, root_tag, child_tag):
+        try:
+            xml = ElementTree.parse(root / file).getroot()
+        except (ElementTree.ParseError, OSError) as error:
+            raise AssertionError(f'{file}: missing or invalid sitemap XML') from error
+        assert xml.tag == ns + root_tag and all(child.tag == ns + child_tag for child in xml), \
+            f'{file}: invalid sitemap index or section sitemap'
+        return xml
+
+    index = entries('sitemap.xml', 'sitemapindex', 'sitemap')
+    locations = [item.findtext(ns + 'loc') for item in index]
+    assert len(locations) == len(expected) and set(locations) == {SITE_URL + file for file in expected}, \
+        'sitemap index must list each nonempty section exactly once'
+    assert all(len(item.findall(ns + 'loc')) == 1 for item in index), 'sitemap index needs one loc per section'
+
+    for file, urls in expected.items():
+        section = entries(file, 'urlset', 'url')
+        locations = [item.findtext(ns + 'loc') for item in section]
+        assert len(locations) == len(urls) and set(locations) == urls, f'{file}: sitemap must list every section page exactly once'
+        for item in section:
+            assert len(item.findall(ns + 'loc')) == 1, f'{file}: sitemap URL needs one loc'
+            lastmod = item.findtext(ns + 'lastmod') or ''
+            assert len(item.findall(ns + 'lastmod')) == 1 and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', lastmod), \
+                f'{file}: invalid sitemap lastmod'
+            try:
+                date.fromisoformat(lastmod)
+            except ValueError as error:
+                raise AssertionError(f'{file}: invalid sitemap lastmod') from error
+        check_privacy('dist/' + file, (root / file).read_bytes())
+
+
+def check_breadcrumbs(name, page, entry):
+    schema = 'https://schema.org/'
+    type_iri = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type'
+    subject = '[_:breadcrumb]'
+    expected = []
+    if entry['indexable'] and entry['path'] != '/':
+        expected.append({'about': subject, 'rel': type_iri, 'resource': schema + 'BreadcrumbList'})
+        for position, crumb in enumerate(entry['breadcrumbs'], 1):
+            item = f'[_:breadcrumb-{position}]'
+            expected.extend((
+                {'about': subject, 'property': schema + 'itemListElement', 'resource': item},
+                {'about': item, 'rel': type_iri, 'resource': schema + 'ListItem'},
+                {'about': item, 'property': schema + 'item', 'resource': urljoin(SITE_URL, crumb['path'])},
+                {'about': item, 'property': schema + 'name', 'content': crumb['name']},
+                {'about': item, 'property': schema + 'position', 'content': str(position),
+                 'datatype': 'http://www.w3.org/2001/XMLSchema#integer'},
+            ))
+    assert page.breadcrumb_data == expected, f'{name}: BreadcrumbList must match the registry trail'
 
 
 def check_discovery(root, pages):
     for name in DISCOVERY_FILES | {NOT_FOUND}:
         assert (root / name).is_file(), f'missing discovery file: {name}'
+    registry = discovery_registry()
+    assert set(pages) == set(registry), 'discovery registry must cover every built page'
     titles = set()
     descriptions = set()
     structured = {}
-    expected_types = {'index.html': 'graph', ABOUT_PAGE: 'AboutPage', FAQ_PAGE: 'FAQPage'}
+    expected_types = {'index.html': 'graph', ABOUT_PAGE: 'AboutPage', FAQ_PAGE: 'FAQPage', GUIDE_PAGE: 'HowTo'}
     for name, page in pages.items():
         fields = page.head_fields
-        indexable = name in PAGES
+        entry = registry[name]
+        indexable = entry['indexable']
         for key, limit, seen in (('title', 60, titles), ('description', 160, descriptions)):
             values = fields.get(key, [])
             assert len(values) == 1 and 0 < len(values[0].strip()) <= limit, f'{name}: missing or invalid {key}'
@@ -951,7 +1193,7 @@ def check_discovery(root, pages):
             seen.add(values[0])
         title, description = fields['title'][0], fields['description'][0]
         assert 'OpenWiz' in title, f'{name}: title must include OpenWiz'
-        canonical = SITE_URL + name.removesuffix('index.html')
+        canonical = urljoin(SITE_URL, entry['path'])
         if name != NOT_FOUND:
             assert fields.get('canonical') == [canonical], f'{name}: missing or invalid canonical'
         if indexable:
@@ -968,6 +1210,7 @@ def check_discovery(root, pages):
             assert fields.get('robots') == ['noindex'], f'{name}: needs a noindex robots tag'
             if name == APP_PAGE:
                 assert not page.inline_scripts, 'the app allows no inline script'
+        check_breadcrumbs(name, page, entry)
         assert len(page.json_ld) == int(name in expected_types), f'{name}: unexpected number of JSON-LD blocks'
         if page.json_ld:
             try:
@@ -983,10 +1226,24 @@ def check_discovery(root, pages):
 
     graph = structured['index.html']['@graph']
     assert all(isinstance(item, dict) for item in graph), 'invalid JSON-LD graph entries'
-    assert {item.get('@type') for item in graph} == {'Organization', 'WebSite', 'SoftwareApplication'} and len(graph) == 3, \
-        'the JSON-LD graph needs an organization, website and application'
+    assert {item.get('@type') for item in graph} == {'Organization', 'WebSite', 'SoftwareApplication', 'SoftwareSourceCode'} and len(graph) == 4, \
+        'the JSON-LD graph needs an organization, website, application and source code'
     entities = {item['@type']: item for item in graph}
-    org, software = entities['Organization'], entities['SoftwareApplication']
+    org, software, code = entities['Organization'], entities['SoftwareApplication'], entities['SoftwareSourceCode']
+    assert ENTITY_NAME in title_of(pages['index.html']) and ENTITY_NAME in pages['index.html'].head_fields['description'][0], \
+        f'the home title and description must say {ENTITY_NAME}'
+    same_as = org.get('sameAs')
+    assert isinstance(same_as, list) and same_as and len(set(same_as)) == len(same_as) and all(
+        isinstance(url, str) and urlsplit(url).scheme == 'https' and urlsplit(url).netloc for url in same_as) and software.get('sameAs') == same_as, \
+        'JSON-LD sameAs must be one list of distinct https profile URLs'
+    assert {'https://github.com/openwizdev', 'https://github.com/openwizdev/OpenWiz'} <= set(same_as), 'JSON-LD sameAs needs the GitHub organization and repository'
+    for entity in (org, software):
+        words = entity.get('disambiguatingDescription', '')
+        assert 'agent factory' in words and 'GP2X Wiz' in words, 'JSON-LD must say which OpenWiz this is'
+    assert code.get('codeRepository') == 'https://github.com/openwizdev/OpenWiz' and code.get('targetProduct') == {'@id': software.get('@id')} \
+        and code.get('publisher') == {'@id': org.get('@id')}, 'JSON-LD source code must name the repository and link the application'
+    assert len({entity.get('@id') for entity in graph}) == 4 and all(entity.get('@id', '').startswith(SITE_URL + '#') for entity in graph), \
+        'JSON-LD entities need distinct homepage @ids'
     assert all(entity.get('name') == 'OpenWiz' and entity.get('url') == SITE_URL for entity in graph), \
         'JSON-LD entities must name OpenWiz and use the homepage URL'
     logo = urlsplit(org.get('logo', ''))
@@ -1002,19 +1259,23 @@ def check_discovery(root, pages):
         for _, question, _, answer in FAQ_ROWS.findall(FAQ)
     ]
     assert structured[FAQ_PAGE].get('mainEntity') == expected_faq, 'FAQ JSON-LD must match the visible questions and answers'
+    guide = (root / GUIDE_PAGE).read_text()
+    guide_main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', guide)[1]
+    steps = re.search(r'<ol class="guide-steps">([\s\S]*?)</ol>', guide_main)
+    visible = GUIDE_STEPS.findall(steps[1]) if steps else []
+    assert visible and len(visible) == steps[1].count('<li>'), 'the guide needs its numbered steps, each a name and its text'
+    expected_steps = [{'@type': 'HowToStep', 'position': i, 'name': plain(name), 'text': plain(text)}
+                      for i, (name, text) in enumerate(visible, 1)]
+    how_to = structured[GUIDE_PAGE]
+    assert how_to.get('step') == expected_steps, 'HowTo JSON-LD must match the visible steps'
+    assert how_to.get('name') == GUIDE_H1 and re.findall(r'<h1>([\s\S]*?)</h1>', guide_main) == [GUIDE_H1], 'the guide h1 and HowTo name'
+    assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
+        'the guide JSON-LD must match its description and link to the application'
+    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01'
+    assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
+        'the overview links the guide'
 
-    ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
-    try:
-        sitemap = ElementTree.parse(root / 'sitemap.xml').getroot()
-    except ElementTree.ParseError as error:
-        raise AssertionError('invalid sitemap XML') from error
-    entries = sitemap.findall(ns + 'url')
-    urls = [entry.findtext(ns + 'loc') for entry in entries]
-    assert sitemap.tag == ns + 'urlset' and set(urls) == {SITE_URL + name.removesuffix('index.html') for name in PAGES} and len(urls) == len(PAGES), \
-        'sitemap must list every public page exactly once'
-    for entry in entries:
-        lastmod = entry.findtext(ns + 'lastmod') or ''
-        assert re.fullmatch(r'\d{4}-\d{2}-\d{2}', lastmod) and date.fromisoformat(lastmod), 'invalid sitemap lastmod'
+    check_sitemaps(root, registry)
 
     robots = (root / 'robots.txt').read_text()
     groups = robots.strip().split('\n\n')
@@ -1023,14 +1284,48 @@ def check_discovery(root, pages):
     assert all(re.fullmatch(r'User-agent: .+\nAllow: /\nDisallow: /api/', group) for group in groups[:-1]), \
         'robots.txt must allow public pages and exclude the API for every group'
     brief = (root / 'llms.txt').read_text()
+    assert DISAMBIGUATION in brief.split('\n\n')[2], 'llms.txt must say which OpenWiz this is, under its summary'
+    assert 'GP2X Wiz' in plain((root / ABOUT_PAGE).read_text()), 'the overview must say which OpenWiz this is'
     full = (root / 'llms-full.txt').read_text()
     skill = (root / 'SKILL.md').read_text()
     assert brief.startswith('# OpenWiz\n\n> ') and all(
         f'\n## {section}\n' in brief for section in ('Install', 'Docs', 'Drivers', 'Skills', 'Changelog', 'Feedback', 'Links')
-    ) and f'{SITE_URL}SKILL.md' in brief, 'invalid llms.txt'
+    ) and f'{SITE_URL}SKILL.md' in brief and f'[{GUIDE_H1}]({SITE_URL}guides/run-many-coding-agents/)' in brief.split('\n## Docs\n')[-1].split('\n## ')[0], \
+        'invalid llms.txt'
     assert skill.startswith('---\nname: install-openwiz\n'), 'invalid SKILL.md'
-    assert full.startswith('# What is OpenWiz?\n') and all(
-        f"### {item['name']}\n\n{item['acceptedAnswer']['text']}\n" in full for item in expected_faq), 'invalid llms-full.txt'
+    urls = [urljoin(SITE_URL, entry['path']) for entry in registry.values() if entry['indexable']]
+    check_mirrors(root, pages, urls, brief, full)
+
+
+def check_mirrors(root, pages, urls, brief, full):
+    rules = parse_headers((root / '_headers').read_text())
+    for path in (*MIRROR_PATHS.values(), 'SKILL.md'):
+        assert match_headers(rules, f'/{path}').get('content-type') == ['text/markdown; charset=utf-8'], \
+            f'{path}: missing or invalid Markdown content type'
+    brief_lines = brief.splitlines()
+    copies = {}
+    for name, page in pages.items():
+        path = MIRROR_PATHS.get(name)
+        links = page.head_fields.get('markdown alternate', [])
+        if path is None:
+            assert not links, f'{name}: unexpected Markdown alternate'
+            continue
+        assert (root / path).is_file(), f'missing Markdown copy: {path}'
+        copy = (root / path).read_text()
+        assert copy.strip() and copy.endswith('\n'), f'{path}: empty or invalid Markdown copy'
+        assert links == [f'/{path}'], f'{name}: missing or invalid Markdown alternate'
+        title = page.head_fields['title'][0]
+        canonical = page.head_fields['canonical'][0]
+        assert any(line.startswith(f'- [{title}]({SITE_URL}{path})') for line in brief_lines), \
+            f'llms.txt needs a link to {path}'
+        copies[canonical] = (path, f'\n## {title}\n\nURL: {canonical}\n\n{copy}')
+    assert full.startswith('# OpenWiz\n'), 'invalid llms-full.txt heading'
+    offset = len('# OpenWiz\n')
+    for url in urls:
+        path, section = copies[url]
+        assert full.startswith(section, offset), f'llms-full.txt needs the complete copy of {path} in page table order'
+        offset += len(section)
+    assert offset == len(full), 'llms-full.txt has unexpected content after the Markdown copies'
 
 
 def check_security_txt(text, now=None):
@@ -1069,7 +1364,8 @@ def check_security_txt(text, now=None):
 def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
-    assert files == STATIC | set(names.values()), 'unexpected or missing build output'
+    sitemap_files = set(section_sitemap_urls(discovery_registry()))
+    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files, 'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in ALL_PAGES}
     parsed = {name: Page(html) for name, html in docs.items()}
     check_discovery(root, parsed)
@@ -1078,7 +1374,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     for path, page in pages.items():
         rel = path.relative_to(root).as_posix()
         assert not set(page.refs) & {f'/{name}' for name in HASHED}, 'a page uses an unfingerprinted style or script'
-        expected = [f'/{names["tokens.css"]}', f'/{names["site.css"]}'] + ([f'/{names[PAGE_STYLES[rel]]}'] if rel in PAGE_STYLES else [])
+        expected = [f'/{names["tokens.css"]}', f'/{names["site.css"]}'] + ([f'/{names[PAGE_STYLES[rel]]}'] if rel in PAGE_STYLES else []) \
+            + ([f'/{names[LOADER_STYLE]}'] if rel in LOADER_PAGES else [])
         assert page.stylesheets == expected, f'{rel} must apply exactly {expected}, got {page.stylesheets}'
         assert not Outline(path.read_text()).styles, f'{rel} must not use inline <style> blocks'
         assert page.gsap == [f'/{names[GSAP]}'] and page.refs.count(f'/{names[GSAP]}') == 1, \
@@ -1087,7 +1384,13 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     assert "dataset.gsap" in site_js and "addEventListener('load', loadMotion" in site_js, \
         'site.js loads GSAP from data-gsap after the load event'
     page = pages[root / 'index.html']
-    assert page.scripts == [f'/{names["site.js"]}', f'/{names["faq.js"]}'], 'the landing loads site.js, then faq.js; GSAP comes after the load event'
+    assert page.scripts == [f'/{names[LOADER_SCRIPT]}', f'/{names["site.js"]}', f'/{names["faq.js"]}'], \
+        'the landing loads the Wiz loader before site.js, then faq.js; GSAP comes after the load event'
+    for rel in LOADER_PAGES:
+        assert f'/{names[LOADER_SCRIPT]}' in pages[root / rel].scripts, f'{rel} has Ask a Wiz, so it needs the Wiz loader'
+    loader = sum(len((root / names[name]).read_bytes()) for name in (LOADER_STYLE, LOADER_SCRIPT))
+    assert loader < LOADER_BUDGET, f'the Wiz loader is {loader} bytes, over its {LOADER_BUDGET} budget'
+    assert 'prefers-reduced-motion' in (root / names[LOADER_STYLE]).read_text(), 'the Wiz loader must calm down for reduced motion'
     assert not page.inline_scripts, 'landing motion must wait for both external scripts'
     assert len(page.videos) == 2, 'expected the launch video and one spec recording'
     check_launch((root / 'index.html').read_text(), page)
@@ -1118,18 +1421,6 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
             check_market_refs(root, path, section, pages, market)
             check_market_markup(split_market(path.read_text())[1])
             page = fixed
-        if path == root / DRIVERS_PAGE:
-            listing_urls = driver_listing_urls(registry)
-            if listing_urls:
-                drivers_html, fixed, slots = drivers_fallback(drivers_html, (ROOT / DRIVERS_PAGE).read_text())
-                for markup in slots:
-                    slot = DriverSlot(markup, listing_urls)
-                    assert not slot.books, 'a booking link outside the team page'
-                    assert not (slot.x_links or slot.cloudroom_links or slot.report_links or slot.launch_posts or any(slot.install_links.values())), \
-                        'unexpected external URL'
-                    for ref in slot.refs:
-                        check_ref(root, path, ref, pages, slot.favicons)
-                page = Page(fixed)
         assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in STATIC for s in page.social), 'social image must be a built file on the site'
         assert path == root / TEAM_PAGE or not page.books, f'a booking link outside the team page: {path.name}'
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
@@ -1174,10 +1465,16 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     site_lines = site_rule[1].splitlines()
     for header in SITE_HEADERS:
         assert f'  {header}' in site_lines, f'_headers /* must include {header}'
+    for path in ASK_PATHS:
+        rule = re.search(rf'^{re.escape(path)}\n((?:  .*\n?)*)', headers, re.M)
+        lines = rule[1].splitlines() if rule else []
+        assert lines == ['  ! Content-Security-Policy', f'  Content-Security-Policy: {ASK_CSP}'], \
+            f'_headers must detach the site CSP for {path} and allow only Turnstile on top of it'
+    assert headers.count(TURNSTILE_ORIGIN) == 2 * len(ASK_PATHS), 'only the Ask a Wiz pages may allow Turnstile'
     sec_rule = re.search(r'^/\.well-known/security\.txt\n((?:  .*\n?)*)', headers, re.M)
     assert sec_rule and '  Content-Type: text/plain; charset=utf-8' in sec_rule[1].splitlines(), \
         '_headers must serve /.well-known/security.txt as text/plain; charset=utf-8'
-    for name in ('llms.txt', 'llms-full.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt'):
+    for name in ('llms.txt', 'llms-full.txt', 'c76a1a01e62d088edd3789d30d6a4d29.txt'):
         assert f'/{name}\n  Content-Type: text/plain; charset=utf-8\n' in headers, f'{name} needs a plain-text content type'
     rules = parse_headers(headers)
     site_header_pairs = [(h.split(':', 1)[0].strip().lower(), h.split(':', 1)[1].strip()) for h in SITE_HEADERS]
@@ -1193,6 +1490,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
                 assert merged.get(name) == [APP_CSP], f'_headers {name} mismatch for {url_path}: {merged.get(name)}'
             elif url_path.startswith('/app/') and name == 'referrer-policy':
                 assert merged.get(name) == ['no-referrer'], f'_headers {name} mismatch for {url_path}: {merged.get(name)}'
+            elif url_path in ('/', '/faq/') and name == 'content-security-policy':
+                assert merged.get(name) == [ASK_CSP], f'_headers {name} mismatch for {url_path}: {merged.get(name)}'
             else:
                 assert merged.get(name) == [value], f'_headers {name} mismatch for {url_path}: {merged.get(name)}'
     for unhashed in ('/site.js', '/tokens.css', '/app/shell.js', '/app/ember.css'):
@@ -1276,6 +1575,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
         assert text in flat, f'missing landing story copy: {text}'
     for reading in [Text(landing).spaced()] + Text(landing).shown:
         assert not any(old in reading.lower() for old in OLD_EXAMPLE), 'the old example idea is back on the landing'
+    check_images(root, landing, pages[root / 'index.html'], (root / names['site.css']).read_text(), [(root / name).read_text() for name in PAGES])
     for attrs in pages[root / 'index.html'].images:
         if attrs.get('src') == '/art/era-2-grill.webp':
             assert (attrs.get('alt') or '').strip(), f'painting without a description: {attrs.get("src")}'
@@ -1293,11 +1593,11 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     for name in ART:
         data = (root / name).read_bytes()
         check_art(name, data)
-        total += len(data) if name not in LAUNCH else 0
+        total += len(data) if name not in LAUNCH and name not in VARIANTS else 0
     launch = sum(len((root / name).read_bytes()) for name in LAUNCH)
     assert launch <= LAUNCH_BUDGET, f'the launch video, poster and captions are {launch} bytes, over their {LAUNCH_BUDGET} budget (Cloudflare Pages refuses files over 25 MiB)'
     assert total <= ART_BUDGET, f'art is {total} bytes, over the {ART_BUDGET} budget'
-    variant = sum(len((root / name).read_bytes()) for name in ART if name.startswith('art/drivers-'))
+    variant = sum(len((root / name).read_bytes()) for name in ART if name.startswith('art/drivers-') and name not in VARIANTS)
     assert variant <= DRIVER_ART_BUDGET, f'the drivers art is {variant} bytes, over its {DRIVER_ART_BUDGET} budget'
     drivers_art = {name for name in ART if name.startswith('art/drivers-')}
     unused = sorted(name for name in drivers_art if f'/{name}' not in (root / DRIVERS_PAGE).read_text())
@@ -1309,6 +1609,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     check_changelog(landing, changelog)
     check_releases(releases, read_releases(), install_switch(landing) == 'live')
     check_team(site_html, {name: parsed[name] for name in SITE_PAGES})
+    check_pricing(site_html, {name: parsed[name] for name in SITE_PAGES})
     check_footer(site_html)
     check_faq(site_html, {name: parsed[name] for name in SITE_PAGES}, names)
     for page in pages.values():
@@ -1396,7 +1697,7 @@ def check_install(landing, page):
     label = re.search(r'<div class="install-box"[^>]*>\s*(<p class="install-version">([^<]*<small>[^<]*</small>)</p>)', landing)
     assert label and landing.count('install-version') == 1 and flat(label[2]) == INSTALL_VERSION, f'the install box must show {INSTALL_VERSION}'
     assert re.search(re.escape(INSTALL_NOTE_HTML) + r'\s*$', box) and landing.count('install-note') == 1 \
-        and flat(INSTALL_NOTE_HTML) == f'Details for developers{INSTALL_NOTE}', f'the install box must end with: {INSTALL_NOTE}'
+        and flat(INSTALL_NOTE_HTML) == f'Details for developers{INSTALL_NOTE}{INSTALL_PREREQS}', f'the install box must end with: {INSTALL_NOTE} {INSTALL_PREREQS}'
     hints = re.findall(r'<p class="install-hint">([\s\S]*?)</p>', box)
     assert [flat(h) for h in hints] == [INSTALL_HINT], f'the install box must say: {INSTALL_HINT}'
     labels = re.findall(r'<button class="btn install"[^>]*>([\s\S]*?)</button>', landing)
@@ -1408,7 +1709,10 @@ def check_install(landing, page):
     rest = landing.replace(box, ' ', 1)
     reader = Text(rest)
     for reading in [reader.joined(), reader.spaced()] + reader.shown:
-        assert not re.search(r'install|coming soon|paid plans|works today', re.sub(r'\s+', ' ', reading), re.I), 'unsettled landing claim or a second install mention'
+        assert not re.search(r'coming soon|paid plans|works today', re.sub(r'\s+', ' ', reading), re.I), 'unsettled landing claim or a second install mention'
+    no_faq = Text(rest.replace(FAQ, ' ', 1))
+    for reading in [no_faq.joined(), no_faq.spaced()] + no_faq.shown:
+        assert not re.search(r'install', re.sub(r'\s+', ' ', reading), re.I), 'unsettled landing claim or a second install mention'
     return landing[:label.start(1)] + landing[label.end(1):]
 
 
@@ -1444,88 +1748,243 @@ def check_public_names(html):
             assert re.fullmatch(public, name), f'a private repository is named; say "private records and tools": {name}'
 
 
-class DriverOutline(HTMLParser):
-    VOID = ('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr')
-
-    def __init__(self, text):
-        super().__init__(convert_charrefs=True)
-        self.cards, self.own_links, self.own_heading = [], [], None
-        self.field, self.depth, self.own_depth, self.card_depth = None, 0, None, None
-        self.feed(text)
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        classes = (attrs.get('class') or '').split()
-        if tag not in self.VOID:
-            self.depth += 1
-        if tag == 'section' and 'own-driver' in classes:
-            self.own_depth = self.depth
-        if self.own_depth and tag == 'a':
-            self.own_links.append(attrs.get('href'))
-        if self.own_depth and tag == 'h2':
-            self.field = ['own-heading', '']
-        if tag == 'article' and 'driver' in classes:
-            self.card_depth = self.depth
-            self.cards.append({'id': attrs.get('id'), 'classes': classes, 'name': '', 'line': '', 'kit': None,
-                               'kit_state': None, 'checks': [], 'proofs': [], 'images': [], 'svgs': 0})
-            return
-        card = self.cards[-1] if self.cards and self.card_depth else None
-        if not card:
-            return
-        if tag == 'img':
-            card['images'].append((attrs.get('src') or '', attrs.get('alt') or ''))
-            if self.field and self.field[0] == 'name':
-                self.field.append(attrs.get('alt') or '')
-        elif tag == 'svg' and 'kit-icon' not in classes:
-            card['svgs'] += 1
-        elif tag in ('h2', 'h3') and 'driver-name' in classes:
-            self.field = ['name', '']
-        elif tag == 'p' and 'driver-line' in classes:
-            self.field = ['line', '']
-        elif tag == 'p' and 'driver-kit' in classes:
-            card['kit_state'] = attrs.get('data-state')
-            self.field = ['kit', '']
-        elif tag == 'li' and 'kit-check' in classes:
-            card['checks'].append(attrs.get('data-check'))
-        elif tag == 'li' and 'proof-check' in classes:
-            card['proofs'].append(attrs.get('data-check'))
-
-    def handle_startendtag(self, tag, attrs):
-        self.handle_starttag(tag, attrs)
-        if tag not in self.VOID:
-            self.handle_endtag(tag)
-
-    def handle_data(self, data):
-        if self.field:
-            self.field[1] += data
-
-    def handle_endtag(self, tag):
-        if tag in self.VOID:
-            return
-        if self.field and tag in ('h2', 'h3', 'p'):
-            kind, text, *alts = self.field
-            text = re.sub(r'\s+', ' ', text).strip()
-            if kind == 'own-heading':
-                self.own_heading = text
-            elif kind == 'name':
-                self.cards[-1]['name'] = text or ' '.join(a for a in alts if a).strip()
-            else:
-                self.cards[-1][kind] = text
-            self.field = None
-        if tag == 'section' and self.own_depth == self.depth:
-            self.own_depth = None
-        if tag == 'article' and self.card_depth == self.depth:
-            self.card_depth = None
-        self.depth -= 1
-
-
 def top_bar(html):
     found = re.findall(r'<header class="landing-nav wrap">[\s\S]*?</header>', html)
     assert len(found) == 1, 'a page needs exactly one landing top bar'
     return found[0]
 
 
-def check_drivers(landing, changelog, drivers, page):
+def read_drivers(root=ROOT):
+    return json.loads((root / DRIVERS_DATA).read_text())
+
+
+def check_drivers_data(data, landing=None):
+    assert set(data) == {'read', 'release', 'entries'}, f'the Drivers data has read, release and entries: {sorted(data)}'
+    read = data['read']
+    assert set(read) == {'date', 'openwiz', 'wizmarket'} and re.fullmatch(r'\d{4}-\d{2}-\d{2}', read['date']) \
+        and all(re.fullmatch(r'[0-9a-f]{40}', read[key]) for key in ('openwiz', 'wizmarket')), \
+        f'the Drivers data names the day it was read and the OpenWiz and WizMarket commits it was read at: {read}'
+    assert data['release'] == DRIVER_RELEASE[0], f'the Drivers data names the latest release, {DRIVER_RELEASE[0]}: {data["release"]}'
+    entries = data['entries']
+    ids = [entry.get('id') for entry in entries]
+    assert len(ids) == len(set(ids)), f'one Drivers entry per id: {sorted(i for i in ids if ids.count(i) > 1)}'
+    released = f'{OPENWIZ_REPO}/tree/{DRIVER_RELEASE[1]}/adapters/'
+    merged_at = f'{OPENWIZ_REPO}/tree/{read["openwiz"]}/adapters/'
+    for entry in entries:
+        key, state = entry.get('id'), entry.get('state')
+        assert set(entry) <= DRIVER_ENTRY_KEYS and {'id', 'name', 'kind', 'state'} <= set(entry), f'{key}: unexpected or missing Drivers fields: {sorted(entry)}'
+        assert re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', key) and entry['kind'] in DRIVER_KINDS and state in DRIVER_LADDER, \
+            f'{key}: an id, a kind (host or harness) and a state from the ladder'
+        assert isinstance(entry['name'], str) and re.fullmatch(r'[\x20-\x7e]+', entry['name']), f'{key}: a plain name'
+        has = lambda field: field in entry
+        for field in ('login', 'note', 'reason'):
+            assert not has(field) or (isinstance(entry[field], str) and re.fullmatch(r'[\x20-\x7e]+', entry[field])), f'{key}: a plain {field}'
+        for field in ('evidence', 'docs'):
+            assert not has(field) or isinstance(entry[field], str), f'{key}: {field} is a URL'
+        if has('kit'):
+            assert set(entry['kit']) == {'date', 'url'}, f'{key}: a kit run has its date and its URL'
+        if state == 'shipped':
+            assert key in DRIVER_SHIPPED, f'{key} is not in a release: only {sorted(DRIVER_SHIPPED)} shipped in {DRIVER_RELEASE[0]}'
+            kind, name, note, folder = DRIVER_SHIPPED[key]
+            assert (entry['kind'], entry['name'], entry.get('note')) == (kind, name, note), f'{key}: shipped as a {kind}, named {name!r}, saying {note!r}'
+            assert entry.get('docs') == released + folder and not has('evidence') and not has('reason'), \
+                f'{key}: a shipped entry links its driver in the release, {released + folder}, and nothing else beside its kit run'
+            assert 'Login: ' + entry.get('login', '') == DRIVER_LOGINS[key], f'{key}: its login line reads {DRIVER_LOGINS[key]!r}'
+            if kind == 'host':
+                assert entry.get('kit') == dict(zip(('date', 'url'), DRIVER_PASSED[key])), f'{key}: its kit run is {DRIVER_PASSED[key]}'
+            else:
+                assert not has('kit'), f'{key}: a harness has no kit run of its own; its driver does'
+        else:
+            assert not has('note'), f'{key}: only a shipped entry says how it runs in {DRIVER_RELEASE[0]}'
+        if state == 'live':
+            assert key in DRIVER_LIVE, f'{key} has no live-check receipt: only {sorted(DRIVER_LIVE)} passed live'
+            kind, name, date, url = DRIVER_LIVE[key]
+            assert (entry['kind'], entry['name'], entry.get('kit')) == (kind, name, {'date': date, 'url': url}), f'{key}: its live-check receipt is {date}, {url}'
+            assert not has('evidence') and not has('reason') and entry.get('docs', '').startswith(merged_at), \
+                f'{key}: a live-checked entry links its receipt and its merged driver at {read["openwiz"][:12]}'
+        if state not in ('shipped', 'live'):
+            assert not has('kit'), f'{key}: a kit run makes it {sorted(DRIVER_SHIPPED | DRIVER_LIVE)}-only; {state} has none'
+            evidence = DRIVER_EVIDENCE.fullmatch(entry.get('evidence', ''))
+            want = 'pull' if state in ('merged', 'review') else 'issues'
+            assert evidence and evidence[1] == want, f'{key}: a {state} entry links its {"pull request" if want == "pull" else "ticket"}: {entry.get("evidence")}'
+        if state == 'merged':
+            assert entry.get('docs', '').startswith(merged_at), f'{key}: a merged entry links its folder on OpenWiz main at {read["openwiz"][:12]}'
+        elif state not in ('shipped', 'live'):
+            assert not has('docs'), f'{key}: a {state} entry has no merged folder to link'
+        if state in ('held', 'parked'):
+            assert entry.get('reason') == DRIVER_REASONS.get(key), f'{key}: a {state} entry gives its reason, {DRIVER_REASONS.get(key)!r}'
+            if state == 'held':
+                assert len(entry['reason'].split()) == 5, f'{key}: a hold gives its reason in five words'
+        else:
+            assert not has('reason'), f'{key}: only a held or parked entry gives a reason'
+        if entry['kind'] == 'harness' and has('login'):
+            assert entry['login'] == DRIVER_HARNESS_LOGIN, f'{key}: a harness row keeps its login on your machine'
+        if has('docs') or has('evidence'):
+            for url in (entry.get('docs'), entry.get('evidence')):
+                assert url is None or re.fullmatch(r'https://github\.com/openwizdev/OpenWiz/[\x21-\x7e]+', url), f'{key}: links only the public OpenWiz repository: {url}'
+        if key in DRIVER_NO_MARK:
+            assert not has('logo') and not has('mark'), f'{key}: its owner\'s terms keep its mark off the page, so its name only'
+        elif key in DRIVER_INLINE_MARKS:
+            assert not has('logo') and has('mark') and sha256(entry['mark'].encode()).hexdigest() == DRIVER_INLINE_MARKS[key], \
+                f'{key}: the landing\'s own mark, unchanged (vendor/LOBE-ICONS-LICENSE.txt)'
+        else:
+            assert entry.get('logo') == DRIVER_LOGO_OF.get(key) and not has('mark'), f'{key}: its one official logo, {DRIVER_LOGO_OF.get(key)}: {entry.get("logo")}'
+        assert 'grok' not in (entry.get('logo', '') + entry.get('mark', '')).lower(), 'no Grok logo'
+    for pinned, state in ((DRIVER_SHIPPED, 'shipped'), (DRIVER_LIVE, 'live')):
+        found = {entry['id'] for entry in entries if entry['state'] == state}
+        assert found == set(pinned), f'the {state} entries are exactly {sorted(pinned)}: {sorted(found)}'
+
+
+class DriverRows(HTMLParser):
+    VOID = ('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path', 'circle')
+
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self.rows, self.row, self.depth, self.field = [], None, 0, None
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = (attrs.get('class') or '').split()
+        if tag == 'li' and 'row' in classes:
+            self.row = {'id': attrs.get('id'), 'kind': attrs.get('data-kind'), 'state': attrs.get('data-state'), 'search': attrs.get('data-name'),
+                        'classes': classes, 'name': '', 'name_alt': [], 'badge': '', 'badge_state': None, 'login': [], 'reason': [], 'note': [],
+                        'links': [], 'images': [], 'svgs': 0, 'times': []}
+            self.rows.append(self.row)
+            self.depth = 1
+            return
+        if not self.row:
+            return
+        if tag == 'li':
+            self.depth += 1
+        if tag == 'img':
+            self.row['images'].append((attrs.get('src') or '', attrs.get('alt') or '', ' '.join(classes)))
+            if self.field == 'name':
+                self.row['name_alt'].append(attrs.get('alt') or '')
+        elif tag == 'svg':
+            self.row['svgs'] += 1
+        elif tag == 'time':
+            self.row['times'].append(attrs.get('datetime'))
+        elif tag == 'a':
+            self.row['links'].append([attrs.get('href'), ''])
+            self.field = 'link'
+        elif tag == 'h4' and 'row-name' in classes:
+            self.field = 'name'
+        elif tag == 'p' and 'badge' in classes:
+            self.row['badge_state'] = attrs.get('data-state')
+            self.field = 'badge'
+        elif tag == 'p' and classes and classes[0] in ('row-login', 'row-reason', 'row-note'):
+            self.field = classes[0][4:]
+            self.row[self.field].append('')
+
+    def handle_data(self, data):
+        if not (self.row and self.field):
+            return
+        if self.field == 'link':
+            self.row['links'][-1][1] += data
+        elif self.field in ('login', 'reason', 'note'):
+            self.row[self.field][-1] += data
+        else:
+            self.row[self.field] += data
+
+    def handle_endtag(self, tag):
+        if not self.row:
+            return
+        if tag in ('a', 'h4', 'p') and not (tag == 'p' and self.field == 'link'):
+            self.field = None
+        if tag == 'li':
+            self.depth -= 1
+            if not self.depth:
+                self.row = None
+
+
+def driver_rows(data):
+    return [entry for kind in DRIVER_KINDS for state in DRIVER_LADDER for entry in data['entries'] if entry['kind'] == kind and entry['state'] == state]
+
+
+def check_driver_directory(main, data):
+    section = re.findall(r'<section class="directory wrap" id="all" aria-labelledby="all-title">([\s\S]*?)</section>', main)
+    assert len(section) == 1, 'the drivers page has one directory of every host and harness'
+    body = section[0]
+    order = [main.find(part) for part in ('class="voyage"', 'class="directory', 'class="spotlight', 'class="own-driver')]
+    assert min(order) >= 0 and order == sorted(order), 'the directory comes right after the hero, before the five-check test and Write your own driver'
+    assert re.findall(r'<h2 id="all-title">([^<]*)</h2>', body) == ['Hosts and harnesses'], 'the directory is headed Hosts and harnesses'
+    assert [plain(x) for x in re.findall(r'<p class="dir-lead">([\s\S]*?)</p>', body)] == [DRIVER_LEAD], f'the directory lead reads {DRIVER_LEAD!r}'
+    bare = re.sub(r'<span class="row-mark"><svg aria-hidden="true"[\s\S]*?</svg></span>', '<span class="row-mark"></span>', body)
+    hidden = DRIVER_HIDDEN.search(re.sub(r'<label class="dir-search"><span class="sr-only">[^<]*</span>', '<label class="dir-search">', bare))
+    assert not hidden, f'the directory hides nothing: every row, word and link in it is shown: {hidden[0]!r}'
+    release, entries = data['release'], driver_rows(data)
+    rows = DriverRows(body).rows
+    assert [r['id'] for r in rows] == [e['id'] for e in entries], f'the directory lists every entry once, hosts then harnesses, each in ladder order: {[r["id"] for r in rows]}'
+    assert body.count('<li') == len(rows), 'the directory holds only rows'
+    for row, entry in zip(rows, entries):
+        key, state = entry['id'], entry['state']
+        word = DRIVER_LADDER[state][0]
+        assert (row['kind'], row['state'], row['badge_state']) == (entry['kind'], state, state), f'{key}: its row carries its kind and state'
+        assert tidy(row['badge']) == word, f'{key}: its badge reads exactly {word!r}: {tidy(row["badge"])!r}'
+        assert row['search'] == entry['name'].lower(), f'{key}: search reads its name'
+        logo = entry.get('logo')
+        if logo in DRIVER_LOCKUPS:
+            assert not tidy(row['name']) and row['name_alt'] == [entry['name']], f'{key}: its lockup names it'
+        else:
+            assert tidy(row['name']) == entry['name'], f'{key}: its row names it'
+        if logo:
+            assert [src for src, _, _ in row['images']] == [f'/drivers/logos/{logo}'] and not row['svgs'], f'{key}: its one logo, {logo}: {row["images"]}'
+        elif entry.get('mark'):
+            assert not row['images'] and row['svgs'] == 1, f'{key}: its one mark'
+        else:
+            assert not row['images'] and not row['svgs'], f'{key}: its name only'
+        assert [tidy(x) for x in row['login']] == (['Login: ' + entry['login']] if 'login' in entry else []), f'{key}: its login line'
+        assert [tidy(x) for x in row['reason']] == ([entry['reason']] if 'reason' in entry else []), f'{key}: its reason'
+        assert [tidy(x) for x in row['note']] == ([entry['note']] if 'note' in entry else []), f'{key}: how it runs in {release}'
+        links = []
+        if 'kit' in entry:
+            links.append((entry['kit']['url'], f'{"Kit run" if state == "shipped" else "Live check receipt"}, {entry["kit"]["date"]}'))
+        if 'evidence' in entry:
+            links.append((entry['evidence'], 'Pull request' if '/pull/' in entry['evidence'] else 'Ticket'))
+        if 'docs' in entry:
+            links.append((entry['docs'], 'Docs'))
+        assert [(h, tidy(w)) for h, w in row['links']] == links, f'{key}: its links, each to its proof: {row["links"]}'
+        assert row['times'] == ([entry['kit']['date']] if 'kit' in entry else []), f'{key}: only a kit run or receipt carries a date'
+        block = re.search(rf'<li class="row[^"]*" id="{re.escape(key)}"[\s\S]*?</li>', body)[0]
+        shown = tidy(re.sub(r'<[^>]+>', ' ', block)).replace(' ,', ',')
+        visible = ([entry['name']] if logo not in DRIVER_LOCKUPS else []) + [word] + [x for x in (
+            'Login: ' + entry['login'] if 'login' in entry else None, entry.get('reason'), entry.get('note')) if x] + [w for _, w in links]
+        assert shown == ' '.join(visible), f'{key}: its row shows exactly its name, state, login, reason, note and links: {shown!r}'
+        if state != 'shipped':
+            said = ' '.join(x for x in [entry.get('login'), entry.get('reason')] + [w for _, w in links] if x)
+            said = said.replace('Live check receipt', '') + ' ' + (word if state != 'live' else '')
+            found = DRIVER_UNSHIPPED_CLAIM.search(said)
+            assert not found, f'{entry["name"]} is not in a release: never say or imply it is: {found[0]!r}'
+    counts = {kind: sum(e['kind'] == kind for e in entries) for kind in DRIVER_KINDS}
+    groups = re.findall(r'<div class="dir-group" id="([a-z]+)" data-kind="([a-z]+)"><h3 class="dir-title" id="\1-title">([^<]*)<span class="dir-count">(\d+)</span></h3><p class="dir-sub">([^<]*)</p>', body)
+    assert [(g[1], tidy(g[2]), int(g[3]), g[4]) for g in groups] == [(k, t, counts[k], s) for k, (t, s) in DRIVER_KINDS.items()] \
+        and body.count('class="dir-group"') == len(DRIVER_KINDS), f'two groups, hosts then harnesses, each with its true count: {groups}'
+    kinds = re.findall(r'<button type="button" data-kind="([a-z]+)" aria-pressed="(true|false)" disabled>([^<]*)<span>(\d+)</span></button>', body)
+    assert [(k, tidy(w), int(n)) for k, _, w, n in kinds] == [('all', 'All', len(entries))] + [(k, t, counts[k]) for k, (t, _) in DRIVER_KINDS.items()] \
+        and [p for _, p, _, _ in kinds] == ['true', 'false', 'false'], f'the kind buttons, with their true counts, ship disabled until site.js runs: {kinds}'
+    chips = re.findall(r'<button type="button" data-states="([a-z ]+)" aria-pressed="false" disabled><i class="dot" data-state="([a-z]+)"></i>([^<]*)<span>(\d+)</span></button>', body)
+    want = [(' '.join(f), f[0], 'Held or parked' if len(f) > 1 else DRIVER_LADDER[f[0]][0], sum(e['state'] in f for e in entries)) for f in DRIVER_FILTERS]
+    assert [(s, d, tidy(w), int(n)) for s, d, w, n in chips] == [w for w in want if w[3]] and body.count('data-states=') == len(chips), \
+        f'one state button per state in use, with its true count: {chips}'
+    assert body.count('<input') == 1 and re.search(r'<input type="search" name="driver-search" placeholder="Search by name" autocomplete="off" spellcheck="false" disabled>', body), \
+        'one search box, disabled until site.js runs'
+    used = [state for state in DRIVER_LADDER if any(e['state'] == state for e in entries)]
+    key = re.findall(r'<div><dt><span class="badge" data-state="([a-z]+)">([^<]*)</span></dt><dd>([^<]*)</dd></div>', body)
+    assert key == [(state, *DRIVER_LADDER[state]) for state in used], f'the key says what each state in use means: {key}'
+    read = re.findall(r'<p class="dir-read">([\s\S]*?)</p>', body)
+    assert [plain(r) for r in read] == [f'States as of {data["read"]["date"]}, read from OpenWiz, its pull requests and its tickets.'] \
+        and f'<time datetime="{data["read"]["date"]}">' in read[0], f'the directory says the day its states were read: {read}'
+    notes = [plain(n) for n in re.findall(r'<p class="logo-note[^"]*">([\s\S]*?)</p>', main)]
+    assert notes == [DRIVER_LOGO_NOTE], f'say once that logos show what OpenWiz runs on, not a partnership: {notes}'
+    assert body.index('class="dir-groups"') < body.index('class="logo-note'), 'the logo line follows the logos'
+    return {'numbers': {str(n) for n in [len(entries), *counts.values(), *(int(c[3]) for c in chips)]}
+            | {part for e in entries if 'kit' in e for part in e['kit']['date'].split('-')} | set(data['read']['date'].split('-'))}
+
+
+def check_drivers(landing, changelog, drivers, page, data=None):
+    data = read_drivers() if data is None else data
+    check_drivers_data(data, landing)
     bar = top_bar(drivers)
     current = re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', bar)
     assert current == ['Drivers'] and re.search(r'<a class="nav-drivers" href="/drivers/" aria-current="page" data-count="drivers">Drivers</a>', bar), \
@@ -1542,57 +2001,41 @@ def check_drivers(landing, changelog, drivers, page):
     assert not DRIVER_JARGON.search(description[0]), f'a jargon count in the drivers description: {description[0]}'
     assert not re.search(r'grok bot[^.;]*\bpass', description[0], re.I), f'Grok Bot has not passed: {description[0]}'
     assert description == [DRIVER_DESCRIPTION], f'the drivers description must say {DRIVER_DESCRIPTION}: {description}'
-    assert page.scripts == [s for s in Page(landing).scripts if not s.startswith('/faq.')] and not page.inline_scripts, \
+    assert page.scripts == [s for s in Page(landing).scripts if not s.startswith(('/faq.', '/wiz-loader/'))] and not page.inline_scripts, \
         'the drivers page loads only the site\'s footer script (site.js, which loads GSAP), never its own'
     main = re.search(r'<main\b[^>]*>[\s\S]*?</main>', drivers)
     assert main, 'the drivers page needs its main'
     main = main[0]
     assert not re.search(r'\shidden\b', main), 'nothing on the drivers page waits for a script to show'
     check_driver_explainer(main)
-    outline = DriverOutline(main)
-    assert [(c['id'], c['name']) for c in outline.cards] == [(d[0], d[1]) for d in DRIVERS], \
-        f'the shipped driver cards, boat.dev first: {[(c["id"], c["name"]) for c in outline.cards]}'
-    for card, (key, name, line, state) in zip(outline.cards, DRIVERS):
-        assert card['line'] == line, f'{name}: the driver facts must read exactly: {line}'
-        hero = 'hero' in card['classes']
-        assert hero == (key == DRIVER_HERO), f'boat.dev is the hero card, and only it: {name}'
-        assert not card['checks'], f'{name}: no per-check rows on a card: {card["checks"]}'
-        if key == DRIVER_HERO:
-            assert card['proofs'] == list(KIT_CHECKS), f'{name}: its spotlight lists the five checks in order: {card["proofs"]}'
-        else:
-            assert not card['proofs'], f'{name}: a pending card shows one kit line, never per-check rows: {card["proofs"]}'
-            assert (card['kit'], card['kit_state']) == (DRIVER_KIT_LINES[key], state), \
-                f'{name}: its one kit line must read {DRIVER_KIT_LINES[key]!r} ({state}): {card["kit"]!r} ({card["kit_state"]})'
-    check_driver_logos(main, outline)
-    for key, name, _, _ in DRIVERS[1:]:
-        heading = re.search(rf'<h3 class="driver-name" id="{key}-name">([\s\S]*?)</h3>', main)
-        assert heading and re.fullmatch(rf'<img class="driver-logo[^"]*" src="/drivers/logos/[^"]+" alt="[^"]+"[^>]*><span>{re.escape(name)}</span>', heading[1].strip()), \
-            f'{name}: the compact cards share one header structure (icon or logo, then the name): {heading[1] if heading else None!r}'
-    check_driver_proof(main)
     check_host_pills(main)
-    check_driver_results(drivers, main, outline)
-    reader = Text(re.sub(r'<ul class="tally"[\s\S]*?</ul>|<nav class="wall-jump"[\s\S]*?</nav>', '', main))
-    readings = [reader.joined(), reader.spaced()] + reader.shown
-    for reading in readings:
-        found = DRIVER_JARGON.search(re.sub(r'\b5 of 5\b', 'the kit result', re.sub(r'\s+', ' ', reading)))
-        assert not found, f'a jargon count on the drivers page: {found[0]!r}'
+    check_driver_start(main)
+    found = check_driver_directory(main, data)
+    check_driver_proof(main)
+    check_driver_logos(main)
+    check_driver_results(drivers, main, data)
+    reader = Text(main)
+    allowed = DRIVER_NUMBERS | found['numbers']
+    for reading in [reader.joined(), reader.spaced()] + reader.shown:
+        jargon = DRIVER_JARGON.search(re.sub(r'\b5 of 5\b', 'the kit result', re.sub(r'\s+', ' ', reading)))
+        assert not jargon, f'a jargon count on the drivers page: {jargon[0]!r}'
         for number in re.findall(r'\d+', reading):
-            assert number in DRIVER_NUMBERS, f'invented number on the drivers page: {number}'
+            assert number in allowed, f'invented number on the drivers page: {number}'
     said = len(DRIVER_RESULT.findall(re.sub(r'\s+', ' ', reader.spaced())))
     assert 1 <= said <= DRIVER_RESULT_MAX, f'say boat.dev\'s five-of-five result at most {DRIVER_RESULT_MAX} times on the page: {said}'
-    assert outline.own_heading == OWN_DRIVER, f'the drivers page needs its {OWN_DRIVER} section'
-    assert outline.own_links and OPENWIZ_REPO in outline.own_links and all(
-        href == OPENWIZ_REPO or href.startswith(OPENWIZ_REPO + '/') for href in outline.own_links), \
-        f'{OWN_DRIVER} links only to the public OpenWiz repository: {outline.own_links}'
-    own = re.search(r'<dl class="own-words">([\s\S]*?)</dl>', main)
-    rows = re.findall(r'<dt><code>([^<]*)</code></dt><dd>([\s\S]*?)</dd>', own[1]) if own else []
+    own = re.search(r'<section class="own-driver[\s\S]*?</section>', main)
+    assert own and re.findall(r'<h2 id="own-title">([^<]*)</h2>', own[0]) == [OWN_DRIVER], f'the drivers page needs its {OWN_DRIVER} section'
+    own_links = re.findall(r'<a href="([^"]*)"', own[0])
+    assert OPENWIZ_REPO in own_links and all(href == OPENWIZ_REPO or href.startswith(OPENWIZ_REPO + '/') or href in OWN_DRIVER_LOCAL for href in own_links), \
+        f'{OWN_DRIVER} links only to the public OpenWiz repository and the Market: {own_links}'
+    words = re.search(r'<dl class="own-words">([\s\S]*?)</dl>', main)
+    rows = re.findall(r'<dt><code>([^<]*)</code></dt><dd>([\s\S]*?)</dd>', words[1]) if words else []
     assert [r[0] for r in rows] == list(KIT_CHECKS) and 'credential' in plain(rows[-1][1]), \
         f'{OWN_DRIVER} lists the four commands and the fifth check, token, with the credential it checks for: {rows}'
     own_copy = re.search(r'<div class="own-copy">\s*<h2[^>]*>[^<]*</h2>\s*<p>([^<]*)</p>', main)
     assert own_copy and DRIVER_COMMANDS in own_copy[1], f'{OWN_DRIVER} says a driver {DRIVER_COMMANDS!r}'
     assert not Outline(drivers).styles, 'the drivers page keeps its styles in site.css'
-    check_driver_logins(main)
-    check_driver_wall(main)
+    check_driver_logins(main, data)
     check_driver_token(drivers, main)
 
 
@@ -1600,12 +2043,28 @@ def plain(html):
     return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', html)).strip()
 
 
+def check_driver_start(main):
+    hero = re.search(r'<section class="voyage"[\s\S]*?</section>', main)[0]
+    start = re.findall(r'<div class="start" aria-labelledby="start-title">([\s\S]*?)</div>\s*<p class="voyage-jump">', hero)
+    assert len(start) == 1, 'the hero says how to start one, right after what runs today'
+    assert re.findall(r'<h2 class="start-title" id="start-title">([^<]*)</h2>', start[0]) == ['Start one'], 'the start part is headed Start one'
+    assert re.findall(r'<code class="install-line">([^<]*)</code>', start[0]) == [INSTALL_LINE], f'the start part pastes the one install line: {INSTALL_LINE}'
+    assert re.search(r'<div class="install-box" data-install="live">\s*<p class="install-hint">Paste this into your agent</p>', start[0]) \
+        and re.search(r'<button class="btn install" type="button" disabled data-count="install-copy">Copy</button>', start[0]), \
+        'the start part has the install box, its Copy button shipped disabled until site.js runs'
+    notes = [plain(n) for n in re.findall(r'<p class="start-note">([\s\S]*?)</p>', start[0])]
+    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.01 runs agents, and how: {DRIVER_START_NOTE!r}'
+    assert main.index('class="host-marks"') < main.index('class="start"'), 'what runs today comes before how to start it'
+    assert re.findall(r'<a href="([^"]+)">', re.search(r'<p class="voyage-jump">([\s\S]*?)</p>', hero)[1]) == ['#all', '#kit'], \
+        'the hero jumps to every host and harness, and to what the five checks prove'
+
+
 def check_driver_explainer(main):
     found = re.findall(r'<div class="drivers-explainer">([\s\S]*?)</div>', main)
     assert len(found) == 1, 'the drivers page needs one explainer of what a driver is'
     hero = re.search(r'<section class="voyage"[\s\S]*?</section>', main)
     assert hero and 'class="drivers-explainer"' in hero[0], 'the driver explainer sits in the hero'
-    assert main.index('class="drivers-explainer"') < main.index('<article class="driver'), 'the driver explainer comes above the cards'
+    assert 0 <= main.find('class="drivers-explainer"') < main.find('class="directory'), 'the driver explainer comes above the directory'
     text = re.sub(r'<[^>]+>', ' ', found[0])
     text = re.sub(r'\s+', ' ', unescape(text)).strip()
     sentences = [part for part in re.split(r'(?<=[.!?])\s+', text) if part]
@@ -1620,7 +2079,7 @@ def check_driver_explainer(main):
     assert not listed, f'the command-by-command detail stays out of the hero\'s explainer: {listed}'
 
 
-def check_driver_logos(main, outline):
+def check_driver_logos(main):
     used = set()
     for attrs in re.findall(r'<img\b([^>]*)>', main):
         src = (re.search(r'\bsrc="([^"]*)"', attrs) or [None, ''])[1]
@@ -1632,7 +2091,7 @@ def check_driver_logos(main, outline):
             host = DRIVER_LOGOS[name][1]
             assert host.lower() in alt.lower(), f'the logo {src} needs alt text naming {host}: {alt!r}'
             used.add(name)
-    grok = re.search(r'<li class="tile[^"]*" id="grok-bot"[\s\S]*?</li>', main)
+    grok = re.search(r'<li class="row[^"]*" id="grok-bot"[\s\S]*?</li>', main)
     assert grok and not re.search(r'<(?:img|svg)\b', grok[0]), 'no Grok logo: Grok Bot shows its name only'
     assert used == set(DRIVER_LOGOS), f'unused drivers logos: {sorted(set(DRIVER_LOGOS) - used)}'
     assert not any('grok' in name.lower() for name in DRIVER_LOGOS), 'no Grok logo file'
@@ -1646,13 +2105,12 @@ def check_driver_logo_files(root):
 
 
 def check_driver_proof(main):
-    spot = re.findall(r'<section class="spotlight[^"]*"[\s\S]*?</section>', main)
-    assert len(spot) == 1, 'the drivers page needs one boat.dev spotlight'
+    spot = re.findall(r'<section class="spotlight wrap" id="kit" aria-labelledby="kit-title">[\s\S]*?</section>', main)
+    assert len(spot) == 1, 'the drivers page needs one five-check test part, with boat.dev\'s run'
     spot = spot[0]
-    assert 'id="boat-dev"' in spot, 'the spotlight is boat.dev\'s card'
-    assert main.index('class="spotlight') > main.index('class="voyage"') and \
-        main.index('class="spotlight') < main.index('<article class="driver" '), 'the spotlight comes right after the hero, before the other drivers'
-    assert main.index('class="spotlight') < main.index('class="own-driver'), 'the spotlight comes before Write your own driver'
+    assert re.findall(r'<h2 id="kit-title">([^<]*)</h2>', spot) == ['What a pass proves'], 'the five-check part is headed What a pass proves'
+    assert len(re.findall(r'<article class="driver hero" id="kit-boat-dev"', spot)) == 1 and spot.count('<article') == 1, 'the five-check part shows boat.dev\'s run'
+    assert 0 <= main.find('class="spotlight') < main.find('class="own-driver'), 'the five-check part comes before Write your own driver'
     rows = re.findall(r'<li class="proof-check" data-check="([^"]*)" data-state="([^"]*)">([\s\S]*?)</li>', spot)
     assert [(c, s) for c, s, _ in rows] == [(c, 'passed') for c, _ in PROOF_LINES], \
         f'the spotlight lists the kit\'s five checks in order, each passed: {[(c, s) for c, s, _ in rows]}'
@@ -1666,8 +2124,13 @@ def check_driver_proof(main):
     assert spot.index('class="proof-copy"') < spot.index('class="proof-scene"'), \
         'the spotlight\'s mark, result and five checks come before its painting (phone order)'
     head = re.search(r'<p class="driver-line">([^<]*)</p>\s*<p class="driver-date">([\s\S]*?)</p>', spot)
-    assert head and head[1] == DRIVERS[0][2] and plain(head[2]) == DRIVER_DATE, \
-        f'the spotlight\'s headline reads {DRIVERS[0][2]!r}, then its own date line {DRIVER_DATE!r}: {head.groups() if head else None}'
+    assert head and head[1] == 'Passed all five checks' and plain(head[2]) == DRIVER_DATE, \
+        f'the spotlight\'s headline reads Passed all five checks, then its own date line {DRIVER_DATE!r}: {head.groups() if head else None}'
+    assert re.search(rf'<p class="driver-date"><a href="{re.escape(DRIVER_PASSED["boat-dev"][1])}" data-count="github">', spot), \
+        f'boat.dev: its spotlight date links to its public evidence {DRIVER_PASSED["boat-dev"][1]}'
+    also = re.findall(r'</ol>\s*<p class="proof-also">([\s\S]*?)</p>', spot)
+    assert [plain(a) for a in also] == [DRIVER_ALSO], \
+        f'boat.dev is one of three: under its five checks, the spotlight says {DRIVER_ALSO!r}: {also}'
     images = [src for src in re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', main) if src.startswith('/art/')]
     twice = sorted({src for src in images if images.count(src) > 1})
     assert not twice, f'a painting shown twice on the drivers page: {twice}'
@@ -1691,188 +2154,32 @@ def check_host_pills(main):
         assert shown == name, f'the {name} pill names its host: {shown!r}'
 
 
-def check_driver_results(drivers, main, outline):
+def check_driver_results(drivers, main, data):
     pills = dict((k, (s, b)) for k, s, b in re.findall(r'<li data-host="([^"]*)" data-state="([^"]*)">([\s\S]*?)</li>', main))
-    cards = {c['id']: c for c in outline.cards}
+    rows = {row['id']: row for row in DriverRows(main).rows}
     for key, (date, evidence) in DRIVER_PASSED.items():
-        name = cards[key]['name'] if key in cards else key
-        assert pills.get(key, ('',))[0] == 'passed', f'{name} passed the kit: shown as anything but passed in its pill: {pills.get(key)}'
-        card = re.search(rf'<article class="driver[^"]*" id="{key}"[\s\S]*?</article>', main)
-        assert card, f'{name} needs its card'
-        card = card[0]
-        assert re.search(r'^(?:Passed\b)', cards[key]['line']), f'{name} passed the kit: its status sentence says so: {cards[key]["line"]!r}'
-        if key != DRIVER_HERO:
-            assert cards[key]['kit_state'] == 'passed' and re.search(r'<p class="driver-kit passed"', card), \
-                f'{name} passed the kit: shown as anything but passed in its kit line: {cards[key]["kit_state"]!r}'
-            dated = re.findall(r'<p class="driver-date"><a href="([^"]+)" data-count="github">([\s\S]*?)</a></p>', card)
-            assert [(href, plain(text)) for href, text in dated] == [(evidence, DRIVER_CARD_DATE.format(date))], \
-                f'{name}: its card dates its kit run {date}, linked to its public evidence: {dated}'
-        else:
-            assert re.search(rf'<p class="driver-date"><a href="{re.escape(evidence)}" data-count="github">', card), \
-                f'{name}: its spotlight date links to its public evidence {evidence}'
-        assert f'datetime="{date}"' in card, f'{name}: its kit run is dated {date}'
-        stale = DRIVER_STALE.search(plain(card) + ' ' + plain(pills.get(key, ('', ''))[1]))
-        assert not stale, f'{name} passed the kit: no stale state word: {stale[0]!r}'
+        assert pills.get(key, ('',))[0] == 'passed', f'{key} passed the kit: shown as anything but passed in its pill: {pills.get(key)}'
+        row = rows.get(key)
+        assert row and row['state'] == 'shipped' and [(h, tidy(w)) for h, w in row['links']][:1] == [(evidence, f'Kit run, {date}')], \
+            f'{key}: its row dates its kit run {date}, linked to its public evidence'
     assert set(pills) == {key for key, *_ in HOST_PILLS}, f'a host pill only for a shipped driver: {sorted(pills)}'
-    spot = re.search(r'<section class="spotlight[\s\S]*?</section>', main)[0]
-    also = re.findall(r'</ol>\s*<p class="proof-also">([\s\S]*?)</p>', spot)
-    assert [plain(a) for a in also] == [DRIVER_ALSO], \
-        f'boat.dev is one of three: under its five checks, the spotlight says {DRIVER_ALSO!r}: {also}'
-    rest = main
-    stale = DRIVER_STALE.search(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', rest)) + ' ' + ' '.join(re.findall(r'content="([^"]*)"', drivers)))
+    stale = DRIVER_STALE.search(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', main)) + ' ' + ' '.join(re.findall(r'content="([^"]*)"', drivers)))
     assert not stale, f'a stale driver state word on the drivers page: {stale[0]!r}'
     only = re.search(r'\bonly (?:boat\.dev|one)\b[^.]*\bpass|\bboat\.dev is the only\b', re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', unescape(drivers))), re.I)
     assert not only, f'boat.dev is never the only one that passed: {only[0]!r}'
 
 
-def check_driver_logins(main):
-    cards = {key: re.search(rf'<article class="driver[^"]*" id="{key}"[\s\S]*?</article>', main) for key, *_ in DRIVERS}
-    for key, name, _, _ in DRIVERS:
-        card = cards[key][0] if cards[key] else ''
-        want = [DRIVER_LOGINS[key]] if key in DRIVER_LOGINS else []
-        lines = [plain(line) for line in re.findall(r'<p class="driver-login">([\s\S]*?)</p>', card)]
-        assert lines == want, f'{name}: its login line must read exactly {want}: {lines}'
-        if want:
-            assert re.search(r'</h[23]>\s*<p class="driver-login">', card), f'{name}: its login line sits right after its name'
-    found = len(re.findall(r'class="driver-login"', main))
-    assert found == len(DRIVER_LOGINS) + len(DRIVER_WALL_LOGINS), f'a login line only on a driver card or its tile: {found} on the page'
-
-
-class WallTiles(HTMLParser):
-    def __init__(self, text):
-        super().__init__(convert_charrefs=True)
-        self.tiles, self.field, self.depth = [], None, 0
-        self.feed(text)
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        classes = (attrs.get('class') or '').split()
-        if tag == 'li' and 'tile' in classes:
-            self.tiles.append({'id': attrs.get('id'), 'state': attrs.get('data-state'), 'name': '', 'said': '', 'login': [],
-                               'links': [], 'images': [], 'svgs': 0, 'times': []})
-            self.depth = 1
-            return
-        if not self.depth:
-            return
-        tile = self.tiles[-1]
-        if tag == 'li':
-            self.depth += 1
-        if tag == 'img':
-            tile['images'].append((attrs.get('src') or '', attrs.get('alt') or ''))
-        elif tag == 'svg':
-            tile['svgs'] += 1
-        elif tag == 'time':
-            tile['times'].append(attrs.get('datetime'))
-        elif tag == 'a':
-            tile['links'].append([attrs.get('href'), ''])
-            self.field = 'link'
-        elif tag == 'h4' and 'tile-name' in classes:
-            self.field = 'name'
-        elif tag == 'p' and 'tile-state' in classes:
-            self.field = 'said'
-        elif tag == 'p' and 'driver-login' in classes:
-            tile['login'].append('')
-            self.field = 'login'
-
-    def handle_data(self, data):
-        if not (self.depth and self.field):
-            return
-        tile = self.tiles[-1]
-        if self.field == 'link':
-            tile['links'][-1][1] += data
-        elif self.field == 'login':
-            tile['login'][-1] += data
-        else:
-            tile[self.field] += data
-
-    def handle_endtag(self, tag):
-        if not self.depth:
-            return
-        if tag in ('a', 'h4', 'p'):
-            self.field = None
-        if tag == 'li':
-            self.depth -= 1
+def check_driver_logins(main, data):
+    spot = re.search(r'<section class="spotlight[\s\S]*?</section>', main)[0]
+    lines = [plain(line) for line in re.findall(r'<p class="driver-login">([\s\S]*?)</p>', spot)]
+    assert lines == [DRIVER_LOGINS['boat-dev']] and re.search(r'</h3>\s*<p class="driver-login">', spot), \
+        f'boat.dev: its login line sits right after its name: {lines}'
+    found = len(re.findall(r'class="(?:driver|row)-login"', main))
+    assert found == 1 + sum('login' in entry for entry in data['entries']), f'a login line only on boat.dev\'s run and on each row that has one: {found} on the page'
 
 
 def tidy(text):
     return re.sub(r'\s+', ' ', unescape(text)).strip()
-
-
-def check_driver_wall(main):
-    sections = re.findall(r'<section class="wall wrap" id="([^"]+)"[^>]*>([\s\S]*?)</section>', main)
-    assert [s[0] for s in sections] == [w for w, *_ in DRIVER_WALLS], \
-        f'two walls, hosts then harnesses: where your agents run, then which agent you already use: {[s[0] for s in sections]}'
-    assert main.index('class="more-drivers') < main.index('class="wall wrap"') < main.index('class="own-driver'), \
-        'the walls sit after the shipped drivers, before Write your own driver'
-    states = list(DRIVER_LADDER)
-    for (wall, body), (_, title, kicker) in zip(sections, DRIVER_WALLS):
-        hidden = DRIVER_WALL_HIDDEN.search(body)
-        assert not hidden, f'the {wall} wall hides nothing: every word and link in it is shown: {hidden[0]!r}'
-        assert re.findall(rf'<h2 id="{wall}-title">([^<]*)</h2>', body) == [title], f'the {wall} wall is headed {title!r}'
-        want = [row for row in DRIVER_WALL if row[2] == wall]
-        want.sort(key=lambda row: states.index(row[3]))
-        tiles = WallTiles(body).tiles
-        assert [x['id'] for x in tiles] == [row[0] for row in want], \
-            f'the {wall} wall lists every entry once, grouped by state in ladder order: {[x["id"] for x in tiles]}'
-        assert body.count('<li') == len(tiles), f'the {wall} wall holds only tiles'
-        groups = re.findall(r'<div class="wall-group" id="[^"]+" data-state="([^"]+)">\s*<h3 class="group-title">([^<]*)<span class="group-count">(\d+)</span></h3>([\s\S]*?)</ul>', body)
-        assert [g[0] for g in groups] == list(dict.fromkeys(row[3] for row in want)) and len(groups) == body.count('class="wall-group"'), \
-            f'the {wall} wall has one group per state, in ladder order: {[g[0] for g in groups]}'
-        jump = re.findall(r'<a href="#([^"]+)" data-state="([^"]+)">([^<]*)<span>(\d+)</span></a>', body)
-        assert [(h, s, tidy(w), int(n)) for h, s, w, n in jump] == [(f'{wall}-{g[0]}', g[0], DRIVER_LADDER[g[0]][0], int(g[2])) for g in groups] \
-            and all(f'id="{wall}-{g[0]}"' in body for g in groups), f'the {wall} wall\'s jump row names each group, its true count and its anchor: {jump}'
-        for state, label, count, inner in groups:
-            members = [x['id'] for x in WallTiles(inner).tiles]
-            assert tidy(label) == DRIVER_LADDER[state][0] and int(count) == len(members) == sum(1 for r in want if r[3] == state), \
-                f'the {wall} group {state!r} is headed {DRIVER_LADDER[state][0]!r} with its true count: {tidy(label)!r} {count}'
-            assert all(x['state'] == state for x in WallTiles(inner).tiles), f'the {state!r} group holds only {state!r} tiles'
-        for tile, (key, name, _, state, link, logo) in zip(tiles, want):
-            words, link_words = DRIVER_LADDER[state]
-            said = DRIVER_REASONS.get(key, words)
-            assert tile['state'] == state and tidy(tile['name']) == name, f'{name}: its tile names it and carries its state {state!r}'
-            assert tidy(tile['said']) == said, f'{name}: its state reads exactly {said!r}, from the ladder: {tidy(tile["said"])!r}'
-            if state in ('held', 'parked'):
-                assert said.startswith(words + ': '), f'{name}: a {words.lower()} entry gives its reason'
-                if state == 'held':
-                    assert len(said.split(': ', 1)[1].split()) == 5, f'{name}: a hold gives its reason in five words: {said!r}'
-            dated = f', {DRIVER_RECEIPT[1]}' if key == DRIVER_RECEIPT[0] else ''
-            assert [(h, tidy(w)) for h, w in tile['links']] == [(link, link_words + dated)], \
-                f'{name}: one link, to its ticket or pull request {link}, reading {link_words + dated!r}: {tile["links"]}'
-            assert link.startswith(OPENWIZ_REPO + '/'), f'{name}: its link goes to the public OpenWiz repository'
-            assert tile['times'] == ([DRIVER_RECEIPT[1]] if dated else []), f'{name}: only the live-check receipt carries a date'
-            assert [tidy(x) for x in tile['login']] == ([DRIVER_WALL_LOGINS[key]] if key in DRIVER_WALL_LOGINS else []), \
-                f'{name}: its login line, only once its driver is built: {tile["login"]}'
-            if logo:
-                pinned = f'drivers/logos/{logo}'
-                assert [src for src, _ in tile['images']] == [f'/{pinned}'] and not tile['svgs'] and pinned in DRIVER_LOGOS, \
-                    f'{name}: its one official logo, {pinned}: {tile["images"]}'
-            else:
-                assert not tile['images'] and not tile['svgs'], f'{name}: no official mark to show, so its name only: {tile["images"]}'
-            block = re.search(rf'<li class="tile[^"]*" id="{re.escape(key)}"[\s\S]*?</li>', body)[0]
-            visible = [name, said] + ([DRIVER_WALL_LOGINS[key]] if key in DRIVER_WALL_LOGINS else []) + [link_words + dated]
-            assert tidy(re.sub(r'<[^>]+>', ' ', block)).replace(' ,', ',') == ' '.join(visible), \
-                f'{name}: its tile shows exactly its name, state, login and link, nothing more: {tidy(re.sub(r"<[^>]+>", " ", block))!r}'
-            assert len(re.findall(r'<a\b', block)) == 1, f'{name}: one link in its tile'
-            shown = tidy(' '.join([tile['said']] + [w for _, w in tile['links']] + tile['login']))
-            if state == 'live':
-                shown = shown.replace(DRIVER_LADDER['live'][0], '').replace('Live check receipt', '')
-            found = DRIVER_UNSHIPPED_CLAIM.search(shown.replace('live check', ''))
-            assert not found, f'{name} is not in a release: never say or imply it is: {found[0]!r}'
-        rest = tidy(re.sub(r'<[^>]+>', ' ', re.sub(r'<li class="tile[\s\S]*?</li>', ' ', body)))
-        want_rest = ' '.join([kicker, title, DRIVER_WALL_LEADS[wall]] + [f'{DRIVER_LADDER[g[0]][0]} {g[2]}' for g in groups] * 2)
-        assert rest == want_rest, f'the {wall} wall shows only its kicker, heading, lead, jump row and group headings around its tiles: {rest!r}'
-        assert len(re.findall(r'<a\b', body)) == len(tiles) + len(groups), f'the {wall} wall links only its tiles and its jump row'
-        leads = [plain(x) for x in re.findall(r'<p class="wall-lead">([\s\S]*?)</p>', body)]
-        assert leads == [DRIVER_WALL_LEADS[wall]], f'the {wall} wall\'s lead reads exactly {DRIVER_WALL_LEADS[wall]!r}: {leads}'
-    tally = re.findall(r'<ul class="tally"[^>]*>([\s\S]*?)</ul>', main)
-    assert len(tally) == 1 and main.index('class="tally"') < main.index('class="spotlight'), 'one count line, at the top'
-    items = re.findall(r'<li data-state="([^"]+)"><b>(\d+)</b> ([^<]*)</li>', tally[0])
-    counts = {'shipped': len(DRIVERS)} | {s: sum(1 for row in DRIVER_WALL if row[3] == s) for s in DRIVER_LADDER}
-    assert [(k, int(n), w) for k, n, w in items] == [(k, counts[k], w) for k, w in DRIVER_TALLY] and len(items) == tally[0].count('<li'), \
-        f'the count line states the true numbers: {items}'
-    notes = [plain(n) for n in re.findall(r'<p class="logo-note[^"]*">([\s\S]*?)</p>', main)]
-    assert notes == [DRIVER_LOGO_NOTE], f'say once that logos show what OpenWiz runs on, not a partnership: {notes}'
-    assert main.index('class="wall wrap"') < main.index('class="logo-note'), 'the logo line follows the logos'
 
 
 def check_driver_token(drivers, main):
@@ -1883,6 +2190,49 @@ def check_driver_token(drivers, main):
         assert TOKEN_CLAIM in plain(row).lower(), f'say what the token check inspected: {TOKEN_CLAIM!r}: {plain(row)!r}'
     broad = TOKEN_BROAD.search(re.sub(r'\s+', ' ', plain(drivers)) + ' ' + ' '.join(re.findall(r'content="([^"]*)"', drivers)))
     assert not broad, f'a broader token claim than the run inspected: {broad[0]!r}'
+
+
+def check_pricing(htmls, pages):
+    bundle = json.loads(subprocess.run(
+        ['node', '--input-type=module', '-e',
+         "import { readCheckout, checkoutControl } from './scripts/pricing.mjs';"
+         "process.stdout.write(JSON.stringify({url: readCheckout(), control: checkoutControl(readCheckout())}));"],
+        cwd=ROOT, text=True, stdout=subprocess.PIPE, check=True).stdout)
+    url, control = bundle['url'], bundle['control']
+    landing = top_bar(htmls['index.html']).replace(' aria-current="page"', '')
+    current_for = {'drivers/index.html': ['Drivers'], 'changelog/index.html': ['Changelog'], PRICING_PAGE: ['Pricing']}
+    for name, html in htmls.items():
+        bar = top_bar(html)
+        assert bar.replace(' aria-current="page"', '') == landing, f'the {name} top bar must match the landing'
+        current = re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', bar)
+        assert current == current_for.get(name, []), f'the {name} top bar marks the current page: {current}'
+        assert html.count('data-checkout') == (1 if name == PRICING_PAGE else 0), f'one checkout control, on the pricing page: {name}'
+        assert pages[name].checkout == ([url or ''] if name == PRICING_PAGE else []), \
+            f'the checkout control is the pricing page\'s only: {name} {pages[name].checkout}'
+    page = htmls[PRICING_PAGE]
+    assert '<template data-slot="checkout">' not in page, 'the pricing page needs its checkout slot filled'
+    assert page.count(control) == 1, 'the pricing page checkout control comes from pricing/checkout.json'
+    assert not re.search(r'<(?:form|input|textarea|select)\b', page), 'the pricing page collects no payment details'
+    main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', page)[1]
+    assert plain(re.search(r'<p class="pricing-lead">([\s\S]*?)</p>', main)[1]) == PRICING_LEAD, 'the pricing lead'
+    cards = re.findall(r'<article class="price-card(?: price-supporter)?"[\s\S]*?</article>', main)
+    assert len(cards) == 2 and 'price-supporter' in cards[1], 'the pricing page has Free, then Supporter'
+    lists = [tuple(plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)) for card in cards]
+    assert lists == [PRICING_FREE, PRICING_SUPPORTER], f'the two plans: {lists}'
+    amounts = [plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) for card in cards]
+    assert amounts == ['$0', '$5 per month'] and [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards] == ['Free', 'Supporter'], \
+        f'the plan names and prices: {amounts}'
+    assert re.search(r'<a class="price-get" href="/">Get OpenWiz</a>', cards[0]), 'Free links to the homepage'
+    assert plain(re.search(r'<p class="price-note">([\s\S]*?)</p>', main)[1]) == PRICING_NOTE, 'the pricing note keeps model and host bills separate'
+
+    def cost_paragraph(html):
+        body = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', html)[1]
+        found = re.search(r'<h2>What it costs</h2>\s*<p>([\s\S]*?)</p>', body)
+        assert found, 'What it costs'
+        return plain(found[1])
+
+    assert cost_paragraph(htmls[ABOUT_PAGE]) == ABOUT_COST, 'the overview says what it costs'
+    assert cost_paragraph(htmls[GUIDE_PAGE]) == GUIDE_COST, 'the guide says what it costs'
 
 
 def check_team(htmls, pages):
@@ -1900,7 +2250,8 @@ def check_team(htmls, pages):
         url = urlsplit(href)
         assert url.scheme == 'https' and url.netloc and not url.username and not url.password, f'the booking link must be https: {href}'
     team = htmls[TEAM_PAGE]
-    flat = re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]*>', ' ', team)))
+    main_html = team.split('<main', 1)[1].split('</main>', 1)[0]
+    flat = re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]*>', ' ', main_html)))
     assert not re.search(r'[$€£]\s*\d|\bper (?:month|seat|user)\b|\bpricing\b', flat, re.I), 'the team page shows no price'
     labels = re.findall(r'<a [^>]*data-book[^>]*>([^<]*)</a>', team)
     assert labels == ['Book a call', 'Book a call'], f'team page copy: both booking links read Book a call: {labels}'
@@ -1994,9 +2345,13 @@ def check_faq(htmls, pages, names):
             f'each question ships open and disabled until faq.js runs: {plain(question)}'
         assert plain(answer), f'a question without its answer: {plain(question)}'
         for href in re.findall(r'href="([^"]*)"', answer):
-            assert href.startswith('/'), f'an answer links off the site: {href}'
+            assert href.startswith('/') or href == INSTALL_GUIDE, f'an answer links off the site: {href}'
+    prereqs = [plain(a) for _, q, _, a in rows if plain(q) == 'What do I need before installing?']
+    assert prereqs == [FAQ_PREREQS], f'the Questions\u2019 answer to What do I need before installing?: {FAQ_PREREQS}'
     where = [plain(a) for _, q, _, a in rows if plain(q) == 'Where do my agents run?']
     assert where == [FAQ_WHERE], f'the Questions\u2019 answer to Where do my agents run?: {FAQ_WHERE}'
+    cost = [plain(a) for _, q, _, a in rows if plain(q) == 'What does it cost?']
+    assert cost == [FAQ_COST], f'the Questions\u2019 answer to What does it cost?: {FAQ_COST}'
     assert plain(rows[-2][3]) == FAQ_TEAM, f'the Questions’ team answer: {FAQ_TEAM}'
     assert plain(rows[-1][3]) == COUNT_NOTICE, 'the Questions use the same visit and click notice as the footer'
     assert not re.search(r'<(?:form|input|textarea)\b', FAQ), 'part 1 asks nothing: no form or input in the Questions'
@@ -2032,11 +2387,13 @@ def check_driver_css(css):
                 assert not re.search(r'(?<![-\w])(?:height|max-height|width)\s*:\s*\d', body), \
                     f'a host mark sized apart from its slot, so the pills are uneven: {one}'
     for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
-        if re.search(r'\.(?:wall|tile|tally|group|logo-note)', sel):
-            assert not re.search(r'display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d])|font-size\s*:\s*0', body), \
-                f'nothing on the walls is hidden by a style: {sel.strip()}'
+        if re.search(r'\.(?:rows?|row-[a-z]+|dir-groups?|dir-states|dir-key|badge|logo-note)\b', sel):
+            filtered = all(one.strip().endswith('[hidden]') for one in sel.split(','))
+            assert filtered and re.fullmatch(r'\s*display\s*:\s*none;?\s*', body) or \
+                not re.search(r'display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d])|font-size\s*:\s*0', body), \
+                f'nothing in the directory is hidden by a style, beyond the rows the filter marks hidden: {sel.strip()}'
     for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
-        if re.search(r'host-(?:tile|lockup|icon)\b|spot-logo|driver-logo|host-mark img|tile-mark img', sel):
+        if re.search(r'host-(?:tile|lockup|icon)\b|spot-logo|row-lockup|row-icon|host-mark img|row-mark (?:img|svg)', sel):
             assert not re.search(r'(?<![-\w])(?:border-radius|clip-path|overflow|object-fit|mask)\s*:', body), \
                 f'a logo clipped or cropped; official marks show whole: {sel.strip()}'
     phone = [b for q, b in re.findall(r'@media\s*\(max-width:\s*(\d+)px\)\s*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}', css) if int(q) <= 760]
@@ -2097,26 +2454,54 @@ def semver(text):
 
 def check_release_data(file, data):
     assert isinstance(data, dict), f'{file}: one release object'
-    missing = [k for k in RELEASE_FIELDS if k not in data or data[k] in (None, '', [])]
+    lines = 'areas' if 'areas' in data and 'bullets' not in data else 'bullets'
+    fields = tuple(lines if k == 'bullets' else k for k in RELEASE_FIELDS)
+    missing = [k for k in fields if k not in data or data[k] in (None, '', [])]
     assert not missing, f'{file}: missing {", ".join(missing)}'
-    assert sorted(data) == sorted(RELEASE_FIELDS), f'{file}: unexpected fields {sorted(set(data) - set(RELEASE_FIELDS))}'
-    text = [data[k] for k in RELEASE_FIELDS if k != 'bullets']
-    assert all(isinstance(v, str) for v in text) and isinstance(data['bullets'], list), f'{file}: fields are text, bullets a list'
+    assert sorted(data) == sorted(fields), f'{file}: unexpected fields {sorted(set(data) - set(fields))}; an entry has bullets or areas, never both'
+    text = [data[k] for k in fields if k != lines]
+    assert all(isinstance(v, str) for v in text) and isinstance(data[lines], list), f'{file}: fields are text, {lines} a list'
     assert re.fullmatch(r'0\.\d\d|[1-9]\d*\.\d\d', data['name']) and file == f'{data["name"]}.json', \
         f'{file}: the public name is like 0.01 and names the file'
     assert re.fullmatch(r'\d+\.\d+\.\d+', data['semver']) and semver(data['semver']) >= (0, 1, 0), f'{file}: semver from 0.1.0 on'
     assert re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])', data['date']), f'{file}: date as YYYY-MM-DD'
     assert len(data['headline']) <= RELEASE_HEADLINE_MAX and '\n' not in data['headline'], f'{file}: a one-line headline'
-    bullets = data['bullets']
-    low, high = RELEASE_BULLETS
-    assert low <= len(bullets) <= high, f'{file}: {len(bullets)} bullets; a short list of {low} to {high}'
+    names, limit = [], RELEASE_BULLET_MAX
+    if lines == 'areas':
+        low, high = RELEASE_AREAS
+        assert low <= len(data['areas']) <= high, f'{file}: {len(data["areas"])} areas; a long entry groups its lines into {low} to {high} areas'
+        for area in data['areas']:
+            assert isinstance(area, dict) and sorted(area) == ['bullets', 'name'] and isinstance(area['name'], str) \
+                and isinstance(area['bullets'], list) and area['bullets'], f'{file}: an area is a name and its lines'
+            assert area['name'].strip() and len(area['name']) <= RELEASE_AREA_NAME_MAX and '\n' not in area['name'], \
+                f'{file}: a one-line area name of {RELEASE_AREA_NAME_MAX} characters or fewer'
+            names.append(area['name'])
+        slugs = [re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') for name in names]
+        assert all(slugs) and len(set(slugs)) == len(slugs), f'{file}: each area once, named in letters or digits'
+        bullets, limit = [b for area in data['areas'] for b in area['bullets']], RELEASE_LINE_MAX
+        assert len(bullets) <= RELEASE_LINES_MAX, f'{file}: {len(bullets)} lines; {RELEASE_LINES_MAX} or fewer'
+    else:
+        bullets = data['bullets']
+        low, high = RELEASE_BULLETS
+        assert low <= len(bullets) <= high, f'{file}: {len(bullets)} bullets; a short list of {low} to {high}, or areas for a long entry'
     for bullet in bullets:
         assert isinstance(bullet, str) and bullet.strip(), f'{file}: an empty bullet'
-        assert len(bullet) <= RELEASE_BULLET_MAX, f'{file}: a bullet over {RELEASE_BULLET_MAX} characters: {bullet[:40]}...'
+        assert len(bullet) <= limit, f'{file}: a bullet over {limit} characters: {bullet[:40]}...'
         assert '\n' not in bullet, f'{file}: one line per bullet'
     assert data['notes'] == f'https://github.com/openwizdev/OpenWiz/releases/tag/v{data["semver"]}', \
         f'{file}: the notes link is the release on GitHub, https://github.com/openwizdev/OpenWiz/releases/tag/v{data["semver"]}'
-    check_public_names(escape(' '.join(text + bullets)))
+    check_public_names(escape(' '.join(text + names + bullets)))
+
+
+def read_ship(path=RELEASE_SWITCH):
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise AssertionError(f'release.json: not readable as JSON: {error}') from None
+    held = data.get('changelog', {}) if isinstance(data, dict) else None
+    assert isinstance(held, dict) and all(re.fullmatch(r'\d+\.\d+\.\d+', version) and state in ('on', 'off') for version, state in held.items()), \
+        'release.json: changelog maps a semver to on or off'
+    return held
 
 
 class ReleaseOutline(HTMLParser):
@@ -2130,7 +2515,9 @@ class ReleaseOutline(HTMLParser):
         classes = (attrs.get('class') or '').split()
         self.tags.append((tag, attrs))
         if tag == 'article':
-            self.entries.append({'name': '', 'small': '', 'date': None, 'headline': '', 'bullets': [], 'links': []})
+            self.entries.append({'name': '', 'small': '', 'after': '', 'date': None, 'headline': '', 'bullets': [], 'areas': [], 'links': []})
+        elif tag == 'h3' and self.entries:
+            self.entries[-1]['areas'].append({'name': '', 'bullets': []})
         elif tag == 'p' and 'pre' in classes:
             self.pre = {'text': '', 'links': []}
         if tag == 'time' and self.entries:
@@ -2138,40 +2525,51 @@ class ReleaseOutline(HTMLParser):
         if tag == 'a':
             (self.pre or self.entries[-1])['links'].append(attrs.get('href'))
         if tag == 'li':
-            self.entries[-1]['bullets'].append('')
-        self.at = 'small' if tag == 'small' else 'name' if tag == 'h2' else 'headline' if 'headline' in classes else 'li' if tag == 'li' else self.at
+            self.lines().append('')
+        self.at = 'small' if tag == 'small' else 'name' if tag == 'h2' else 'area' if tag == 'h3' else 'headline' if 'headline' in classes else 'li' if tag == 'li' else self.at
+
+    def lines(self):
+        entry = self.entries[-1]
+        return entry['areas'][-1]['bullets'] if entry['areas'] else entry['bullets']
 
     def handle_endtag(self, tag):
-        if tag in ('h2', 'small', 'p', 'li'):
-            self.at = 'name' if tag == 'small' else None
+        if tag in ('h2', 'h3', 'small', 'p', 'li'):
+            self.at = 'after' if tag == 'small' else None
 
     def handle_data(self, data):
         if self.pre is not None:
             self.pre['text'] += data
         elif self.at == 'li':
-            self.entries[-1]['bullets'][-1] += data
+            self.lines()[-1] += data
+        elif self.at == 'area':
+            self.entries[-1]['areas'][-1]['name'] += data
         elif self.at:
             self.entries[-1][self.at] += data
 
 
-def check_releases(section, releases, live):
+def check_releases(section, releases, live, ship=None):
+    ship = read_ship() if ship is None else ship
     outline = ReleaseOutline(section)
-    allowed = {'section': {'class', 'aria-label'}, 'article': {'class', 'aria-labelledby'}, 'h2': {'id'}, 'small': set(),
+    allowed = {'section': {'class', 'aria-label'}, 'article': {'class', 'aria-labelledby'}, 'h2': {'id'}, 'h3': {'id'}, 'small': {'class'},
                'time': {'datetime'}, 'p': {'class'}, 'ul': set(), 'li': set(), 'a': {'href', 'data-count'}}
     for tag, attrs in outline.tags:
         assert tag in allowed, f'unexpected element in the release entries: {tag}'
         assert set(attrs) <= allowed[tag], f'unexpected attribute in the release entries: {tag} {sorted(attrs)}'
+        if tag == 'small':
+            assert attrs.get('class', 'semver') == 'semver', 'the semver small is unlabelled or labelled semver'
     assert outline.tags[:1] == [('section', {'class': 'releases', 'aria-label': 'Releases'})], 'the entries sit in one Releases section'
-    want = sorted(releases.values(), key=lambda d: semver(d['semver']), reverse=True) if live else []
-    assert len(outline.entries) == len(want), f'{len(outline.entries)} entries shown; the data and the install switch say {len(want)}'
+    want = sorted((d for d in releases.values() if ship.get(d['semver']) != 'off'), key=lambda d: semver(d['semver']), reverse=True) if live else []
+    assert len(outline.entries) == len(want), f'{len(outline.entries)} entries shown; the data, the install switch and release.json say {len(want)}'
     for got, data in zip(outline.entries, want):
         flat = lambda t: re.sub(r'\s+', ' ', t).strip()
         y, m, d = map(int, data['date'].split('-'))
-        assert (flat(got['name']), flat(got['small'])) == (data['name'], f'· {MONTHS[m - 1]} {d}, {y} ({data["semver"]})'), \
-            f'{data["name"]}: the entry is headed by its public name, its date and semver small beside it, newest first'
+        assert (flat(got['name']), flat(got['small']), flat(got['after'])) == (data['name'], f'· {MONTHS[m - 1]} {d}, {y} ({data["semver"]})', ''), \
+            f'{data["name"]}: the entry is headed by its whole public name, then its date and semver small, nothing after it, newest first'
         assert got['date'] == data['date'], f'{data["name"]}: the entry\'s date'
         assert flat(got['headline']) == data['headline'], f'{data["name"]}: the entry\'s headline'
-        assert [flat(b) for b in got['bullets']] == data['bullets'], f'{data["name"]}: the entry\'s bullets'
+        assert [flat(b) for b in got['bullets']] == data.get('bullets', []), f'{data["name"]}: the entry\'s bullets'
+        areas = [{'name': flat(area['name']), 'bullets': [flat(b) for b in area['bullets']]} for area in got['areas']]
+        assert areas == data.get('areas', []), f'{data["name"]}: the entry\'s areas, each a heading and its lines'
         assert got['links'] == [data['notes']], f'{data["name"]}: one link, to the full notes on GitHub'
     assert outline.pre and outline.pre['links'] == [PRE_RELEASES], 'the entries end with one line linking the pre-releases on GitHub'
     if not want:
@@ -2185,17 +2583,17 @@ def check_app(root, names, pages):
     assert not page.report_links, 'Report a problem link, the footer\'s: the app has one'
     assert not set(page.refs) & {f'/{name}' for name in HASHED}, 'the app uses an unfingerprinted style or script'
     styles = {f'/{names[name]}': name for name in APP_PART_STYLES}
-    applied = [styles.get(ref, ref) for ref in page.stylesheets[1:]]
-    assert page.stylesheets[:1] == [f'/{names[APP_STYLE]}'] and len(set(applied)) == len(applied) \
+    applied = [styles.get(ref, ref) for ref in page.stylesheets[2:]]
+    assert page.stylesheets[:2] == [f'/{names[APP_STYLE]}', f'/{names[LOADER_STYLE]}'] and len(set(applied)) == len(applied) \
         and set(applied) <= set(APP_PART_STYLES) and APP_NEEDED & set(APP_PART_STYLES) <= set(applied), \
-        'the app must apply exactly the fingerprinted ember.css, then each of its pages\' styles once (and a card\'s at most once)'
+        'the app must apply exactly the fingerprinted ember.css and the Wiz loader, then each of its pages\' styles once (and a card\'s at most once)'
     parts = {f'/{names[name]}': name for name in APP_PARTS}
     shown = [parts[ref] for ref in page.scripts if ref in parts]
     assert len(set(shown)) == len(shown) and APP_NEEDED & set(APP_PARTS) <= set(shown), \
         'the app must load each of its pages\' scripts once (and a card\'s at most once)'
     assert [name for name in shown if name in APP_LEGACY_ORDER] == list(APP_LEGACY_ORDER), \
         'the app must load You, Specs, Spec and Agents in that order: it sets the v1 pages\' order and default route'
-    ordered = ('app/data.js', 'app/records.js', 'app/ui.js', *shown, 'app/palette.js', 'app/shell.js')
+    ordered = (LOADER_SCRIPT, 'app/data.js', 'app/records.js', 'app/ui.js', *shown, 'app/palette.js', 'app/shell.js')
     assert page.scripts == [ref for name in ordered for ref in [f'/{v}' for v, (_, before) in APP_VENDOR.items() if before == name] + [f'/{names[name]}']], \
         'the app must load its fingerprinted scripts (and each pinned file before its user) in order'
     assert not page.inline_scripts, 'the app allows no inline script'
@@ -2221,6 +2619,8 @@ def check_art(name, data):
     assert name in ART_HASHES and sha256(data).hexdigest() == ART_HASHES[name], 'unreviewed art or recording'
     if name.endswith('.webp'):
         check_webp(data)
+    elif name.endswith('.avif'):
+        check_avif(data)
     elif name.endswith('.vtt'):
         assert data.startswith(b'WEBVTT') and data.decode('utf-8'), 'invalid WebVTT captions'
     else:
@@ -2238,42 +2638,102 @@ def check_privacy(path, data):
         assert sha256(data).hexdigest() == FONT_HASHES[font], 'unreviewed font or licence'
     if path.endswith('.woff2'):
         assert font in FONT_HASHES, 'unreviewed binary font'
-    if path.endswith(('.webp', '.mp4', '.vtt')):
+    if path.endswith(('.webp', '.avif', '.mp4', '.vtt')):
         check_art(font, data)
     if path.endswith(('.png', '.ico')):
         pinned = DOC_HASHES.get(path) or ICON_HASHES.get(font) or DRIVER_LOGOS.get(font, (None,))[0]
         assert pinned and sha256(data).hexdigest() == pinned, 'unreviewed picture'
+        if path.startswith(EVIDENCE) and path.endswith('.png'):
+            check_png(data)
         assert not any(marker.encode() in data.lower() for marker in DENYLIST), f'private marker in {path}'
     if font in VECTORS:
         check_vector(data)
     if font in DRIVER_LOGOS:
         assert sha256(data).hexdigest() == DRIVER_LOGOS[font][0], f'a drivers logo changed bytes: {path}'
-    binary = path.endswith(('.webp', '.mp4', '.png', '.ico')) or (font in FONT_HASHES and font.endswith('.woff2'))
+    binary = path.endswith(('.webp', '.avif', '.mp4', '.png', '.ico')) or (font in FONT_HASHES and font.endswith('.woff2'))
     text = path + '\n' + ('' if binary else data.decode('utf-8'))
     assert not any(word in text.lower() for word in BANNED_COPY), f'banned word in {path}'
-    # PRIVACY: the documented rule definition must name its own markers. No other exemption.
+    # PRIVACY: this file may name its denylist. The Ask snapshot may quote the GitHub App
+    # guide's one public placeholder home directory. Every other home path still fails.
     if path == 'scripts/check.py':
         text = re.sub(r'DENYLIST = \([^)]*\)', '', text)
+    if path.startswith('ask-docs/') or path in ('ask-index.json', 'dist/ask-index.json'):
+        text = text.replace(ASK_DOC_HOME, '')
     assert not any(marker in text.lower() for marker in DENYLIST), f'private marker in {path}'
 
 
+def showcase_fixture_matches(export, schema):
+    if not isinstance(export, dict) or set(schema['required']) - export.keys():
+        return False
+    properties = schema['properties']
+    if not schema['additionalProperties'] and export.keys() - properties.keys():
+        return False
+    if export['schema'] != properties['schema']['const']:
+        return False
+    read_at = export['read_at']
+    timestamp = properties['read_at']
+    if not isinstance(read_at, str) or len(read_at) > timestamp['maxLength']:
+        return False
+    if not re.search(timestamp['pattern'], read_at):
+        return False
+    try:
+        datetime.fromisoformat(read_at)
+    except ValueError:
+        return False
+    count_fields = properties.keys() - {'schema', 'read_at'}
+    for name in export.keys() & count_fields:
+        value = export[name]
+        rule = properties[name]
+        if value is None and 'null' in rule['type']:
+            continue
+        integer = type(value) is int or (isinstance(value, Decimal) and value == value.to_integral_value())
+        if 'integer' not in rule['type'] or not integer or value < rule['minimum']:
+            return False
+    return True
+
+
+def check_showcase_fixtures():
+    schema = json.loads((ROOT / 'contracts/showcase.v1.schema.json').read_text(encoding='utf-8'))
+    fixtures = ROOT / 'scripts/showcase-fixtures'
+    for name in ('valid', 'all-null', 'extra-field', 'string-field', 'negative', 'bad-time'):
+        export = json.loads((fixtures / f'{name}.json').read_text(encoding='utf-8'), parse_float=Decimal)
+        expected = name in ('valid', 'all-null')
+        matches = showcase_fixture_matches(export, schema)
+        if matches != expected:
+            outcome = 'accepted' if matches else 'rejected'
+            required = 'accepted' if expected else 'rejected'
+            raise AssertionError(f'showcase fixture {name}.json: {outcome} a fixture that must be {required}')
+    print('PASS: showcase fixtures (2 accepted, 4 rejected)')
+
+
 def main():
+    check_showcase_fixtures()
+    subprocess.run(['node', '--test', 'showcase/tests/render.test.mjs'], cwd=ROOT, check=True)
     output = ROOT / 'dist'
     check_site(output)
-    for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX} - DISCOVERY_FILES:
+    for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, SHOWCASE_PAGE} - DISCOVERY_FILES:
         source = APP_VENDOR[name][0] if name in APP_VENDOR else name
         assert (ROOT / source).read_bytes() == (output / name).read_bytes(), f'export differs: {name}'
+    showcase = (ROOT / SHOWCASE_PAGE).read_text()
+    for source, hashed in FINGERPRINTS.items():
+        if source.startswith('showcase/'):
+            showcase = showcase.replace(f'"/{source}"', f'"/{hashed}"')
+    assert (output / SHOWCASE_PAGE).read_text() == showcase, f'export differs: {SHOWCASE_PAGE}'
     assert built_fingerprints(output) == FINGERPRINTS, 'build is stale: rebuild the site'
     for name, hashed in FINGERPRINTS.items():
         assert built_asset_bytes(name, FONT_FINGERPRINTS) == (output / hashed).read_bytes(), f'export differs: {name}'
     for name in ALL_PAGES:
         built = re.sub(r'<!-- metadata:start -->[\s\S]*?<!-- metadata:end -->', '<template data-slot="page-metadata"></template>',
                        (output / name).read_text(), count=1)
+        if name == 'index.html':
+            built = split_reach(built)[0]
         if name == 'changelog/index.html':
             built = split_releases(built)[0]
         if name == MARKET_PAGE:
             built = split_market(built)[0]
-        if name == DRIVERS_PAGE and driver_listing_urls(ROOT / 'market/registry.json'):
+        if name == COUNTERS_PAGE:
+            built = split_counters(built)[0]
+        if name == DRIVERS_PAGE:
             check_drivers_export(built)
             continue
         assert fingerprinted_page((ROOT / name).read_text(), cta=name != APP_PAGE) == built, f'export differs: {name}'
@@ -2284,7 +2744,7 @@ def main():
         check_privacy(name, path.read_bytes())
     for name in RUNTIME:
         check_privacy('dist/' + name, (output / name).read_bytes())
-    print('PASS: pinned WebP artwork and spec recording within budget; the launch video within its own budget')
+    print('PASS: pinned WebP and AVIF artwork and spec recording within budget; the launch video within its own budget')
     print('PASS: exact export, local links/fragments, CSS resources, fonts/licences, copy and privacy')
     print('PASS: page metadata, JSON-LD, sitemap, robots, crawler text and 404')
     print('GAP: the landing page has no automated browser test (layout, keyboard, accessibility, animation); the app has npm run test:app')
@@ -2294,6 +2754,6 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:] == ['--discovery-only']:
         output = ROOT / 'dist'
-        check_discovery(output, {name: Page((output / name).read_text()) for name in ALL_PAGES})
+        check_discovery(output, {name: Page((output / name).read_text()) for name in discovery_registry()})
     else:
         main()
