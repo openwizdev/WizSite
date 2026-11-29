@@ -1752,6 +1752,23 @@ echo <name>
                 with self.assertRaisesRegex(AssertionError, error):
                     check_site(root)
 
+    def test_share_images(self):
+        for key, attr, wrong in (
+            ('og:image', 'property', Page((ROOT / 'dist/faq/index.html').read_text()).head_fields['og:image'][0]),
+            ('twitter:image', 'name', 'https://openwiz.dev/brand/og.png?v=2'),
+            ('og:image:alt', 'property', 'Wrong title'),
+        ):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                landing = root / 'index.html'
+                html, count = re.subn(fr'<meta {attr}="{re.escape(key)}" content="[^"]+">',
+                                      f'<meta {attr}="{key}" content="{wrong}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
+                with self.assertRaisesRegex(AssertionError, f'missing or invalid {re.escape(key)}'):
+                    check_site(root)
+
     def test_logo_pack(self):
         logo = (ROOT / 'brand/openwiz-lockup.svg').read_bytes()
         for name in ('favicon.svg', 'brand/openwiz-lockup.svg'):
@@ -1772,7 +1789,10 @@ echo <name>
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
                 landing = root / 'index.html'
-                landing.write_text(landing.read_text().replace('content="https://openwiz.dev/brand/og.png?v=2"', f'content="{new}"', 1))
+                html, count = re.subn(r'<meta property="og:image" content="[^"]+">',
+                                      f'<meta property="og:image" content="{new}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
                 with self.assertRaises(AssertionError):
                     check_site(root)
         with tempfile.TemporaryDirectory() as temp:
