@@ -591,10 +591,21 @@ async function faq(page, where, width, mode) {
   expect(facts.open.every(o => !o) && facts.expanded.every(e => e === 'false'), where, 'an answer starts open');
   if (mode === 'no GSAP' || (width !== 390 && width !== 1280)) return;
   expect(facts.duration === (mode === 'reduced' ? '0s' : '0.35s, 0.35s, 0s'), where, `the answer's motion is ${facts.duration}`);
-  const settle = () => page.evaluate('new Promise(r => setTimeout(() => r(true), 450))');
-  const at = await page.evaluate(`(() => { const b = document.querySelector('.faq-q button'); b.scrollIntoView({ block: 'center' });
-    const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-  await page.click(at.x, at.y);
+  const readUntil = async matches => {
+    const deadline = Date.now() + 3000;
+    let state = await read();
+    while (!matches(state) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      state = await read();
+    }
+    return state;
+  };
+  const clickFirst = async () => {
+    const at = await page.evaluate(`(() => { const b = document.querySelector('.faq-q button'); b.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await page.click(at.x, at.y);
+  };
+  await clickFirst();
   const press = async (n, key, code, keyCode, text) => {
     await page.evaluate(`document.querySelectorAll('.faq-q button')[${n}].focus()`);
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, ...(text ? { text } : {}) });
@@ -602,14 +613,14 @@ async function faq(page, where, width, mode) {
   };
   await press(1, 'Enter', 'Enter', 13, '\r');
   await press(2, ' ', 'Space', 32, ' ');
-  await settle();
-  let now = await read();
-  expect(now.open.slice(0, 3).every(Boolean) && now.expanded.slice(0, 3).every(e => e === 'true') && !now.open[3], where,
-    `click, Enter and Space do not open their answers (${now.expanded.join(' ')})`);
-  await page.click(at.x, at.y);
-  await settle();
-  now = await read();
-  expect(!now.open[0] && now.expanded[0] === 'false', where, 'a second click does not close the answer');
+  const firstThreeOpen = state => state.open.slice(0, 3).every(Boolean)
+    && state.expanded.slice(0, 3).every(value => value === 'true') && !state.open[3];
+  const opened = await readUntil(firstThreeOpen);
+  expect(firstThreeOpen(opened), where,
+    `click, Enter and Space do not open their answers (${opened.expanded.join(' ')})`);
+  await clickFirst();
+  const firstClosed = state => !state.open[0] && state.expanded[0] === 'false';
+  expect(firstClosed(await readUntil(firstClosed)), where, 'a second click does not close the answer');
 }
 
 async function main() {

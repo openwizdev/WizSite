@@ -1240,7 +1240,7 @@ echo <name>
             'buy button to /team/': ('team/index.html', lambda t: t.replace('<a class="nav-team" href="/team/">', '<a class="nav-team" href="/">', 1)),
             'booking links on /team/': ('team/index.html', lambda t: t.replace('</main>', '<a data-book href="https://cal.com/x">Book</a></main>', 1)),
             'one booking value': ('team/index.html', lambda t: book.sub('data-book href="https://cal.com/x"', t, count=1)),
-            'outside the team page': ('index.html', lambda t: t.replace('</main>', '<a data-book href="https://cal.com/x">Book</a></main>', 1)),
+            'outside the team or help page': ('index.html', lambda t: t.replace('</main>', '<a data-book href="https://cal.com/x">Book</a></main>', 1)),
             'must be https': (BOTH, lambda t: book.sub('data-book href="http://cal.com/x"', t)),
             'must be https ': (BOTH, lambda t: book.sub('data-book href="mailto:someone"', t)),
             'outside the team page: the app': ('app/index.html', lambda t: t.replace('</body>', '<a data-book href="https://cal.com/x">Book</a></body>', 1)),
@@ -1774,6 +1774,23 @@ echo <name>
                 with self.assertRaisesRegex(AssertionError, error):
                     check_site(root)
 
+    def test_share_images(self):
+        for key, attr, wrong in (
+            ('og:image', 'property', Page((ROOT / 'dist/faq/index.html').read_text()).head_fields['og:image'][0]),
+            ('twitter:image', 'name', 'https://openwiz.dev/brand/og.png?v=2'),
+            ('og:image:alt', 'property', 'Wrong title'),
+        ):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                landing = root / 'index.html'
+                html, count = re.subn(fr'<meta {attr}="{re.escape(key)}" content="[^"]+">',
+                                      f'<meta {attr}="{key}" content="{wrong}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
+                with self.assertRaisesRegex(AssertionError, f'missing or invalid {re.escape(key)}'):
+                    check_site(root)
+
     def test_logo_pack(self):
         logo = (ROOT / 'brand/openwiz-lockup.svg').read_bytes()
         for name in ('favicon.svg', 'brand/openwiz-lockup.svg'):
@@ -1794,7 +1811,10 @@ echo <name>
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
                 landing = root / 'index.html'
-                landing.write_text(landing.read_text().replace('content="https://openwiz.dev/brand/og.png?v=2"', f'content="{new}"', 1))
+                html, count = re.subn(r'<meta property="og:image" content="[^"]+">',
+                                      f'<meta property="og:image" content="{new}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
                 with self.assertRaises(AssertionError):
                     check_site(root)
         with tempfile.TemporaryDirectory() as temp:

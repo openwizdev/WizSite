@@ -1,0 +1,45 @@
+{
+  "brand": "5cfaf6cb93e930d5903584ad9738580b050bcb8b89878ba1ceab83522481e027",
+  "images": {
+    "index.html": {
+      "key": "d4470f1ec48d4d49d3e4256cf5597d781fcf497be13cf60e1b8848e873d86543",
+      "sha256": "990379a7abbdf9c0ecc8a71f35dcb7640996498167a906d399c0688711228f55"
+    },
+    "what-is-openwiz/index.html": {
+      "key": "c8893956274c0453c0b7ecf7ca012ce4cc3f23ed0e636da740427b0982ee0074",
+      "sha256": "71fa6a74018108728f9b10d088ab16552fcac97020b30cd4fe4007ba27680a95"
+    },
+    "guides/run-many-coding-agents/index.html": {
+      "key": "666467e4d433de12efb63ece98671e243c99cb55eb36280081f9e394322344bb",
+      "sha256": "a1daccea3ddb72b8e305bf09ddcc555f81d0e8027c67ce87b0d7c901c0a60076"
+    },
+    "faq/index.html": {
+      "key": "9f5666ae525f4c462611b87eaff21cb28d75b849f89c274762f6c69d9438f1ce",
+      "sha256": "2ca78cb4421f9c16604f3564e9a68039299ddc0f7a5f52d76f060a053a1138f5"
+    },
+    "drivers/index.html": {
+      "key": "b43ac22371ae01f6540aa01003ff29fec99b8bfe6560c3269e22d7c5b9250e30",
+      "sha256": "bfd81b3c40370f0c015b0ada45209dbde9ba7d4f7322ef5d5193f3a26361b228"
+    },
+    "changelog/index.html": {
+      "key": "ccfb7db106a334ec902cb6988a3fbe480acbc2fd372b55ff2b2e858bf3fe5fa3",
+      "sha256": "6060ab4b0077b60ecbda3e88c7907ef3a017ea1b2777ddfa8473687958912f31"
+    },
+    "market/index.html": {
+      "key": "c6f9b6e1997b1648e7ac0c19f62c55a85af3f54fd03f1cc84d9b8e2a346d1d92",
+      "sha256": "aeb1d73c0a9eae04bb3b4b0fd8220f0257a3199745b727d46d9f19d6a8095bf8"
+    },
+    "team/index.html": {
+      "key": "d0c1e30fda1d47de00d8ec955bafd7708865b461efb2aa54fb7440775d05948c",
+      "sha256": "07f9c8cfce6e4aa12a9dc58c4bbe1408fa290641f8a9959c5be2771e98e4ed38"
+    },
+    "help/index.html": {
+      "key": "98be551724494afcc8a2d68abc3dcb1e8d62ee1799ba8a7e57365f667366d47b",
+      "sha256": "f37ce328a09dcdb7f43ff9bc4fadf2ea94290c3df79ff6a4d3eac57691888bc4"
+    },
+    "pricing/index.html": {
+      "key": "c796ed031da2da54a59f5783e530eda2acfc66584e962df5c06e82f4c9597107",
+      "sha256": "55509bad57e0bacade96d54418540b3e36b74c1272cd5b69b53ac06dda8c8bc5"
+    }
+  }
+}
