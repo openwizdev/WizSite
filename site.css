@@ -259,7 +259,6 @@ code,.v{font-family:var(--ow-font-mono)}
 .spec-link:hover { text-decoration-color: currentColor; }
 .spec-frame { position: relative; overflow: hidden; border-radius: 12px; background: #25211e; box-shadow: 0 0 0 1px #726052, 0 18px 48px #090706b0; }
 .spec-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1b1816; }
-.spec-video:not([controls]) { cursor: pointer; }
 .spec-video:focus-visible { outline: 2px solid var(--orchid); outline-offset: -2px; }
 .spec-video::cue { color: #fff; background: rgba(15, 17, 21, .85); }
 .spec-frame { container-type: inline-size; }

@@ -360,7 +360,8 @@ async function playbackLifecycle(page, where) {
   expect(!(await state()).spec.playing, where, 'Media Session plays a never-started video');
 
   await press(page, '.spec-play');
-  expect(audible((await voices(page, v => audible(v.spec))).spec), where, 'the explicit control does not play the video');
+  const started = await voices(page, v => audible(v.spec) && v.spec.time > 0);
+  expect(audible(started.spec) && started.spec.time > 0, where, 'the explicit control does not play the video');
   await page.evaluate(`Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange')), true`);
   expect(!(await state()).spec.playing, where, 'a hidden tab keeps playing');
