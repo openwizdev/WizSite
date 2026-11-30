@@ -105,7 +105,7 @@ const staticPages = [
     'Book a 30-minute call to set up OpenWiz with your team and run a fleet on your own repository.'],
   ['/pricing/', 'Pricing', 'pages', '2026-11-26',
     'Pricing — OpenWiz',
-    'OpenWiz stays free and open source. Supporter is $5 per month: priority support, and you support the project.'],
+    'OpenWiz stays free and open source. Each supporter tier helps fund the project. The software is the same on every tier, including Free.'],
   ['/app/', 'The app', 'pages', '2026-11-28',
     'The app — OpenWiz', 'Sign in with GitHub to see your OpenWiz specs, tickets and agents.', false],
   ['/counters/', 'Site counters', 'pages', '2026-11-28',

@@ -1064,3 +1064,8 @@ const loadMotion = () => {
 if (!GSAP) startMotion();
 else if (document.readyState === 'complete') loadMotion();
 else addEventListener('load', loadMotion, { once: true });
+
+const subscribedTier = new URLSearchParams(location.search).get('subscribed');
+for (const thanks of document.querySelectorAll('[data-subscribed]')) {
+  thanks.hidden = thanks.dataset.subscribed !== subscribedTier;
+}

@@ -51,6 +51,6 @@ again when you press **Refresh**. It never sends, starts or stops anything.
   **Refresh**. Work already running carries on.
 
 Feedback and sharing are on **Home**. OpenWiz stays free and open source.
-Supporter is $5 per month for priority support and to support the project,
-and it adds nothing else. CloudRoom and model charges are separate and not
-included.
+Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter
+tiers. Each tier supports the project and includes the same software as Free.
+CloudRoom and model charges are separate and not included.

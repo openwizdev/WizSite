@@ -80,12 +80,13 @@ assert.deepEqual(software.offers.map(({ name, price, priceCurrency }) => [name, 
 
     def test_built_control_matches_checkout_json(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'dist'
+            root = Path(temp).resolve() / 'dist'
             shutil.copytree(ROOT / 'dist', root)
             page = root / 'pricing/index.html'
             original = page.read_text()
-            self.assertEqual(original.count('>Subscribe<'), 3)
-            page.write_text(original.replace('>Subscribe<', '>Coming soon<', 1))
+            self.assertEqual(original.count('data-checkout'), 3)
+            label = '>Subscribe<' if '>Subscribe<' in original else '>Coming soon<'
+            page.write_text(original.replace(label, '>Unavailable<', 1))
             with self.assertRaisesRegex(AssertionError, 'checkout control comes from pricing/checkout.json'):
                 check_site(root)
 
