@@ -57,7 +57,9 @@ function structuredData(page, { path, description }, faq, html) {
           isAccessibleForFree: true,
           offers: [
             { '@type': 'Offer', price: 0, priceCurrency: 'USD', name: 'Free' },
-            { '@type': 'Offer', price: 5, priceCurrency: 'USD', name: 'Supporter' },
+            { '@type': 'Offer', price: 0.99, priceCurrency: 'USD', name: 'Apprentice' },
+            { '@type': 'Offer', price: 9.99, priceCurrency: 'USD', name: 'Wizard' },
+            { '@type': 'Offer', price: 99.99, priceCurrency: 'USD', name: 'Archmage' },
           ],
           license: 'https://www.apache.org/licenses/LICENSE-2.0', downloadUrl: repo + '/releases', softwareHelp: { '@type': 'CreativeWork', url: repo + '#readme' },
           sameAs, publisher: { '@id': organization }, author: { '@id': organization },

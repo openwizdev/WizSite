@@ -48,7 +48,10 @@
   <div class="pricing wrap">
     <p class="pricing-kicker"><img class="pricing-mark" src="/favicon.svg" alt="" width="36" height="36" loading="lazy">OpenWiz</p>
     <h1>Pricing</h1>
-    <p class="pricing-lead">OpenWiz stays free and open source. Supporter is $5 per month: priority support, and you support the project. The software is the same either way.</p>
+    <p class="pricing-lead">OpenWiz stays free and open source. Each supporter tier helps fund the project. The software is the same on every tier, including Free.</p>
+    <p class="price-thanks" data-subscribed="apprentice" hidden>Thank you for supporting OpenWiz as an Apprentice!</p>
+    <p class="price-thanks" data-subscribed="wizard" hidden>Thank you for supporting OpenWiz as a Wizard!</p>
+    <p class="price-thanks" data-subscribed="archmage" hidden>Thank you for supporting OpenWiz as an Archmage!</p>
     <div class="price-grid">
       <article class="price-card" aria-labelledby="price-free">
         <h2 id="price-free">Free</h2>
@@ -60,18 +63,35 @@
         </ul>
         <a class="price-get" href="/">Get OpenWiz</a>
       </article>
-      <article class="price-card price-supporter" aria-labelledby="price-supporter">
-        <h2 id="price-supporter">Supporter</h2>
-        <p class="price-amount"><b>$5</b> <span>per month</span></p>
+      <article class="price-card price-supporter" aria-labelledby="price-apprentice">
+        <h2 id="price-apprentice">Apprentice</h2>
+        <p class="price-amount"><b>$0.99</b> <span>per month</span></p>
         <ul>
-          <li>Priority support.</li>
-          <li>You support the project.</li>
-          <li>Nothing else. The same OpenWiz as Free.</li>
+          <li>Support the project.</li>
+          <li>The same OpenWiz as Free.</li>
         </ul>
-        <template data-slot="checkout"></template>
+        <template data-slot="checkout-apprentice"></template>
+      </article>
+      <article class="price-card price-supporter" aria-labelledby="price-wizard">
+        <h2 id="price-wizard">Wizard</h2>
+        <p class="price-amount"><b>$9.99</b> <span>per month</span></p>
+        <ul>
+          <li>Support the project.</li>
+          <li>The same OpenWiz as Free.</li>
+        </ul>
+        <template data-slot="checkout-wizard"></template>
+      </article>
+      <article class="price-card price-supporter" aria-labelledby="price-archmage">
+        <h2 id="price-archmage">Archmage</h2>
+        <p class="price-amount"><b>$99.99</b> <span>per month</span></p>
+        <ul>
+          <li>Support the project.</li>
+          <li>The same OpenWiz as Free.</li>
+        </ul>
+        <template data-slot="checkout-archmage"></template>
       </article>
     </div>
-    <p class="price-note">Claude, Codex, CloudRoom and boat.dev bill you themselves. Neither plan includes those charges.</p>
+    <p class="price-note">Claude, Codex, CloudRoom and boat.dev bill you themselves.</p>
   </div>
 </main>
 <template data-slot="footer"></template>
