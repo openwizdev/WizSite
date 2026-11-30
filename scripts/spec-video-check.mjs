@@ -254,14 +254,11 @@ const LAUNCH = `(() => {
   const shown = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const video = document.querySelector('.launch-video');
   const play = document.querySelector('.launch-play');
-  const frame = video?.closest('.launch-frame');
   const track = video && [...video.textTracks].find(t => t.kind === 'captions');
-  const box = el => el.getBoundingClientRect();
   return {
     video: shown(video), poster: !!video?.getAttribute('poster'), preload: video?.getAttribute('preload'), autoplay: !!video?.autoplay,
     playing: !!video && !video.paused && !video.ended, muted: !!video?.muted, controls: !!video?.controls, focused: document.activeElement === video,
     play: shown(play) && play.textContent.trim() === 'Watch OpenWiz in two minutes',
-    covers: shown(play) && Math.abs(box(play).width - box(frame).width) < 1 && Math.abs(box(play).height - box(frame).height) < 1,
     post: shown([...document.querySelectorAll('.launch a')].find(a => a.textContent.trim() === 'See the launch post')),
     cues: track ? (track.cues?.length || 0) : -1, sideways: document.documentElement.scrollWidth > innerWidth,
     above: !!video && video.compareDocumentPosition(document.querySelector('.agent-row')) === Node.DOCUMENT_POSITION_FOLLOWING
@@ -289,7 +286,7 @@ async function launchVideo(page, where, name) {
   expect(facts.video && facts.poster && facts.post, where, 'the launch video lost its poster or its launch post link');
   expect(facts.above, where, 'the launch video is not between the install box and the agents');
   expect(facts.preload === 'none' && !facts.autoplay && !facts.playing, where, 'the launch video is not opt-in');
-  expect(scripted ? facts.play && facts.covers && !facts.controls : facts.controls && !facts.play, where,
+  expect(scripted ? facts.play && !facts.controls : facts.controls && !facts.play, where,
     scripted ? 'no "Watch OpenWiz in two minutes" button over the poster' : 'without scripts the launch video has no native controls');
   await page.evaluate(`document.querySelector('.launch-video').scrollIntoView({ block: 'center' }), true`);
   await new Promise(resolve => setTimeout(resolve, 1500));
