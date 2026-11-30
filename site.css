@@ -806,7 +806,7 @@ body.landing > main { flex: 1 0 auto; }
   .help-lead { font-size: 16px; }
 }
 .pricing-main { padding-block: clamp(40px, 6vw, 84px); }
-.pricing { max-width: 960px; }
+.pricing { max-width: 1120px; }
 .pricing-kicker { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--grey2); font: 600 13px/1 var(--ow-font-sans); letter-spacing: .08em; text-transform: uppercase; }
 .pricing-mark { width: 36px; height: 36px; }
 .pricing h1 { margin-top: 14px; font-size: clamp(40px, 6vw, 72px); font-weight: 740; letter-spacing: -.05em; line-height: 1; }
@@ -827,6 +827,10 @@ a.price-subscribe:hover { background: var(--brass-hi); text-decoration: none; }
 .price-subscribe:disabled { background: var(--navy); color: var(--grey2); cursor: not-allowed; }
 .price-wait { margin: -4px 0 0; color: var(--grey); font-size: 13px; line-height: 1.4; }
 .price-note { max-width: 62ch; margin-top: 18px; color: var(--grey); font-size: 14px; line-height: 1.5; }
+.price-thanks { margin-top: 18px; color: var(--ink); }
+@media (min-width: 1100px) {
+  .price-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
   .price-grid { grid-template-columns: 1fr; }
 }
