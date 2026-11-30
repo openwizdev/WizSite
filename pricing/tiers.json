@@ -10,42 +10,45 @@
       "href": "/"
     },
     "perks": [
-      "The whole open-source OpenWiz. The default.",
+      "The whole product, open source under Apache-2.0.",
       "Install it, run fleets, and use the app.",
       "You pay your own model and machine bills."
     ]
   },
   {
-    "id": "supporter-1",
-    "name": "Supporter",
-    "price": 1,
+    "id": "apprentice",
+    "name": "Apprentice",
+    "price": 0.99,
     "period": "month",
-    "checkoutKey": "1",
+    "checkoutKey": "apprentice",
     "perks": [
-      "Cosmetic only: a badge and flair (app, WizBar, market profile).",
-      "Your name on the supporters wall."
-    ]
+      "Support the project.",
+      "The same OpenWiz as Free."
+    ],
+    "thankYou": "Thank you for supporting OpenWiz as an Apprentice!"
   },
   {
-    "id": "supporter-10",
-    "name": "Supporter",
-    "price": 10,
+    "id": "wizard",
+    "name": "Wizard",
+    "price": 9.99,
     "period": "month",
-    "checkoutKey": "10",
+    "checkoutKey": "wizard",
     "perks": [
-      "Cosmetic only: more badges, flair and themes.",
-      "Your name on the supporters wall."
-    ]
+      "Support the project.",
+      "The same OpenWiz as Free."
+    ],
+    "thankYou": "Thank you for supporting OpenWiz as a Wizard!"
   },
   {
-    "id": "business-100",
-    "name": "Business",
-    "price": 100,
+    "id": "archmage",
+    "name": "Archmage",
+    "price": 99.99,
     "period": "month",
-    "checkoutKey": "100",
+    "checkoutKey": "archmage",
     "perks": [
-      "Cosmetic only: badges, flair, and themes.",
-      "A logo spot on the supporters wall."
-    ]
+      "Support the project.",
+      "The same OpenWiz as Free."
+    ],
+    "thankYou": "Thank you for supporting OpenWiz as an Archmage!"
   }
 ]

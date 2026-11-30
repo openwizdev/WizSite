@@ -51,6 +51,6 @@ again when you press **Refresh**. It never sends, starts or stops anything.
   **Refresh**. Work already running carries on.
 
 Feedback and sharing are on **Home**. OpenWiz stays free and open source.
-Every tier gets the same software, features and support; optional monthly
-supporter tiers ($1, $10, and $100 Business) are cosmetic only. CloudRoom and
-model charges are separate and not included.
+Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter
+tiers. Each tier supports the project and includes the same software as Free.
+CloudRoom and model charges are separate and not included.

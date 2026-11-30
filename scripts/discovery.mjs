@@ -1,5 +1,6 @@
 import { decode } from './ask-index.mjs';
 import { mirrorPath } from './mirrors.mjs';
+import { readTiers } from './pricing.mjs';
 import { pageFile, site } from './registry.mjs';
 
 export { pages } from './registry.mjs';
@@ -55,12 +56,7 @@ function structuredData(page, { path, description }, faq, html) {
           disambiguatingDescription: disambiguation, url: site,
           applicationCategory: 'DeveloperApplication', applicationSubCategory: 'Agent factory for coding agents', operatingSystem: 'macOS, Linux',
           isAccessibleForFree: true,
-          offers: [
-            { '@type': 'Offer', price: 0, priceCurrency: 'USD', name: 'Free' },
-            { '@type': 'Offer', price: 1, priceCurrency: 'USD', name: 'Supporter ($1 / month)' },
-            { '@type': 'Offer', price: 10, priceCurrency: 'USD', name: 'Supporter ($10 / month)' },
-            { '@type': 'Offer', price: 100, priceCurrency: 'USD', name: 'Business ($100 / month)' },
-          ],
+          offers: readTiers().map(({ name, price }) => ({ '@type': 'Offer', price, priceCurrency: 'USD', name })),
           license: 'https://www.apache.org/licenses/LICENSE-2.0', downloadUrl: repo + '/releases', softwareHelp: { '@type': 'CreativeWork', url: repo + '#readme' },
           sameAs, publisher: { '@id': organization }, author: { '@id': organization },
         },

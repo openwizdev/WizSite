@@ -72,6 +72,100 @@ def with_switch(state):
     return before + '<!-- releases:start -->' + section + '<!-- releases:end -->' + rest.split('<!-- releases:end -->')[1]
 
 
+class MarketBrowser(unittest.TestCase):
+    def test_browsing_controls_in_the_built_page(self):
+        result = subprocess.run(['node', '--input-type=module'], input=r"""
+            import { launch, open, SITE, World } from './tests/v2/browser.mjs';
+
+            const browser = await launch();
+            try {
+                const results = {};
+                for (const scripted of [true, false]) {
+                    const world = new World();
+                    if (!scripted) {
+                        const answer = world.answer.bind(world);
+                        world.answer = request => /^\/site\.[0-9a-f]+\.js$/.test(new URL(request.url).pathname)
+                            ? null : answer(request);
+                    }
+                    const page = await open(browser, world);
+                    try {
+                        await page.size(360, 800, true);
+                        await page.go(SITE + '/market/');
+                        await page.until('location.pathname === "/market/" && document.readyState === "complete"', 'Market');
+                        await page.run('document.fonts.ready.then(() => true)');
+                        results[scripted ? 'search works with script' : 'search is hidden without script'] = await page.run(`(() => {
+                            const search = document.querySelector('#market-q');
+                            if (!${scripted}) return search.getClientRects().length === 0;
+                            search.value = 'a search with no matching listing';
+                            search.dispatchEvent(new Event('input', { bubbles: true }));
+                            const empty = document.querySelector('.market-none').getClientRects().length > 0;
+                            search.value = '';
+                            search.dispatchEvent(new Event('input', { bubbles: true }));
+                            return search.getClientRects().length > 0 && empty;
+                        })()`);
+                        for (const width of [320, 360, 375]) {
+                            await page.size(width, 800, true);
+                            const [fits, canScroll] = await page.run(`(() => {
+                                const fit = document.querySelector('.market-tools').getBoundingClientRect().right;
+                                const groups = [...document.querySelectorAll('.market-tools fieldset')];
+                                const search = document.querySelector('#market-q');
+                                const kind = groups[0];
+                                const more = kind.querySelector('label[for="market-kind-other"]');
+                                kind.scrollLeft = kind.scrollWidth;
+                                return [
+                                    innerWidth === ${width} && document.documentElement.scrollWidth === ${width} &&
+                                        [search, ...groups].every(el => el.getBoundingClientRect().right <= fit),
+                                    kind.scrollLeft > 0 && more.getBoundingClientRect().right <= kind.getBoundingClientRect().right,
+                                ];
+                            })()`);
+                            const mode = scripted ? 'with script' : 'without script';
+                            results[`controls fit at ${width}px ${mode}`] = fits;
+                            results[`More scrolls into view at ${width}px ${mode}`] = canScroll;
+                        }
+                        if (scripted) {
+                            const style = await page.run(`(() => {
+                                const tally = document.querySelector('.market-stats .is-verified');
+                                const range = document.createRange();
+                                range.selectNode(tally.lastChild);
+                                const publish = document.querySelector('.market-publish-jump');
+                                return {
+                                    'verified tally has a gap': range.getBoundingClientRect().left > tally.firstElementChild.getBoundingClientRect().right,
+                                    'publish pill has no underline': getComputedStyle(publish).textDecorationLine === 'none',
+                                    'phone filter targets are at least 44px tall': [...document.querySelectorAll('.market-tools fieldset label')].every(label => label.offsetHeight >= 44),
+                                };
+                            })()`);
+                            Object.assign(results, style);
+                            await page.run(`(() => {
+                                const sort = document.querySelector('#market-sort-verified');
+                                sort.click();
+                                document.querySelector('.market-card .market-tags a').focus();
+                            })()`);
+                            await page.key('Enter');
+                            results['keyboard tag activation keeps focus'] = await page.run(`
+                                document.activeElement.matches('.market-card .market-tags a') &&
+                                    document.querySelector('.market').classList.contains('is-tagged')
+                            `);
+                            results['phone clear tag target is at least 44px tall'] =
+                                await page.run("document.querySelector('#market-clear-tag').offsetHeight >= 44");
+                        }
+                        if (world.violations.length) throw new Error(world.violations.join('\n'));
+                    } finally {
+                        await page.close();
+                    }
+                }
+                console.log(JSON.stringify(results));
+            } finally {
+                await browser.close();
+            }
+        """, cwd=ROOT, capture_output=True, text=True, timeout=40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cases = json.loads(result.stdout)
+        self.assertEqual(len(cases), 19)
+        for behaviour, passed in cases.items():
+            with self.subTest(behaviour=behaviour):
+                self.assertIs(passed, True)
+
+
 class Checks(unittest.TestCase):
     def test_valid_site(self):
         check_site(ROOT / 'dist')
@@ -747,7 +841,7 @@ echo <name>
         for change, error in (
                 (lambda t: t.replace('</head>', '<script>document.body.dataset.x = 1</script></head>', 1),
                  'wait for both external scripts'),
-                (lambda t: t.replace('aria-pressed="false" hidden', 'aria-pressed="false"', 1),
+                (lambda t: t.replace('class="spec-play" type="button" hidden', 'class="spec-play" type="button"', 1),
                  'motion controls must wait'),
                 (lambda t: t.replace('preload="none"', 'preload="none" autoplay', 1),
                  'recording must be opt-in')):
@@ -1376,6 +1470,17 @@ echo <name>
             with self.subTest(place=place, html=html), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
+                market_path = root / 'market/index.html'
+                rendered = subprocess.run(['node', '--input-type=module', '-e', """
+                    import { readFileSync } from 'node:fs';
+                    import { render, withMarket } from './scripts/market.mjs';
+                    const page = readFileSync(process.argv[1], 'utf8');
+                    const index = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+                    const slot = '<template data-slot="market"></template>';
+                    const stripped = page.replace(/<!-- market:start -->[\\s\\S]*<!-- market:end -->/, slot);
+                    process.stdout.write(withMarket(stripped, render(index)));
+                """, str(market_path), str(registry)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+                market_path.write_text(rendered)
                 path = root / ('drivers/index.html' if place == 'drivers' else 'market/index.html')
                 mark = '<!-- market:end -->' if place == 'generated' else '</main>'
                 path.write_text(path.read_text().replace(mark, html + mark, 1))
@@ -1752,6 +1857,23 @@ echo <name>
                 with self.assertRaisesRegex(AssertionError, error):
                     check_site(root)
 
+    def test_share_images(self):
+        for key, attr, wrong in (
+            ('og:image', 'property', Page((ROOT / 'dist/faq/index.html').read_text()).head_fields['og:image'][0]),
+            ('twitter:image', 'name', 'https://openwiz.dev/brand/og.png?v=2'),
+            ('og:image:alt', 'property', 'Wrong title'),
+        ):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                landing = root / 'index.html'
+                html, count = re.subn(fr'<meta {attr}="{re.escape(key)}" content="[^"]+">',
+                                      f'<meta {attr}="{key}" content="{wrong}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
+                with self.assertRaisesRegex(AssertionError, f'missing or invalid {re.escape(key)}'):
+                    check_site(root)
+
     def test_logo_pack(self):
         logo = (ROOT / 'brand/openwiz-lockup.svg').read_bytes()
         for name in ('favicon.svg', 'brand/openwiz-lockup.svg'):
@@ -1772,7 +1894,10 @@ echo <name>
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
                 landing = root / 'index.html'
-                landing.write_text(landing.read_text().replace('content="https://openwiz.dev/brand/og.png?v=2"', f'content="{new}"', 1))
+                html, count = re.subn(r'<meta property="og:image" content="[^"]+">',
+                                      f'<meta property="og:image" content="{new}">', landing.read_text(), count=1)
+                self.assertEqual(count, 1)
+                landing.write_text(html)
                 with self.assertRaises(AssertionError):
                     check_site(root)
         with tempfile.TemporaryDirectory() as temp:

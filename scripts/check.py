@@ -86,6 +86,12 @@ ICON_HASHES = {
     'app/icon-light-192.png': 'ead65f72e280345dda721269b1bfdb5bdd1cec676fce9073b51fc04d2c25f21f',
     'app/icon-light-512.png': 'cc6e0310da3b973b6a9e07f85311f1d556a395733dfae85de255c9bc1d708047',
 }
+SHARE_IMAGES = {
+    name: (f"brand/og/cards/{name.removesuffix('.html')}.{pin['sha256'][:12]}.png", pin['sha256'])
+    for name, pin in json.loads((ROOT / 'brand/og/manifest.json').read_text())['images'].items()
+}
+SHARE_IMAGE_PINS = dict(SHARE_IMAGES.values())
+SHARE_META = re.compile(r'<meta (?:property="og:image(?::(?:alt|width|height))?"|name="twitter:image") content="[^"]*">')
 DOC_HASHES = {
     'docs/evidence/speed/fonts/app-1280x800.png': 'db6128e1d62daf1112ca41246fd04665bcc0b3060b99192bbc66927ef6fb66cf',
     'docs/evidence/speed/fonts/app-390x844.png': 'c7f5f4c1ef45cb111f74bce6014f79aa07eb58c54c9a4a632a55847f5863d679',
@@ -400,9 +406,10 @@ DISAMBIGUATION = ('This OpenWiz is the open source agent factory for coding agen
 FAQ_PREREQS = ('A Mac (Apple silicon or Intel) or x86_64 Linux, with Python 3.9 or later, git, and the GitHub CLI (gh). '
                'See the install guide for every step and command.')
 FAQ_TEAM = 'Yes. Book a 30-minute call. Your first fleet ships on it.'
-FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). Every tier gets the same software, features and support; '
-            'optional monthly supporter tiers ($1, $10, and $100 Business) are cosmetic only. See Pricing. '
-            'You still pay only for the models and machines you already use.')
+SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter tiers. '
+                  'Each tier supports the project and includes the same software as Free.')
+FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). ' + SUPPORTER_COST +
+            ' See Pricing. You still pay only for the models and machines you already use.')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
              'or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.01, you start builders by '
              'hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.')
@@ -427,7 +434,10 @@ def with_cta(html):
 FONT_FINGERPRINTS = {name: fingerprint(name, (ROOT / name).read_bytes()) for name in FONT_FILES}
 FINGERPRINTS = {name: fingerprint(name, built_asset_bytes(name, FONT_FINGERPRINTS)) for name in HASHED}
 ASK_INDEX = 'ask-index.json'
-DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt'}
+CHANGELOG_FEED = 'changelog/feed.xml'
+ATOM_NS = {'a': 'http://www.w3.org/2005/Atom'}
+ATOM_TYPE = 'application/atom+xml'
+DISCOVERY_FILES = {ROBOTS_TXT, 'sitemap.xml', 'llms.txt', 'llms-full.txt', CHANGELOG_FEED}
 ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
@@ -467,16 +477,14 @@ FONT_HASHES = {
     'fonts/OFL.txt': 'c683bfbcc7e087f5d37a54ef628f10387c451a83ddc459b151403a164ac46c90',
 }
 PRICING_PAGE = 'pricing/index.html'
-PRICING_LEAD = ('OpenWiz stays free and open source. Every tier gets the same software, features and support; '
-                'paid tiers are cosmetic only.')
-PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves. No tier includes those charges.'
-ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. Every tier gets the same software, features and support; '
-              'optional monthly supporter tiers ($1, $10, and $100 Business) are cosmetic only. See Pricing. '
-              'You pay for the models and machines you use.')
-GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. Every tier gets the same software, features and support; '
-              'optional monthly supporter tiers ($1, $10, and $100 Business) are cosmetic only. See Pricing. '
-              'You pay only for the models and machines you use: your Claude Code or Codex plan, and any host you pick. '
-              'boat.dev bills per second while a sandbox runs, and CloudRoom\u2019s charges are its own, on your plan with it.')
+PRICING_LEAD = ('OpenWiz stays free and open source. Each supporter tier helps fund the project. '
+                'The software is the same on every tier, including Free.')
+PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves.'
+ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
+              ' See Pricing. You pay for the models and machines you use.')
+GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
+              ' See Pricing. You pay only for the models and machines you use: your Claude Code or Codex plan, '
+              'and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom’s charges are its own, on your plan with it.')
 ENTITY_NAME = 'OpenWiz, the open source agent factory'
 
 
@@ -692,6 +700,9 @@ class Page(HTMLParser):
         elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
                 and attrs.get('type') == 'text/markdown':
             self.head_field('markdown alternate', attrs.get('href'))
+        elif self.in_head and tag == 'link' and 'alternate' in (attrs.get('rel') or '').lower().split() \
+                and attrs.get('type') == ATOM_TYPE:
+            self.head_field('Atom alternate', attrs.get('href'))
         if self.in_head and tag in ('link', 'meta') and (attrs.get('about') or '').startswith('[_:breadcrumb'):
             self.breadcrumb_data.append(attrs)
         if 'id' in attrs:
@@ -1013,7 +1024,7 @@ def check_market_refs(root, path, page, pages, market):
 
 
 MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a'}
-MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-status', 'data-stage'}
+MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-kind', 'data-status', 'data-stage'}
 
 
 class MarketMarkup(HTMLParser):
@@ -1090,14 +1101,54 @@ def check_ref(root, source, ref, pages, favicons=(), market=None):
         assert target in pages and unquote(url.fragment) in pages[target].ids, f'missing fragment: {ref}'
 
 
-def check_drivers_export(built):
-    source = fingerprinted_page((ROOT / DRIVERS_PAGE).read_text(), cta=True)
+def check_drivers_export(built, source):
+    source = fingerprinted_page(source, cta=True)
     expected = subprocess.run(['node', '--input-type=module', '-e', """
         import { readFileSync } from 'node:fs';
         import { readDrivers, withDrivers } from './scripts/drivers.mjs';
         process.stdout.write(withDrivers(readFileSync(0, 'utf8'), await readDrivers()));
     """], cwd=ROOT, input=source, text=True, stdout=subprocess.PIPE, check=True).stdout
     assert expected == built, f'export differs: {DRIVERS_PAGE}'
+
+
+def check_changelog_feed(root, page):
+    href = '/' + CHANGELOG_FEED
+    url = SITE_URL + CHANGELOG_FEED
+    assert page.head_fields.get('Atom alternate') == [href], 'changelog needs one Atom alternate in the head'
+    rules = parse_headers((root / '_headers').read_text())
+    assert match_headers(rules, href).get('content-type') == [ATOM_TYPE], 'missing or invalid changelog Atom content type'
+    try:
+        feed = ElementTree.parse(root / CHANGELOG_FEED).getroot()
+    except (ElementTree.ParseError, ValueError):
+        raise AssertionError('invalid changelog Atom XML') from None
+    assert feed.tag == '{' + ATOM_NS['a'] + '}feed', 'invalid changelog Atom namespace or root'
+
+    def text(node, path):
+        elements = node.findall(path, ATOM_NS)
+        assert len(elements) == 1 and len(elements[0]) == 0 and (elements[0].text or "").strip(), f'invalid changelog Atom {path}'
+        return elements[0].text
+
+    assert text(feed, 'a:id') == url, 'invalid changelog Atom feed id'
+    text(feed, 'a:title')
+    text(feed, 'a:author/a:name')
+    assert [link.get('href') for link in feed.findall("a:link[@rel='self']", ATOM_NS)] == [url], 'invalid changelog Atom self link'
+    dates, ids = [], set()
+    for entry in feed.findall('a:entry', ATOM_NS):
+        text(entry, 'a:title')
+        stamp = text(entry, 'a:updated')
+        assert re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T00:00:00Z', stamp), 'invalid changelog Atom entry date'
+        date.fromisoformat(stamp[:10])
+        dates.append(stamp)
+        notes = text(entry, 'a:id')
+        assert re.fullmatch(r'https://github\.com/openwizdev/OpenWiz/releases/tag/v[0-9]+\.[0-9]+\.[0-9]+', notes) and notes not in ids, \
+            'changelog Atom entry ids must identify distinct releases'
+        ids.add(notes)
+        assert [link.get('href') for link in entry.findall("a:link[@rel='alternate']", ATOM_NS)] == [notes], \
+            'changelog Atom link must point to the release notes'
+        text(entry, 'a:summary')
+        text(entry, 'a:content')
+        assert entry.find('a:content', ATOM_NS).get('type') == 'text', 'changelog Atom content must be plain text'
+    assert text(feed, 'a:updated') == max(dates, default='1970-01-01T00:00:00Z'), 'invalid changelog Atom feed date'
 
 
 @cache
@@ -1178,6 +1229,9 @@ def check_discovery(root, pages):
         assert (root / name).is_file(), f'missing discovery file: {name}'
     registry = discovery_registry()
     assert set(pages) == set(registry), 'discovery registry must cover every built page'
+    assert set(SHARE_IMAGES) == {name for name, entry in registry.items() if entry['indexable']}, \
+        'share images must cover exactly the indexable pages'
+    assert len(set(SHARE_IMAGE_PINS.values())) == len(SHARE_IMAGES), 'share images must have distinct pixels'
     titles = set()
     descriptions = set()
     structured = {}
@@ -1202,9 +1256,16 @@ def check_discovery(root, pages):
                 'og:url': canonical, 'twitter:site': '@openwiz', 'twitter:title': title, 'twitter:description': description,
             }.items():
                 assert fields.get(key) == [value], f'{name}: missing or invalid {key}'
-            image = fields.get('og:image', [])
-            assert len(image) == 1 and image[0].startswith(SITE_URL) and (root / urlsplit(image[0]).path.lstrip('/')).is_file(), \
-                f'{name}: missing or invalid og:image'
+            file, _ = SHARE_IMAGES[name]
+            image = SITE_URL + file
+            for key, value in {'og:image': image, 'twitter:image': image, 'og:image:alt': entry['title'],
+                               'og:image:width': '1200', 'og:image:height': '630'}.items():
+                assert fields.get(key) == [value], f'{name}: missing or invalid {key}'
+            assert (root / file).is_file(), f'{name}: missing share image'
+            data = (root / file).read_bytes()
+            check_privacy('dist/' + file, data)
+            size = (int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big'))
+            assert size == (1200, 630), f'{name}: share image must be 1200 × 630'
             assert not any('noindex' in rule.lower() for rule in fields.get('robots', [])), f'{name}: must be indexable'
         else:
             assert fields.get('robots') == ['noindex'], f'{name}: needs a noindex robots tag'
@@ -1295,6 +1356,7 @@ def check_discovery(root, pages):
     assert skill.startswith('---\nname: install-openwiz\n'), 'invalid SKILL.md'
     urls = [urljoin(SITE_URL, entry['path']) for entry in registry.values() if entry['indexable']]
     check_mirrors(root, pages, urls, brief, full)
+    check_changelog_feed(root, pages['changelog/index.html'])
 
 
 def check_mirrors(root, pages, urls, brief, full):
@@ -1365,7 +1427,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
     sitemap_files = set(section_sitemap_urls(discovery_registry()))
-    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files, 'unexpected or missing build output'
+    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
+        'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in ALL_PAGES}
     parsed = {name: Page(html) for name, html in docs.items()}
     check_discovery(root, parsed)
@@ -1401,7 +1464,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     assert any(t.get('kind') == 'captions' and 'default' in t and t.get('src', '').removeprefix('/') in ART for t in page.tracks_of(clip)), 'spec video needs default captions'
     assert any(a.get('href') == clip.get('src') and 'hidden' not in a for a in page.links), 'needs a plain link to the spec video'
     for attrs in page.buttons:
-        if attrs.get('class') in ('demo-pause', 'spec-play', 'launch-play'):
+        if attrs.get('class') in ('spec-play', 'launch-play'):
             assert 'hidden' in attrs, 'motion controls must wait for both scripts'
     for name, digest in VENDOR_HASHES.items():
         data = (root / names.get(name, name)).read_bytes()
@@ -1421,7 +1484,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
             check_market_refs(root, path, section, pages, market)
             check_market_markup(split_market(path.read_text())[1])
             page = fixed
-        assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in STATIC for s in page.social), 'social image must be a built file on the site'
+        assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in (STATIC | SHARE_IMAGE_PINS.keys())
+                                   for s in page.social), 'social image must be a built file on the site'
         assert path == root / TEAM_PAGE or not page.books, f'a booking link outside the team page: {path.name}'
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
         if path == root / MARKET_PAGE:
@@ -2193,19 +2257,16 @@ def check_driver_token(drivers, main):
 
 
 def check_pricing(htmls, pages):
-    bundle = json.loads(subprocess.run(
+    tiers = json.loads(subprocess.run(
         ['node', '--input-type=module', '-e',
-         "import { readTiers, readCheckout, checkoutControl, renderTiers } from './scripts/pricing.mjs';"
-         "const tiers = readTiers(); const checkout = readCheckout();"
-         "const paid = tiers.filter(t => t.price > 0);"
-         "process.stdout.write(JSON.stringify({"
-         "  tiers,"
-         "  urls: paid.map(t => checkout[t.checkoutKey] || ''),"
-         "  controls: paid.map(t => checkoutControl(checkout[t.checkoutKey], t.checkoutKey)),"
-         "  rendered: renderTiers(tiers, checkout)"
-         "}));"],
+         "import { readTiers, readCheckout, checkoutControl } from './scripts/pricing.mjs';"
+         "const checkout = readCheckout();"
+         "process.stdout.write(JSON.stringify(readTiers().map(tier => ({ ...tier,"
+         "amount: String(tier.price), url: checkout[tier.checkoutKey],"
+         "control: tier.checkoutKey === null ? null : checkoutControl(tier.checkoutKey, checkout[tier.checkoutKey])"
+         " }))));"],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, check=True).stdout)
-    tiers, urls, controls, rendered = bundle['tiers'], bundle['urls'], bundle['controls'], bundle['rendered']
+    paid = [tier for tier in tiers if tier['price'] > 0]
     landing = top_bar(htmls['index.html']).replace(' aria-current="page"', '')
     current_for = {'drivers/index.html': ['Drivers'], 'changelog/index.html': ['Changelog'], PRICING_PAGE: ['Pricing']}
     for name, html in htmls.items():
@@ -2213,27 +2274,36 @@ def check_pricing(htmls, pages):
         assert bar.replace(' aria-current="page"', '') == landing, f'the {name} top bar must match the landing'
         current = re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', bar)
         assert current == current_for.get(name, []), f'the {name} top bar marks the current page: {current}'
-        assert html.count('data-checkout') == (len(urls) if name == PRICING_PAGE else 0), \
-            f'checkout controls belong only on the pricing page: {name}'
-        assert pages[name].checkout == (urls if name == PRICING_PAGE else []), \
-            f'the checkout controls are the pricing page\'s only: {name} {pages[name].checkout}'
+        expected = [tier['url'] for tier in paid] if name == PRICING_PAGE else []
+        assert html.count('data-checkout') == len(expected), f'checkout controls belong to the pricing page: {name}'
+        assert pages[name].checkout == expected, f'checkout URLs must match pricing/checkout.json: {name}'
     page = htmls[PRICING_PAGE]
-    assert '<template data-slot="checkout">' not in page, 'the pricing page needs its checkout slot filled'
-    assert rendered in page, 'the pricing page tiers and checkout controls come from pricing/tiers.json and pricing/checkout.json'
-    for control in controls:
-        assert page.count(control) == 1, 'the pricing page checkout control comes from pricing/checkout.json'
+    assert not re.search(r'data-slot="checkout(?:-thanks)?"', page), 'the pricing page needs every checkout slot filled'
     assert not re.search(r'<(?:form|input|textarea|select)\b', page), 'the pricing page collects no payment details'
     main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', page)[1]
     assert plain(re.search(r'<p class="pricing-lead">([\s\S]*?)</p>', main)[1]) == PRICING_LEAD, 'the pricing lead'
     cards = re.findall(r'<article class="price-card(?: price-supporter)?"[\s\S]*?</article>', main)
-    assert len(cards) == len(tiers), f'the pricing page renders one card per tier: {len(cards)} != {len(tiers)}'
-    lists = [tuple(plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)) for card in cards]
-    assert lists == [tuple(t['perks']) for t in tiers], f'the tier perks match pricing/tiers.json: {lists}'
-    amounts = [plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) for card in cards]
-    expected_amounts = ['$0' if t['price'] == 0 else f"${t['price']} / {t['period']}" for t in tiers]
-    assert amounts == expected_amounts and [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards] == [t['name'] for t in tiers], \
-        f'the tier names and prices: {amounts}'
-    assert re.search(r'<a class="price-get" href="/">Get OpenWiz</a>', cards[0]), 'Free links to the homepage'
+    assert len(cards) == len(tiers), 'the pricing page renders one card per tier'
+    for card, tier in zip(cards, tiers, strict=True):
+        assert f'aria-labelledby="price-{tier["id"]}"' in card, 'each tier needs its labeled card'
+        assert plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) == tier['name'], 'tier name matches pricing/tiers.json'
+        amount = f'${tier["amount"]}' + (f' per {tier["period"]}' if tier['period'] else '')
+        assert plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) == amount, 'tier amount matches pricing/tiers.json'
+        perks = [plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)]
+        assert perks == tier['perks'], 'tier perks match pricing/tiers.json'
+        if tier['control'] is None:
+            assert 'data-checkout' not in card, 'Free has no checkout control'
+            link = re.search(r'<a class="price-get" href="([^"]*)">([^<]*)</a>', card)
+            assert link and tuple(map(unescape, link.groups())) == (tier['cta']['href'], tier['cta']['label']), \
+                'the free tier link matches pricing/tiers.json'
+        else:
+            assert card.count('data-checkout') == 1 and card.count(tier['control']) == 1, \
+                'each pricing page checkout control comes from pricing/checkout.json'
+    thanks = re.findall(r'<p class="price-thanks" data-subscribed="([^"]+)" hidden>([^<]*)</p>', main)
+    assert [(key, unescape(message)) for key, message in thanks] == [
+        (tier['checkoutKey'], tier.get('thankYou', f'Thank you for supporting OpenWiz on the {tier["name"]} tier!'))
+        for tier in paid
+    ], 'each paid tier needs its own hidden thank-you message'
     assert plain(re.search(r'<p class="price-note">([\s\S]*?)</p>', main)[1]) == PRICING_NOTE, 'the pricing note keeps model and host bills separate'
 
     def cost_paragraph(html):
@@ -2652,9 +2722,9 @@ def check_privacy(path, data):
     if path.endswith(('.webp', '.avif', '.mp4', '.vtt')):
         check_art(font, data)
     if path.endswith(('.png', '.ico')):
-        pinned = DOC_HASHES.get(path) or ICON_HASHES.get(font) or DRIVER_LOGOS.get(font, (None,))[0]
+        pinned = DOC_HASHES.get(path) or ICON_HASHES.get(font) or DRIVER_LOGOS.get(font, (None,))[0] or SHARE_IMAGE_PINS.get(font)
         assert pinned and sha256(data).hexdigest() == pinned, 'unreviewed picture'
-        if path.startswith(EVIDENCE) and path.endswith('.png'):
+        if (path.startswith(EVIDENCE) or font in SHARE_IMAGE_PINS) and path.endswith('.png'):
             check_png(data)
         assert not any(marker.encode() in data.lower() for marker in DENYLIST), f'private marker in {path}'
     if font in VECTORS:
@@ -2744,10 +2814,14 @@ def main():
             built = split_market(built)[0]
         if name == COUNTERS_PAGE:
             built = split_counters(built)[0]
+        source = (ROOT / name).read_text()
+        if name in SHARE_IMAGES:
+            head, end, body = source.partition('</head>')
+            source = SHARE_META.sub('', head) + end + body
         if name == DRIVERS_PAGE:
-            check_drivers_export(built)
+            check_drivers_export(built, source)
             continue
-        assert fingerprinted_page((ROOT / name).read_text(), cta=name != APP_PAGE) == built, f'export differs: {name}'
+        assert fingerprinted_page(source, cta=name != APP_PAGE) == built, f'export differs: {name}'
     paths = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT).decode().split('\0')
     for name in set(paths) - {''}:
         path = ROOT / name

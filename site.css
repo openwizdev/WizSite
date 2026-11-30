@@ -427,10 +427,13 @@ body.landing > main { flex: 1 0 auto; }
 .product-window.is-playing :is(.hero-sprite,.hero-smoke) { display: block; }
 .product-window.is-playing .hero-fleet { display: flex; }
 .product-window.is-playing .hero-wiz { visibility: hidden; }
-.demo-pause, .spec-play { min-height: 34px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--ground); color: var(--ink); font: 550 12px var(--ow-font-sans); cursor: pointer; }
-.demo-pause { position: absolute; right: 10px; bottom: 8px; }
-.demo-pause[aria-pressed="true"] { color: var(--sea); }
-.product-stage:has(> .demo-pause:not([hidden])) { padding-bottom: clamp(50px, 5vw, 66px); }
+.spec-play { min-height: 34px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--ground); color: var(--ink); font: 550 12px var(--ow-font-sans); cursor: pointer; }
+.hero-eye, .hero-hit { position: absolute; pointer-events: none; }
+.hero-eye { display: none; place-items: center; width: 8.4%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 38% 32%, #fff1d2, #f3d3a5 55%, #d9ad82); }
+.hero-eye i { width: 42%; aspect-ratio: 1; border-radius: 50%; background: #2a140a; }
+.product-window.is-looking .hero-eye { display: grid; }
+.hero-hit { inset: 9% 23% 9% 23%; }
+.product-window.is-playing .hero-hit { pointer-events: auto; }
 .wiz-eye { position: absolute; display: none; width: 7%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 30%, #fff3d8, #e1bd8d); }
 .family.is-playing .wiz-eye { display: grid; place-items: center; }
 .wiz-eye i { width: 37%; aspect-ratio: 1; border-radius: 50%; background: #251912; }
@@ -773,7 +776,7 @@ body.landing > main { flex: 1 0 auto; }
 .about-link{margin-block:1rem 2rem}
 
 .pricing-main { padding-block: clamp(40px, 6vw, 84px); }
-.pricing { max-width: 960px; }
+.pricing { max-width: 1120px; }
 .pricing-kicker { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--grey2); font: 600 13px/1 var(--ow-font-sans); letter-spacing: .08em; text-transform: uppercase; }
 .pricing-mark { width: 36px; height: 36px; }
 .pricing h1 { margin-top: 14px; font-size: clamp(40px, 6vw, 72px); font-weight: 740; letter-spacing: -.05em; line-height: 1; }
@@ -794,6 +797,10 @@ a.price-subscribe:hover { background: var(--brass-hi); text-decoration: none; }
 .price-subscribe:disabled { background: var(--navy); color: var(--grey2); cursor: not-allowed; }
 .price-wait { margin: -4px 0 0; color: var(--grey); font-size: 13px; line-height: 1.4; }
 .price-note { max-width: 62ch; margin-top: 18px; color: var(--grey); font-size: 14px; line-height: 1.5; }
+.price-thanks { margin-top: 18px; color: var(--ink); }
+@media (min-width: 1100px) {
+  .price-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
   .price-grid { grid-template-columns: 1fr; }
 }
