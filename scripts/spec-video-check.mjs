@@ -103,7 +103,7 @@ const EARS = `(() => {
 })()`;
 const SIZES = [[390, 844], [1280, 800]];
 
-async function open(browser, origin, width, height, mode) {
+async function open(browser, origin, width, height, mode, path = '/') {
   const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
   const send = (method, params) => browser.send(method, params, sessionId);
@@ -121,7 +121,7 @@ async function open(browser, origin, width, height, mode) {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: mode.reduced ? 'reduce' : 'no-preference' }] });
   if (mode.noScript) await send('Emulation.setScriptExecutionDisabled', { value: true });
   const loaded = new Promise(resolve => browser.on(m => m.sessionId === sessionId && m.method === 'Page.loadEventFired' && resolve()));
-  await send('Page.navigate', { url: `${origin}/` });
+  await send('Page.navigate', { url: `${origin}${path}` });
   await loaded;
   const evaluate = async expression => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -270,6 +270,19 @@ const LAUNCH = `(() => {
 })()`;
 const loadedLaunch = page => page.requests.some(url => /\/art\/launch-video\.mp4(\?|$)/.test(url));
 
+async function launchPoster(page, where) {
+  const corner = await page.evaluate(`(() => {
+    const video = document.querySelector('.launch-video');
+    video.scrollIntoView({ block: 'center' });
+    const rect = video.getBoundingClientRect();
+    return { x: rect.left + 12, y: rect.top + 12 };
+  })()`);
+  await page.click(corner.x, corner.y);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const paused = await page.evaluate("document.querySelector('.launch-video').paused");
+  expect(paused && !loadedLaunch(page), where, 'tapping the launch poster corner starts or loads the film');
+}
+
 async function launchVideo(page, where, name) {
   const scripted = name !== 'no JavaScript';
   let facts = await page.evaluate(LAUNCH);
@@ -397,6 +410,14 @@ async function main() {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await launch();
   try {
+    for (const path of ['/', '/team/']) {
+      const page = await open(browser, origin, 390, 844, { inApp: true }, path);
+      try {
+        await launchPoster(page, `${path} 390px, in-app browser`);
+      } finally {
+        await page.close();
+      }
+    }
     const lifecycle = await open(browser, origin, 1280, 800, {});
     try {
       await playbackLifecycle(lifecycle, 'playback lifecycle');
