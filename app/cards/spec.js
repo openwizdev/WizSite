@@ -5,6 +5,7 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const NODE = { width: 64, height: 34 };
   let drawn = 0;
+  const startPlayback = createVideoPlayback('.spec-card-frame video');
 
   const REASONS = {
     dry_run: 'Dry run: nothing was posted.',
@@ -76,10 +77,9 @@
       if (!event.isTrusted || player.controls) return;
       player.controls = true;
       player.muted = false;
-      player.play().then(() => player.focus(), () => {});
+      startPlayback(player).then(() => player.focus(), () => {});
     };
     sound.addEventListener('click', listen);
-    player.addEventListener('click', listen);
     player.addEventListener('error', () => frame.replaceWith(fallback()));
     const frame = h('div', { class: 'spec-card-frame' }, player, h('div', { class: 'spec-card-actions' }, sound,
       h('a', { href: item.video.url, rel: 'noreferrer' }, 'The video')));

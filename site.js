@@ -423,7 +423,7 @@ function oneVoiceAtATime() {
   }
 }
 
-function launchVideo() {
+function launchVideo(startPlayback) {
   const video = document.querySelector('.launch-video');
   const play = document.querySelector('.launch-play');
   if (!video || !play) return;
@@ -436,12 +436,12 @@ function launchVideo() {
     video.controls = true;
     video.muted = false;
     video.focus();
-    video.play().catch(() => {});
+    startPlayback(video).catch(() => {});
   };
   play.addEventListener('click', start);
 }
 
-function specVideo() {
+function specVideo(startPlayback) {
   const video = document.querySelector('.spec-video');
   const sound = document.querySelector('.spec-play');
   if (!video || !sound) return;
@@ -457,10 +457,9 @@ function specVideo() {
     video.controls = true;
     if (track) track.mode = 'showing';
     video.muted = false;
-    video.play().then(() => video.focus(), () => {});
+    startPlayback(video).then(() => video.focus(), () => {});
   };
   sound.addEventListener('click', listen);
-  video.addEventListener('click', listen);
 }
 
 const FAMILY = [
@@ -1047,9 +1046,12 @@ browseMarket();
 driverFilter();
 askAWiz();
 showStars().catch(() => {});
-launchVideo();
-specVideo();
-oneVoiceAtATime();
+if (document.querySelector('.launch-video, .spec-video')) {
+  const startPlayback = createVideoPlayback('.launch-video, .spec-video');
+  launchVideo(startPlayback);
+  specVideo(startPlayback);
+  oneVoiceAtATime();
+}
 const GSAP = document.currentScript?.dataset.gsap;
 const startMotion = () => {
   enableFamily(window.gsap);

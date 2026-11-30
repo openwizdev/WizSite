@@ -85,8 +85,13 @@ const MODES = {
   'in-app browser': { inApp: true },
 };
 const IN_APP = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 LinkedInApp';
-const PLAYERS = '.spec-play, .spec-video, .launch-play, .launch-video';
+const PLAYERS = '.spec-play, .launch-play, video[controls]';
 const EARS = `(() => {
+  const setAction = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+  navigator.mediaSession.setActionHandler = (action, handler) => {
+    if (action === 'play') window.__mediaPlay = handler;
+    setAction(action, handler);
+  };
   window.__pressed = false;
   window.__heard = [];
   addEventListener('click', e => { if (e.isTrusted && e.target.closest?.('${PLAYERS}')) window.__pressed = true; }, true);
@@ -98,7 +103,7 @@ const EARS = `(() => {
 })()`;
 const SIZES = [[390, 844], [1280, 800]];
 
-async function open(browser, origin, width, height, mode) {
+async function open(browser, origin, width, height, mode, path = '/') {
   const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
   const send = (method, params) => browser.send(method, params, sessionId);
@@ -116,7 +121,7 @@ async function open(browser, origin, width, height, mode) {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: mode.reduced ? 'reduce' : 'no-preference' }] });
   if (mode.noScript) await send('Emulation.setScriptExecutionDisabled', { value: true });
   const loaded = new Promise(resolve => browser.on(m => m.sessionId === sessionId && m.method === 'Page.loadEventFired' && resolve()));
-  await send('Page.navigate', { url: `${origin}/` });
+  await send('Page.navigate', { url: `${origin}${path}` });
   await loaded;
   const evaluate = async expression => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -215,6 +220,11 @@ async function moment(page, where, name, width) {
     expect(!facts.playing && !launch, where, 'after an unrelated click, a scripted click on a player starts it');
     await page.evaluate(`${MOMENT}.querySelector('video').scrollIntoView({ block: 'center' }), true`);
   }
+  if (scripted) {
+    await press(page, '.spec-video');
+    facts = await page.evaluate(FACTS);
+    expect(!facts.playing && !loadedVideo(page), where, 'clicking the spec video surface starts or loads it');
+  }
   const heard = await page.evaluate('window.__heard');
   expect(!heard?.length, where, `sound played before a press on a player: ${heard}`);
   expect(scripted ? facts.sound : true, where, 'no visible "Play with sound" control');
@@ -237,21 +247,18 @@ async function moment(page, where, name, width) {
   expect(facts.captions === 'showing' && facts.cues > 0, where, `captions are not showing (${facts.captions}, ${facts.cues} cues)`);
   await page.evaluate('scrollTo(0, 0), true');
   facts = await until(page, () => false, 800);
-  expect(facts.playing && !facts.muted, where, 'once asked for, playback with sound is taken over by the scroll');
+  expect(!facts.playing, where, 'scrolling the spec video out of view leaves it playing');
 }
 
 const LAUNCH = `(() => {
   const shown = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const video = document.querySelector('.launch-video');
   const play = document.querySelector('.launch-play');
-  const frame = video?.closest('.launch-frame');
   const track = video && [...video.textTracks].find(t => t.kind === 'captions');
-  const box = el => el.getBoundingClientRect();
   return {
     video: shown(video), poster: !!video?.getAttribute('poster'), preload: video?.getAttribute('preload'), autoplay: !!video?.autoplay,
     playing: !!video && !video.paused && !video.ended, muted: !!video?.muted, controls: !!video?.controls, focused: document.activeElement === video,
     play: shown(play) && play.textContent.trim() === 'Watch OpenWiz in two minutes',
-    covers: shown(play) && Math.abs(box(play).width - box(frame).width) < 1 && Math.abs(box(play).height - box(frame).height) < 1,
     post: shown([...document.querySelectorAll('.launch a')].find(a => a.textContent.trim() === 'See the launch post')),
     cues: track ? (track.cues?.length || 0) : -1, sideways: document.documentElement.scrollWidth > innerWidth,
     above: !!video && video.compareDocumentPosition(document.querySelector('.agent-row')) === Node.DOCUMENT_POSITION_FOLLOWING
@@ -260,13 +267,26 @@ const LAUNCH = `(() => {
 })()`;
 const loadedLaunch = page => page.requests.some(url => /\/art\/launch-video\.mp4(\?|$)/.test(url));
 
+async function launchPoster(page, where) {
+  const corner = await page.evaluate(`(() => {
+    const video = document.querySelector('.launch-video');
+    video.scrollIntoView({ block: 'center' });
+    const rect = video.getBoundingClientRect();
+    return { x: rect.left + 12, y: rect.top + 12 };
+  })()`);
+  await page.click(corner.x, corner.y);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const paused = await page.evaluate("document.querySelector('.launch-video').paused");
+  expect(paused && !loadedLaunch(page), where, 'tapping the launch poster corner starts or loads the film');
+}
+
 async function launchVideo(page, where, name) {
   const scripted = name !== 'no JavaScript';
   let facts = await page.evaluate(LAUNCH);
   expect(facts.video && facts.poster && facts.post, where, 'the launch video lost its poster or its launch post link');
   expect(facts.above, where, 'the launch video is not between the install box and the agents');
   expect(facts.preload === 'none' && !facts.autoplay && !facts.playing, where, 'the launch video is not opt-in');
-  expect(scripted ? facts.play && facts.covers && !facts.controls : facts.controls && !facts.play, where,
+  expect(scripted ? facts.play && !facts.controls : facts.controls && !facts.play, where,
     scripted ? 'no "Watch OpenWiz in two minutes" button over the poster' : 'without scripts the launch video has no native controls');
   await page.evaluate(`document.querySelector('.launch-video').scrollIntoView({ block: 'center' }), true`);
   await new Promise(resolve => setTimeout(resolve, 1500));
@@ -294,6 +314,9 @@ async function launchVideo(page, where, name) {
     await new Promise(resolve => setTimeout(resolve, 100));
   } while (Date.now() - cued < 3000);
   expect(facts.cues > 20, where, `the launch video's captions do not load (${facts.cues} cues)`);
+  await page.evaluate('scrollTo(0, document.body.scrollHeight), true');
+  const now = await voices(page, v => !v.launch.playing, 1000);
+  expect(!now.launch.playing, where, 'scrolling the launch video out of view leaves it playing');
 }
 
 const VOICES = `(() => {
@@ -322,17 +345,15 @@ const keepsPlayhead = async (page, which, where, message) => {
   expect(!later[which].playing && later[which].time > 0 && Math.abs(later[which].time - paused[which].time) < 0.05, where, message);
 };
 
-async function oneVoice(page, where, name, first) {
+async function oneVoice(page, where, first) {
   const [one, other] = first === 'launch' ? ['.launch-play', '.spec-play'] : ['.spec-play', '.launch-play'];
   const [a, b] = first === 'launch' ? ['launch', 'spec'] : ['spec', 'launch'];
+  await page.evaluate(`[document.querySelector('.launch'), ${MOMENT}].forEach((el, i) => {
+    Object.assign(el.style, { position: 'fixed', top: '120px', left: i * 50 + 'vw', width: '45vw', zIndex: 5 });
+  }), true`);
   await press(page, one);
   let now = await voices(page, v => audible(v[a]) && v[a].time > 0.5);
   expect(audible(now[a]), where, `the ${a} video does not play with sound`);
-  if (first === 'launch') {
-    await page.evaluate(`document.querySelector('.spec-video').scrollIntoView({ block: 'center' }), true`);
-    now = await voices(page, v => v.spec.playing, 1500);
-    expect(!now.spec.playing && audible(now.launch), where, 'scrolling to the spec started it, or stopped the launch video');
-  }
   await press(page, other);
   now = await voices(page, v => audible(v[b]) && !v[a].playing);
   expect(audible(now[b]), where, `switching to the ${b} video does not play it with sound`);
@@ -340,11 +361,66 @@ async function oneVoice(page, where, name, first) {
   await keepsPlayhead(page, a, where, `the paused ${a} video lost its playhead`);
 }
 
+async function playbackLifecycle(page, where) {
+  const state = async () => await page.evaluate(VOICES);
+  const mediaPlay = "window.__mediaPlay?.({ action: 'play' }), true";
+  await page.evaluate("document.querySelector('.spec-video').scrollIntoView({ block: 'center' }), true");
+  expect(await page.evaluate("typeof window.__mediaPlay === 'function'"), where, 'no guard for Media Session play');
+  await page.evaluate(mediaPlay);
+  expect(!(await state()).spec.playing, where, 'Media Session plays a never-started video');
+
+  await press(page, '.spec-play');
+  const started = await voices(page, v => audible(v.spec) && v.spec.time > 0);
+  expect(audible(started.spec) && started.spec.time > 0, where, 'the explicit control does not play the video');
+  await page.evaluate(`Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange')), true`);
+  expect(!(await state()).spec.playing, where, 'a hidden tab keeps playing');
+  await page.evaluate(mediaPlay);
+  expect(!(await state()).spec.playing, where, 'Media Session resumes a hidden video');
+  await page.evaluate("delete document.visibilityState");
+
+  await page.evaluate(mediaPlay);
+  expect(audible((await voices(page, v => audible(v.spec), 1000)).spec), where, 'Media Session cannot resume the visible, previously started video');
+  await page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))");
+  expect(!(await state()).spec.playing, where, 'pagehide leaves the video playing');
+
+  await page.evaluate(mediaPlay);
+  expect(!(await state()).spec.playing, where, 'Media Session resumes a video after pagehide');
+  await page.evaluate(`(() => {
+    const video = document.querySelector('.spec-video');
+    video.play().catch(() => {});
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  })()`);
+  expect(!(await state()).spec.playing, where, 'restoring from the back/forward cache leaves the video playing');
+
+  await page.evaluate(mediaPlay);
+  await voices(page, v => audible(v.spec), 1000);
+  await page.evaluate('scrollTo(0, 0), true');
+  expect(!(await voices(page, v => !v.spec.playing, 1000)).spec.playing, where, 'scrolling away leaves the video playing');
+  await page.evaluate(mediaPlay);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  expect(!(await state()).spec.playing, where, 'Media Session resumes an off-screen video');
+}
+
 async function main() {
   const server = await serve();
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await launch();
   try {
+    for (const path of ['/', '/team/']) {
+      const page = await open(browser, origin, 390, 844, { inApp: true }, path);
+      try {
+        await launchPoster(page, `${path} 390px, in-app browser`);
+      } finally {
+        await page.close();
+      }
+    }
+    const lifecycle = await open(browser, origin, 1280, 800, {});
+    try {
+      await playbackLifecycle(lifecycle, 'playback lifecycle');
+    } finally {
+      await lifecycle.close();
+    }
     for (const [width, height] of SIZES) {
       for (const [name, mode] of Object.entries(MODES)) {
         if (mode.inApp && width > 480) continue;
@@ -361,7 +437,7 @@ async function main() {
           for (const first of ['launch', 'spec']) {
             const page = await open(browser, origin, width, height, mode);
             try {
-              await oneVoice(page, `${where}, ${first} first`, name, first);
+              await oneVoice(page, `${where}, ${first} first`, first);
             } catch (error) {
               failures.push(`${where}, ${first} first: ${error.message}`);
             } finally {

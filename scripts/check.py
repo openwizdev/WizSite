@@ -310,6 +310,8 @@ def fingerprint(name, data):
 
 def built_asset_bytes(name, font_names=None):
     data = (ROOT / NPM_HASHED.get(name, name)).read_bytes()
+    if name in ('site.js', 'app/cards/spec.js'):
+        data += (ROOT / 'video-playback.js').read_bytes()
     if name.endswith('.css') and font_names:
         text = data.decode('utf-8')
         for font, hashed in font_names.items():
