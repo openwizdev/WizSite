@@ -349,7 +349,7 @@ async function oneVoice(page, where, first) {
   const [one, other] = first === 'launch' ? ['.launch-play', '.spec-play'] : ['.spec-play', '.launch-play'];
   const [a, b] = first === 'launch' ? ['launch', 'spec'] : ['spec', 'launch'];
   await page.evaluate(`[document.querySelector('.launch'), ${MOMENT}].forEach((el, i) => {
-    Object.assign(el.style, { position: 'fixed', top: '120px', left: i * 155 + 'px', width: '150px', zIndex: 5 });
+    Object.assign(el.style, { position: 'fixed', top: '120px', left: i * 50 + 'vw', width: '45vw', zIndex: 5 });
   }), true`);
   await press(page, one);
   let now = await voices(page, v => audible(v[a]) && v[a].time > 0.5);
