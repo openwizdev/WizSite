@@ -483,7 +483,15 @@ PRICING_LEAD = ('OpenWiz stays free and open source. Each supporter tier helps f
                 'The software is the same on every tier, including Free.')
 PRICING_FREE = ('The whole product, open source under Apache-2.0.', 'Install it, run fleets, and use the app.',
                 'You pay your own model and machine bills.')
-PRICING_SUPPORTER = ('Support the project.', 'The same OpenWiz as Free.')
+PRICING_SAME = 'The same OpenWiz as Free.'
+PRICING_SUPPORTER = (
+    ('Priority support: your issues get a supporter label and a first answer within 72 hours.', PRICING_SAME),
+    ('Faster priority support (a first answer within 24 hours), and a vote on what goes into next Friday’s version.',
+     PRICING_SAME),
+    ('Everything in Wizard, plus the Thursday-night beta (the prebuilt build about 16 hours before everyone else), '
+     'a direct private line to Jake, and a monthly call.', PRICING_SAME),
+)
+PRICING_CADENCE = 'A new OpenWiz version ships every Friday.'
 PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves.'
 ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
               ' See Pricing. You pay for the models and machines you use.')
@@ -2286,7 +2294,9 @@ def check_pricing(htmls, pages):
     cards = re.findall(r'<article class="price-card(?: price-supporter)?"[\s\S]*?</article>', main)
     assert len(cards) == 4, 'the pricing page has Free and three supporter tiers'
     lists = [tuple(plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)) for card in cards]
-    assert lists == [PRICING_FREE] + [PRICING_SUPPORTER] * 3, f'the four plans: {lists}'
+    assert lists == [PRICING_FREE, *PRICING_SUPPORTER], f'the four plans: {lists}'
+    cadence = re.search(r'<p class="price-cadence">([\s\S]*?)</p>\s*<div class="price-grid">', main)
+    assert cadence and plain(cadence[1]) == PRICING_CADENCE, 'the release cadence line sits just above the tiers'
     amounts = [plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) for card in cards]
     names = [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards]
     assert names == ['Free', 'Apprentice', 'Wizard', 'Archmage'], f'the plan names: {names}'
