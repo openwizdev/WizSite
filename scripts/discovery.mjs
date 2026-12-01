@@ -164,7 +164,7 @@ export function crawlerFiles(about, guide, mirrors, registry) {
     ].join('\n'),
     '## Docs', [
       `- [${plain(intro[2])}](${urlFor(aboutPage)}): What it does, where agents run, and how to install it.`,
-      `- [${plain(guide.match(/<h1>([\s\S]*?)<\/h1>/)[1])}](${urlFor(guidePage)}): What an agent factory is, and how to run a fleet of coding agents with OpenWiz 0.02, step by step.`,
+      `- [${plain(guide.match(/<h1>([\s\S]*?)<\/h1>/)[1])}](${urlFor(guidePage)}): What an agent factory is, and how to run a fleet of coding agents with OpenWiz 0.02 (0.1.1), step by step.`,
       links.find(line => line.startsWith('- [FAQ]')),
       `- [Full OpenWiz text](${site}llms-full.txt): Every indexable page in one file.`,
       `- [README](${repo}/blob/main/README.md): what OpenWiz is and how the kernel fits together`,

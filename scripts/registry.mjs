@@ -87,7 +87,7 @@ const staticPages = [
     'Learn how OpenWiz runs fleets of coding agents, where the agents run, how work is tracked on GitHub, and how to install it.'],
   ['/guides/run-many-coding-agents/', 'How to run many coding agents at once', 'pages', '2026-11-26',
     'How to run many coding agents at once: OpenWiz agent factory',
-    'How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz 0.01, step by step.'],
+    'How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz 0.02 (0.1.1), step by step.'],
   ['/faq/', 'FAQ', 'pages', '2026-11-28',
     'FAQ — OpenWiz',
     'Questions about OpenWiz, the open source kernel for agent factories: what it is, what you need, where your agents run and what it costs.'],
