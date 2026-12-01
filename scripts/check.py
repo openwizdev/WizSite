@@ -377,20 +377,25 @@ COUNT_NOTICE = ('openwiz.dev counts visits with Cloudflare Web Analytics and sel
                 'without cookies or personal data.')
 X_ACCOUNT = 'https://x.com/openwiz'
 CLOUDROOM_LINK = 'https://cloudroom.dev'
-INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/main/docs/install.md#openwiz-010'
+INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/v0.1.1/docs/install.md'
+INSTALL_GUIDE_ARM = INSTALL_GUIDE + '#what-the-agent-does'
+INSTALL_ARM = 'On ARM64 Linux, install from the install guide for now, because the install skill your agent follows still turns ARM Linux away.'
+INSTALL_ARM_HTML = INSTALL_ARM.replace('the install guide', f'<a href="{INSTALL_GUIDE_ARM}" rel="noreferrer">the install guide</a>')
 INSTALL_LINKS = (
     'https://claude.com/product/claude-code',
     'https://openai.com/codex/',
     'https://cal.com/openwiz-jake/setup',
 )
-INSTALL_NOTE = ("No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this computer, with the Claude Code "
-                "or Codex you're signed in to, or on boat.dev; the automatic fleet runs in CloudRoom. "
-                'For a Mac (Apple silicon or Intel) or x86_64 Linux.')
+INSTALL_PLATFORMS = 'For macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later.'
+INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet on your own computer, with the Claude Code "
+                "or Codex you're already signed in to. CloudRoom is installed and signed in to only if you pick it. "
+                + INSTALL_PLATFORMS + ' ' + INSTALL_ARM)
 INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
 INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
-INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this '
-                     "computer, with the Claude Code or Codex you're signed in to, or on boat.dev; the automatic fleet runs in "
-                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a>. For a Mac (Apple silicon or Intel) or x86_64 Linux.</p>'
+INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet '
+                     "on your own computer, with the Claude Code or Codex you're already signed in to. "
+                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a> is installed and signed in to only if you pick it. '
+                     + INSTALL_PLATFORMS + ' ' + INSTALL_ARM_HTML + '</p>'
                      + INSTALL_PREREQS_HTML + '</details>')
 FAQ = (ROOT / 'faq.html').read_text()
 FAQ_TOP = re.sub(r'<(/?)h3\b', r'<\1h2', re.sub(r'<(/?)h2\b', r'<\1h1', FAQ))
@@ -405,16 +410,18 @@ FAQ_QUESTIONS = ('What is OpenWiz?', 'What is a kernel?', 'What do I need to run
                  'Can you set it up for my team?', 'How does openwiz.dev count visits and clicks?')
 DISAMBIGUATION = ('This OpenWiz is the open source agent factory for coding agents. It is not the open firmware for the GP2X Wiz handheld '
                   'or the Windows utility of the same name.')
-FAQ_PREREQS = ('A Mac (Apple silicon or Intel) or x86_64 Linux, with Python 3.9 or later, git, and the GitHub CLI (gh). '
-               'See the install guide for every step and command.')
+FAQ_PREREQS = ('macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later, with Python 3.9 or later, '
+               'git, and the GitHub CLI (gh). ' + INSTALL_ARM + ' See the install guide for every step and command.')
 FAQ_TEAM = 'Yes. Book a 30-minute call. Your first fleet ships on it.'
 SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter tiers. '
                   'Each tier supports the project and includes the same software as Free.')
 FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). ' + SUPPORTER_COST +
             ' See Pricing. You still pay only for the models and machines you already use.')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
-             'or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.01, you start builders by '
-             'hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.')
+             "or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.02, your first fleet's builders "
+             'and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet '
+             'every 10 minutes. In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic '
+             'fleet ran in CloudRoom.')
 
 
 def with_footer(html):
@@ -444,7 +451,7 @@ ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
 GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
-GUIDE_NEVER = re.compile(r'\b0\.1\.[1-9]|\b0\.0[2-9]\b')
+GUIDE_NEVER = re.compile(r'\b0\.1\.(?:[2-9]|\d\d)|\b0\.0[3-9]\b')
 NOT_FOUND = '404.html'
 COUNTERS_PAGE = 'counters/index.html'
 COUNTERS_SLOT = '<template data-slot="counters"></template>'
@@ -1337,7 +1344,7 @@ def check_discovery(root, pages):
     assert how_to.get('name') == GUIDE_H1 and re.findall(r'<h1>([\s\S]*?)</h1>', guide_main) == [GUIDE_H1], 'the guide h1 and HowTo name'
     assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
         'the guide JSON-LD must match its description and link to the application'
-    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01'
+    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01 and 0.02'
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
         'the overview links the guide'
 
@@ -2419,7 +2426,7 @@ def check_faq(htmls, pages, names):
             f'each question ships open and disabled until faq.js runs: {plain(question)}'
         assert plain(answer), f'a question without its answer: {plain(question)}'
         for href in re.findall(r'href="([^"]*)"', answer):
-            assert href.startswith('/') or href == INSTALL_GUIDE, f'an answer links off the site: {href}'
+            assert href.startswith('/') or href in (INSTALL_GUIDE, INSTALL_GUIDE_ARM), f'an answer links off the site: {href}'
     prereqs = [plain(a) for _, q, _, a in rows if plain(q) == 'What do I need before installing?']
     assert prereqs == [FAQ_PREREQS], f'the Questions\u2019 answer to What do I need before installing?: {FAQ_PREREQS}'
     where = [plain(a) for _, q, _, a in rows if plain(q) == 'Where do my agents run?']

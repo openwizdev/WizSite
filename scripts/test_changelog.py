@@ -377,8 +377,7 @@ class Ship(unittest.TestCase):
         (root / '.git/info/exclude').write_text('/node_modules\n')
         return root
 
-    def add_future(self, root):
-        # The fixture's 0.2.0 entry, published after the site's real releases (0.01 and 0.02), so it takes the next public name.
+    def add_fixture_after_the_real_releases_as_0_03(self, root):
         data = json.loads((SHIP / '0.02.json').read_text())
         (root / 'changelog/releases/0.03.json').write_text(json.dumps({**data, 'name': '0.03'}, indent=2) + '\n')
 
@@ -395,7 +394,7 @@ class Ship(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = self.site(temp)
             today = self.build(root)
-            self.add_future(root)
+            self.add_fixture_after_the_real_releases_as_0_03(root)
             self.assertEqual(self.build(root, 'off'), today)
             shipped = self.build(root, 'on')
             entries = Entries(shipped.split('<!-- releases:start -->')[1].split('<!-- releases:end -->')[0]).entries
@@ -416,7 +415,7 @@ class Ship(unittest.TestCase):
     def test_sixty_lines_fit_a_phone_and_a_wide_screen(self):
         with tempfile.TemporaryDirectory() as temp:
             root = self.site(temp)
-            self.add_future(root)
+            self.add_fixture_after_the_real_releases_as_0_03(root)
             built = self.build(root, 'on', check=False)
             (root / 'dist/changelog/index.html').write_text(built.replace('</body>', MEASURE + '</body>'))
             for width, height in ((390, 844), (1440, 900)):
