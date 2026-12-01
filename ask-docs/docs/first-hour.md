@@ -50,7 +50,5 @@ again when you press **Refresh**. It never sends, starts or stops anything.
 - **Failed or unknown:** a read did not answer or answered only in part. Press
   **Refresh**. Work already running carries on.
 
-Feedback and sharing are on **Home**. OpenWiz stays free and open source.
-Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter
-tiers. Each tier supports the project and includes the same software as Free.
-CloudRoom and model charges are separate and not included.
+Feedback and sharing are on **Home**. OpenWiz is free now. Paid plans come
+later. CloudRoom and model charges are separate and not included.

@@ -259,7 +259,6 @@ code,.v{font-family:var(--ow-font-mono)}
 .spec-link:hover { text-decoration-color: currentColor; }
 .spec-frame { position: relative; overflow: hidden; border-radius: 12px; background: #25211e; box-shadow: 0 0 0 1px #726052, 0 18px 48px #090706b0; }
 .spec-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1b1816; }
-.spec-video:not([controls]) { cursor: pointer; }
 .spec-video:focus-visible { outline: 2px solid var(--orchid); outline-offset: -2px; }
 .spec-video::cue { color: #fff; background: rgba(15, 17, 21, .85); }
 .spec-frame { container-type: inline-size; }
@@ -752,16 +751,17 @@ body.landing > main { flex: 1 0 auto; }
   @keyframes faq-ask-caret { to { opacity: 0; } }
 }
 .product-hero .launch { grid-column: 1 / -1; margin: clamp(8px, 2vw, 24px) 0 0; }
-.launch-frame { position: relative; overflow: hidden; border-radius: var(--round); background: #1b1816; box-shadow: 0 0 0 1px var(--line), 0 24px 60px #090706b0; }
+.launch-frame { --launch-play-inset: clamp(14px, 3vw, 40px); position: relative; overflow: hidden; border-radius: var(--round); background: #1b1816; box-shadow: 0 0 0 1px var(--line), 0 24px 60px #090706b0; }
 .launch-video { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 666; object-fit: contain; background: #1b1816; }
 .launch-video:focus-visible { outline: 2px solid var(--orchid); outline-offset: -2px; }
 .launch-video::cue { color: #fff; background: rgba(15, 17, 21, .85); }
-.launch-play { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: clamp(10px, 1.6vw, 18px); padding: clamp(14px, 3vw, 40px); border: 0; background: linear-gradient(to top, rgb(14 12 10 / 72%), transparent 50%); color: var(--ink); font: 600 clamp(16px, 2.1vw, 24px)/1.2 var(--ow-font-sans); letter-spacing: -.01em; text-align: left; cursor: pointer; }
+.launch-frame:has(> .launch-play:not([hidden]))::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(14 12 10 / 72%), transparent 50%); pointer-events: none; }
+.launch-play { position: absolute; bottom: var(--launch-play-inset); left: var(--launch-play-inset); z-index: 1; max-width: calc(100% - 2 * var(--launch-play-inset)); display: flex; align-items: flex-end; gap: clamp(10px, 1.6vw, 18px); padding: 0; border: 0; background: transparent; color: var(--ink); font: 600 clamp(16px, 2.1vw, 24px)/1.2 var(--ow-font-sans); letter-spacing: -.01em; text-align: left; cursor: pointer; }
 .launch-play[hidden] { display: none; }
 .launch-play > span { display: grid; flex: none; place-items: center; width: clamp(44px, 5.6vw, 72px); aspect-ratio: 1; border-radius: 50%; background: #cfc6b8; color: var(--ground); }
 .launch-play:hover > span { background: var(--ink); }
 .launch-play svg { width: 40%; height: 40%; margin-left: 6%; fill: currentColor; }
-.launch-play:focus-visible { outline: 2px solid var(--orchid); outline-offset: -6px; border-radius: var(--round); }
+.launch-play:focus-visible { outline: 2px solid var(--orchid); outline-offset: 4px; border-radius: var(--round); }
 .launch figcaption { display: flex; justify-content: flex-end; }
 .launch-post { display: inline-flex; align-items: center; min-height: 44px; color: var(--grey2); font-size: 14px; text-decoration: underline 1px; text-decoration-color: var(--edge); text-underline-offset: .3em; }
 .launch-post:hover { color: var(--ink); text-decoration-color: currentColor; }
@@ -781,6 +781,7 @@ body.landing > main { flex: 1 0 auto; }
 .pricing-mark { width: 36px; height: 36px; }
 .pricing h1 { margin-top: 14px; font-size: clamp(40px, 6vw, 72px); font-weight: 740; letter-spacing: -.05em; line-height: 1; }
 .pricing-lead { max-width: 42em; margin-top: 16px; color: var(--grey2); font-size: 17px; line-height: 1.5; }
+.price-cadence { margin-top: 18px; color: var(--grey2); font-size: 15px; line-height: 1.5; }
 .price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }
 .price-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
 .price-supporter { border-color: #7c6140; background: #16130f; }

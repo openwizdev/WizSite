@@ -133,8 +133,16 @@ test('a spec with a same-origin video plays on its card only when pressed, behin
     await run.page.run(`document.querySelector('#under-test .spec-card-sound').click(), document.querySelector('#under-test video').click(), true`);
     await new Promise(resolve => setTimeout(resolve, 1000));
     assert.equal((await run.page.run(VIDEO)).playing, false, 'a scripted click, not a press, starts the video');
+    const point = await run.page.run(`(() => {
+      const rect = document.querySelector('#under-test video').getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    await run.page.pointerClick(point.x, point.y);
+    assert.equal((await run.page.run(VIDEO)).playing, false, 'a trusted click on the video surface starts it');
     await run.page.tap('Play with sound');
     await run.page.until(`(${VIDEO}).playing && !(${VIDEO}).muted`, 'the video playing with sound');
+    await run.page.run('scrollTo(0, 0), true');
+    await run.page.until(`!(${VIDEO}).playing`, 'the off-screen video paused');
     assert.deepEqual(run.world.violations, []);
     assert.deepEqual(run.world.writes(), []);
   } finally {

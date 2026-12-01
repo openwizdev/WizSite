@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -101,11 +103,22 @@ for (const bad of [[], {}, [{ id: 'free' }], [{ ...free, id: 'bad id' }],
 }
 ''')
 
-    def test_no_site_page_mentions_old_five_dollar_tier_or_priority_support(self):
+    def test_old_five_dollar_tier_is_gone_and_priority_support_is_pricing_copy(self):
+        pricing_url = 'https://openwiz.dev/pricing/'
         for rel in (*SITE_PAGES, 'ask-index.json', 'llms.txt', 'llms-full.txt'):
             text = (ROOT / 'dist' / rel).read_text()
             self.assertNotRegex(text, r'\$5\b', f'old $5 tier still present in {rel}')
-            self.assertNotRegex(text, r'priority support', f'priority support still present in {rel}')
+            if rel == 'ask-index.json':
+                index = json.loads(text)
+                sections = [(index['sources'][entry['source']]['url'], entry['text']) for entry in index['passages']]
+            elif rel == 'llms-full.txt':
+                parts = re.split(r'^## [^\n]+\n\nURL: (https://[^\n]+)\n\n', text, flags=re.M)
+                sections = [('llms-full.txt preamble', parts[0]), *zip(parts[1::2], parts[2::2], strict=True)]
+            else:
+                sections = [(pricing_url if rel == 'pricing/index.html' else rel, text)]
+            for source, copy in sections:
+                if source != pricing_url:
+                    self.assertNotRegex(copy, r'(?i)priority support', f'priority support outside pricing in {source}')
 
     def test_discovery_offers(self):
         self.assert_node(r'''
@@ -131,6 +144,22 @@ assert.deepEqual(software.offers.map(({ name, price, priceCurrency }) => [name, 
             page.write_text(original.replace(label, '>Unavailable<', 1))
             with self.assertRaisesRegex(AssertionError, 'checkout control comes from pricing/checkout.json'):
                 check_site(root)
+
+    def test_check_pins_the_tier_perks_and_cadence(self):
+        cases = {
+            'tier perks match pricing/tiers.json': ('<li>The same OpenWiz as Free.</li>', ''),
+            'the release cadence line': ('A new OpenWiz version ships every Friday.', 'A new OpenWiz version ships soon.'),
+        }
+        for message, (old, new) in cases.items():
+            with self.subTest(message), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve() / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                page = root / 'pricing/index.html'
+                original = page.read_text()
+                self.assertIn(old, original)
+                page.write_text(original.replace(old, new, 1))
+                with self.assertRaisesRegex(AssertionError, message):
+                    check_site(root)
 
 
 if __name__ == '__main__':

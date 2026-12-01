@@ -8,7 +8,7 @@ export { pages } from './registry.mjs';
 const github = 'https://github.com/openwizdev';
 const repo = github + '/OpenWiz';
 const skillsRepo = github + '/WizSkills';
-const skillsRef = 'maint/0.2';
+const skillsRef = 'v0.4.2';
 export const entityName = 'OpenWiz, the open source agent factory';
 const disambiguation = 'OpenWiz is the open source agent factory for coding agents such as Claude Code and Codex, made by the openwizdev organization on GitHub. It is not the open firmware for the GP2X Wiz handheld or the Windows utility of the same name.';
 const sameAs = [github, repo, 'https://x.com/openwiz'];
@@ -155,12 +155,12 @@ export function crawlerFiles(about, guide, mirrors, registry) {
     '## Install', [
       `- [SKILL.md](${site}SKILL.md): a short Agent Skill that installs OpenWiz from the one line`,
       `- [Install skill](${skillsRepo}/blob/${skillsRef}/skills/install/SKILL.md): the full install your agent follows (WizSkills ${skillsRef})`,
-      `- [Install guide](${repo}/blob/main/docs/install.md#openwiz-010): every step and command, what it may change, and how to recover or remove it`,
-      `- [Release 0.1.0](${repo}/releases/tag/v0.1.0): the verified prebuilt packages`,
+      `- [Install guide](${repo}/blob/v0.1.1/docs/install.md): every step and command, what it may change, and how to recover or remove it`,
+      `- [Release 0.1.1](${repo}/releases/tag/v0.1.1): the verified prebuilt packages`,
     ].join('\n'),
     '## Docs', [
       `- [${plain(intro[2])}](${urlFor(aboutPage)}): What it does, where agents run, and how to install it.`,
-      `- [${plain(guide.match(/<h1>([\s\S]*?)<\/h1>/)[1])}](${urlFor(guidePage)}): What an agent factory is, and how to run a fleet of coding agents with OpenWiz 0.01, step by step.`,
+      `- [${plain(guide.match(/<h1>([\s\S]*?)<\/h1>/)[1])}](${urlFor(guidePage)}): What an agent factory is, and how to run a fleet of coding agents with OpenWiz 0.02 (0.1.1), step by step.`,
       links.find(line => line.startsWith('- [FAQ]')),
       `- [Full OpenWiz text](${site}llms-full.txt): Every indexable page in one file.`,
       `- [README](${repo}/blob/main/README.md): what OpenWiz is and how the kernel fits together`,

@@ -270,6 +270,9 @@ export async function open(browser, world) {
       if (!el) throw new Error('no visible control: ' + ${JSON.stringify(text)});
       el.click();
     })()`),
+    pointerClick: async (x, y) => {
+      for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    },
     async tap(text) {
       const box = await page.run(`(() => {
         ${LABEL}
@@ -279,7 +282,7 @@ export async function open(browser, world) {
         const r = el.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
-      for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
+      await page.pointerClick(box.x, box.y);
     },
     close: async () => {
       await browser.send('Target.closeTarget', { targetId });
