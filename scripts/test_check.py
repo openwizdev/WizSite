@@ -14,7 +14,7 @@ import re
 
 from check import SHARE_IMAGES, SHARE_IMAGE_PINS
 
-from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
+from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
 
 REMOVED_ART = (
     'art/spec-video.mp4',
@@ -72,6 +72,100 @@ def with_switch(state):
     section = subprocess.run(['node', str(ROOT / 'scripts/changelog.mjs'), '--switch', state], capture_output=True, text=True, check=True).stdout
     before, rest = built.split('<!-- releases:start -->')
     return before + '<!-- releases:start -->' + section + '<!-- releases:end -->' + rest.split('<!-- releases:end -->')[1]
+
+
+class MarketBrowser(unittest.TestCase):
+    def test_browsing_controls_in_the_built_page(self):
+        result = subprocess.run(['node', '--input-type=module'], input=r"""
+            import { launch, open, SITE, World } from './tests/v2/browser.mjs';
+
+            const browser = await launch();
+            try {
+                const results = {};
+                for (const scripted of [true, false]) {
+                    const world = new World();
+                    if (!scripted) {
+                        const answer = world.answer.bind(world);
+                        world.answer = request => /^\/site\.[0-9a-f]+\.js$/.test(new URL(request.url).pathname)
+                            ? null : answer(request);
+                    }
+                    const page = await open(browser, world);
+                    try {
+                        await page.size(360, 800, true);
+                        await page.go(SITE + '/market/');
+                        await page.until('location.pathname === "/market/" && document.readyState === "complete"', 'Market');
+                        await page.run('document.fonts.ready.then(() => true)');
+                        results[scripted ? 'search works with script' : 'search is hidden without script'] = await page.run(`(() => {
+                            const search = document.querySelector('#market-q');
+                            if (!${scripted}) return search.getClientRects().length === 0;
+                            search.value = 'a search with no matching listing';
+                            search.dispatchEvent(new Event('input', { bubbles: true }));
+                            const empty = document.querySelector('.market-none').getClientRects().length > 0;
+                            search.value = '';
+                            search.dispatchEvent(new Event('input', { bubbles: true }));
+                            return search.getClientRects().length > 0 && empty;
+                        })()`);
+                        for (const width of [320, 360, 375]) {
+                            await page.size(width, 800, true);
+                            const [fits, canScroll] = await page.run(`(() => {
+                                const fit = document.querySelector('.market-tools').getBoundingClientRect().right;
+                                const groups = [...document.querySelectorAll('.market-tools fieldset')];
+                                const search = document.querySelector('#market-q');
+                                const kind = groups[0];
+                                const more = kind.querySelector('label[for="market-kind-other"]');
+                                kind.scrollLeft = kind.scrollWidth;
+                                return [
+                                    innerWidth === ${width} && document.documentElement.scrollWidth === ${width} &&
+                                        [search, ...groups].every(el => el.getBoundingClientRect().right <= fit),
+                                    kind.scrollLeft > 0 && more.getBoundingClientRect().right <= kind.getBoundingClientRect().right,
+                                ];
+                            })()`);
+                            const mode = scripted ? 'with script' : 'without script';
+                            results[`controls fit at ${width}px ${mode}`] = fits;
+                            results[`More scrolls into view at ${width}px ${mode}`] = canScroll;
+                        }
+                        if (scripted) {
+                            const style = await page.run(`(() => {
+                                const tally = document.querySelector('.market-stats .is-verified');
+                                const range = document.createRange();
+                                range.selectNode(tally.lastChild);
+                                const publish = document.querySelector('.market-publish-jump');
+                                return {
+                                    'verified tally has a gap': range.getBoundingClientRect().left > tally.firstElementChild.getBoundingClientRect().right,
+                                    'publish pill has no underline': getComputedStyle(publish).textDecorationLine === 'none',
+                                    'phone filter targets are at least 44px tall': [...document.querySelectorAll('.market-tools fieldset label')].every(label => label.offsetHeight >= 44),
+                                };
+                            })()`);
+                            Object.assign(results, style);
+                            await page.run(`(() => {
+                                const sort = document.querySelector('#market-sort-verified');
+                                sort.click();
+                                document.querySelector('.market-card .market-tags a').focus();
+                            })()`);
+                            await page.key('Enter');
+                            results['keyboard tag activation keeps focus'] = await page.run(`
+                                document.activeElement.matches('.market-card .market-tags a') &&
+                                    document.querySelector('.market').classList.contains('is-tagged')
+                            `);
+                            results['phone clear tag target is at least 44px tall'] =
+                                await page.run("document.querySelector('#market-clear-tag').offsetHeight >= 44");
+                        }
+                        if (world.violations.length) throw new Error(world.violations.join('\n'));
+                    } finally {
+                        await page.close();
+                    }
+                }
+                console.log(JSON.stringify(results));
+            } finally {
+                await browser.close();
+            }
+        """, cwd=ROOT, capture_output=True, text=True, timeout=40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cases = json.loads(result.stdout)
+        self.assertEqual(len(cases), 19)
+        for behaviour, passed in cases.items():
+            with self.subTest(behaviour=behaviour):
+                self.assertIs(passed, True)
 
 
 class Checks(unittest.TestCase):
@@ -327,7 +421,7 @@ class Checks(unittest.TestCase):
                 (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
                 (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
                 (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
-                (guide, r'OpenWiz 0\.01 \(version 0\.1\.0\)', 'OpenWiz 0.02 (version 0.1.1)', 'names only OpenWiz 0.01'),
+                (guide, r'OpenWiz 0\.02 \(version 0\.1\.1\)', 'OpenWiz 0.03 (version 0.2.0)', 'names only OpenWiz 0.01 and 0.02'),
                 ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
                 ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
                 ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
@@ -1193,9 +1287,11 @@ echo <name>
         breaks = [
             ('index.html', note, ''),
             ('index.html', note, note + note),
-            ('index.html', note, note.replace('x86_64 Linux', 'Linux')),
-            ('index.html', note, note.replace('Mac (Apple silicon or Intel)', 'Mac')),
-            ('index.html', note, note.replace('No CloudRoom needed to install. ', '')),
+            ('index.html', note, note.replace('x86_64 or ARM64 (aarch64)', 'x86_64')),
+            ('index.html', note, note.replace('macOS on Apple silicon or Intel', 'macOS')),
+            ('index.html', note, note.replace('No CloudRoom needed: ', '')),
+            ('index.html', note, note.replace(" " + INSTALL_ARM_HTML, "")),
+            ('index.html', note, note.replace('#what-the-agent-does', '#openwiz-010')),
             ('index.html', note, note.replace(link, 'CloudRoom')),
             ('index.html', note, note.replace('https://cloudroom.dev', 'https://cloudroom.dev/x')),
             ('index.html', note, note.replace(' rel="noreferrer"', '')),
@@ -1217,24 +1313,24 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz 0.01 <small>0.1.0</small></p>'
+        label = '<p class="install-version">OpenWiz 0.02 <small>0.1.1</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
         self.assertEqual(len(shipped), 1, 'one install switch')
         hint = '<p class="install-hint">'
         breaks = [
-            (label, label.replace('0.1.0', '0.1.1')),
-            (label, label.replace('0.01', '0.02')),
-            (label, label.replace('OpenWiz 0.01', 'OpenWiz')),
+            (label, label.replace('0.1.1', '0.1.0')),
+            (label, label.replace('0.02', '0.01')),
+            (label, label.replace('OpenWiz 0.02', 'OpenWiz')),
             (label, ''),
             (label, label + label),
-            (hint, '<p>0.1.0</p>' + hint),
-            ('</main>', '<p>Now 0.1.0</p></main>'),
-            ('</main>', '<p>OpenWiz 0.01 <small>0.1.0</small></p></main>'),
+            (hint, '<p>0.1.1</p>' + hint),
+            ('</main>', '<p>Now 0.1.1</p></main>'),
+            ('</main>', '<p>OpenWiz 0.02 <small>0.1.1</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz 0.01 <small>0.1.0</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz 0.02 <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1447,6 +1543,17 @@ echo <name>
             with self.subTest(place=place, html=html), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
+                market_path = root / 'market/index.html'
+                rendered = subprocess.run(['node', '--input-type=module', '-e', """
+                    import { readFileSync } from 'node:fs';
+                    import { render, withMarket } from './scripts/market.mjs';
+                    const page = readFileSync(process.argv[1], 'utf8');
+                    const index = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+                    const slot = '<template data-slot="market"></template>';
+                    const stripped = page.replace(/<!-- market:start -->[\\s\\S]*<!-- market:end -->/, slot);
+                    process.stdout.write(withMarket(stripped, render(index)));
+                """, str(market_path), str(registry)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+                market_path.write_text(rendered)
                 path = root / ('drivers/index.html' if place == 'drivers' else 'market/index.html')
                 mark = '<!-- market:end -->' if place == 'generated' else '</main>'
                 path.write_text(path.read_text().replace(mark, html + mark, 1))
@@ -1515,7 +1622,7 @@ echo <name>
             'links off the site': lambda f: f.replace('href="/team/#book"', 'href="https://example.com/"', 1),
             'answer to What do I need before installing': lambda f: f.replace('Python 3.9 or later', 'Python', 1),
             'answer to Where do my agents run': lambda f: f.replace(FAQ_WHERE, 'Wherever you choose: your own computer or a VPS, Cloudroom, or boat.dev. Each has a driver that passed the same five-check test.', 1),
-            'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.01, you start builders by hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.', '', 1),
+            'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', '', 1),
             'answer to Where do my agents run  ': lambda f: f.replace(FAQ_WHERE, 'Anywhere.', 1).replace('OpenWiz is free and open source', FAQ_WHERE + ' OpenWiz is free and open source', 1),
             'team answer': lambda f: f.replace('Your first fleet ships on it.', 'Your first fleet runs in a day.', 1),
             'the same visit and click notice': lambda f: f.replace(check.COUNT_NOTICE, 'Visits are counted.', 1),

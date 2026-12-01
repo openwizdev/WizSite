@@ -310,6 +310,8 @@ def fingerprint(name, data):
 
 def built_asset_bytes(name, font_names=None):
     data = (ROOT / NPM_HASHED.get(name, name)).read_bytes()
+    if name in ('site.js', 'app/cards/spec.js'):
+        data += (ROOT / 'video-playback.js').read_bytes()
     if name.endswith('.css') and font_names:
         text = data.decode('utf-8')
         for font, hashed in font_names.items():
@@ -319,7 +321,7 @@ def built_asset_bytes(name, font_names=None):
 
 
 def fill_checkout(html):
-    if 'data-slot="checkout"' not in html:
+    if 'data-slot="checkout-' not in html:
         return html
     return subprocess.run(
         ['node', '--input-type=module', '-e',
@@ -375,20 +377,25 @@ COUNT_NOTICE = ('openwiz.dev counts visits with Cloudflare Web Analytics and sel
                 'without cookies or personal data.')
 X_ACCOUNT = 'https://x.com/openwiz'
 CLOUDROOM_LINK = 'https://cloudroom.dev'
-INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/main/docs/install.md#openwiz-010'
+INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/v0.1.1/docs/install.md'
+INSTALL_GUIDE_ARM = INSTALL_GUIDE + '#what-the-agent-does'
+INSTALL_ARM = 'On ARM64 Linux, install from the install guide for now, because the install skill your agent follows still turns ARM Linux away.'
+INSTALL_ARM_HTML = INSTALL_ARM.replace('the install guide', f'<a href="{INSTALL_GUIDE_ARM}" rel="noreferrer">the install guide</a>')
 INSTALL_LINKS = (
     'https://claude.com/product/claude-code',
     'https://openai.com/codex/',
     'https://cal.com/openwiz-jake/setup',
 )
-INSTALL_NOTE = ("No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this computer, with the Claude Code "
-                "or Codex you're signed in to, or on boat.dev; the automatic fleet runs in CloudRoom. "
-                'For a Mac (Apple silicon or Intel) or x86_64 Linux.')
+INSTALL_PLATFORMS = 'For macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later.'
+INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet on your own computer, with the Claude Code "
+                "or Codex you're already signed in to. CloudRoom is installed and signed in to only if you pick it. "
+                + INSTALL_PLATFORMS + ' ' + INSTALL_ARM)
 INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
 INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
-INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this '
-                     "computer, with the Claude Code or Codex you're signed in to, or on boat.dev; the automatic fleet runs in "
-                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a>. For a Mac (Apple silicon or Intel) or x86_64 Linux.</p>'
+INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet '
+                     "on your own computer, with the Claude Code or Codex you're already signed in to. "
+                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a> is installed and signed in to only if you pick it. '
+                     + INSTALL_PLATFORMS + ' ' + INSTALL_ARM_HTML + '</p>'
                      + INSTALL_PREREQS_HTML + '</details>')
 FAQ = (ROOT / 'faq.html').read_text()
 FAQ_TOP = re.sub(r'<(/?)h3\b', r'<\1h2', re.sub(r'<(/?)h2\b', r'<\1h1', FAQ))
@@ -403,14 +410,18 @@ FAQ_QUESTIONS = ('What is OpenWiz?', 'What is a kernel?', 'What do I need to run
                  'Can you set it up for my team?', 'How does openwiz.dev count visits and clicks?')
 DISAMBIGUATION = ('This OpenWiz is the open source agent factory for coding agents. It is not the open firmware for the GP2X Wiz handheld '
                   'or the Windows utility of the same name.')
-FAQ_PREREQS = ('A Mac (Apple silicon or Intel) or x86_64 Linux, with Python 3.9 or later, git, and the GitHub CLI (gh). '
-               'See the install guide for every step and command.')
+FAQ_PREREQS = ('macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later, with Python 3.9 or later, '
+               'git, and the GitHub CLI (gh). ' + INSTALL_ARM + ' See the install guide for every step and command.')
 FAQ_TEAM = 'Yes. Book a 30-minute call. Your first fleet ships on it.'
-FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). Supporter is $5 per month for priority support and to support the project, '
-            'and it adds nothing else. See Pricing. You still pay only for the models and machines you already use.')
+SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter tiers. '
+                  'Each tier supports the project and includes the same software as Free.')
+FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). ' + SUPPORTER_COST +
+            ' See Pricing. You still pay only for the models and machines you already use.')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
-             'or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.01, you start builders by '
-             'hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.')
+             "or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.02, your first fleet's builders "
+             'and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet '
+             'every 10 minutes. In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic '
+             'fleet ran in CloudRoom.')
 
 
 def with_footer(html):
@@ -440,7 +451,7 @@ ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
 GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
-GUIDE_NEVER = re.compile(r'\b0\.1\.[1-9]|\b0\.0[2-9]\b')
+GUIDE_NEVER = re.compile(r'\b0\.1\.(?:[2-9]|\d\d)|\b0\.0[3-9]\b')
 NOT_FOUND = '404.html'
 COUNTERS_PAGE = 'counters/index.html'
 COUNTERS_SLOT = '<template data-slot="counters"></template>'
@@ -475,17 +486,25 @@ FONT_HASHES = {
     'fonts/OFL.txt': 'c683bfbcc7e087f5d37a54ef628f10387c451a83ddc459b151403a164ac46c90',
 }
 PRICING_PAGE = 'pricing/index.html'
-PRICING_LEAD = ('OpenWiz stays free and open source. Supporter is $5 per month: priority support, and you support the project. '
-                'The software is the same either way.')
+PRICING_LEAD = ('OpenWiz stays free and open source. Each supporter tier helps fund the project. '
+                'The software is the same on every tier, including Free.')
 PRICING_FREE = ('The whole product, open source under Apache-2.0.', 'Install it, run fleets, and use the app.',
                 'You pay your own model and machine bills.')
-PRICING_SUPPORTER = ('Priority support.', 'You support the project.', 'Nothing else. The same OpenWiz as Free.')
-PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves. Neither plan includes those charges.'
-ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. Supporter is $5 per month for priority support and to support the project. '
-              'It adds nothing else to the software. See Pricing. You pay for the models and machines you use.')
-GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. Supporter is $5 per month for priority support and to support the project, '
-              'and the software stays the same. See Pricing. You pay only for the models and machines you use: your Claude Code or Codex plan, '
-              'and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom\u2019s charges are its own, on your plan with it.')
+PRICING_SAME = 'The same OpenWiz as Free.'
+PRICING_SUPPORTER = (
+    ('Priority support: your issues get a supporter label and a first answer within 72 hours.', PRICING_SAME),
+    ('Faster priority support (a first answer within 24 hours), and a vote on what goes into next Friday’s version.',
+     PRICING_SAME),
+    ('Everything in Wizard, plus the Thursday-night beta (the prebuilt build about 16 hours before everyone else), '
+     'a direct private line to Jake, and a monthly call.', PRICING_SAME),
+)
+PRICING_CADENCE = 'A new OpenWiz version ships every Friday.'
+PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves.'
+ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
+              ' See Pricing. You pay for the models and machines you use.')
+GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
+              ' See Pricing. You pay only for the models and machines you use: your Claude Code or Codex plan, '
+              'and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom’s charges are its own, on your plan with it.')
 ENTITY_NAME = 'OpenWiz, the open source agent factory'
 
 
@@ -1021,7 +1040,7 @@ def check_market_refs(root, path, page, pages, market):
 
 
 MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a'}
-MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-status', 'data-stage'}
+MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-kind', 'data-status', 'data-stage'}
 
 
 class MarketMarkup(HTMLParser):
@@ -1335,7 +1354,7 @@ def check_discovery(root, pages):
     assert how_to.get('name') == GUIDE_H1 and re.findall(r'<h1>([\s\S]*?)</h1>', guide_main) == [GUIDE_H1], 'the guide h1 and HowTo name'
     assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
         'the guide JSON-LD must match its description and link to the application'
-    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01'
+    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01 and 0.02'
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
         'the overview links the guide'
 
@@ -1769,7 +1788,7 @@ INSTALL_LINE = 'Install OpenWiz from github.com/openwizdev/OpenWiz'
 INSTALL_HINT = 'Paste this into your AI helper'
 INSTALL_BUTTON = {'coming-soon': 'Copy · coming soon', 'live': 'Copy'}
 INSTALL_SWITCH = ('coming-soon', 'live')
-INSTALL_VERSION = 'OpenWiz 0.01 0.1.0'
+INSTALL_VERSION = 'OpenWiz 0.02 0.1.1'
 
 
 def check_install(landing, page):
@@ -2280,12 +2299,12 @@ def check_driver_token(drivers, main):
 
 
 def check_pricing(htmls, pages):
-    bundle = json.loads(subprocess.run(
+    checkout = json.loads(subprocess.run(
         ['node', '--input-type=module', '-e',
          "import { readCheckout, checkoutControl } from './scripts/pricing.mjs';"
-         "process.stdout.write(JSON.stringify({url: readCheckout(), control: checkoutControl(readCheckout())}));"],
+         "process.stdout.write(JSON.stringify(Object.entries(readCheckout()).map(([tier, url]) =>"
+         "({tier, url, control: checkoutControl(tier, url)}))));"],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, check=True).stdout)
-    url, control = bundle['url'], bundle['control']
     landing = top_bar(htmls['index.html']).replace(' aria-current="page"', '')
     current_for = {'drivers/index.html': ['Drivers'], 'changelog/index.html': ['Changelog'], PRICING_PAGE: ['Pricing']}
     for name, html in htmls.items():
@@ -2293,22 +2312,29 @@ def check_pricing(htmls, pages):
         assert bar.replace(' aria-current="page"', '') == landing, f'the {name} top bar must match the landing'
         current = re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', bar)
         assert current == current_for.get(name, []), f'the {name} top bar marks the current page: {current}'
-        assert html.count('data-checkout') == (1 if name == PRICING_PAGE else 0), f'one checkout control, on the pricing page: {name}'
-        assert pages[name].checkout == ([url or ''] if name == PRICING_PAGE else []), \
-            f'the checkout control is the pricing page\'s only: {name} {pages[name].checkout}'
+        expected = [entry['url'] for entry in checkout] if name == PRICING_PAGE else []
+        assert html.count('data-checkout') == len(expected), f'checkout controls belong to the pricing page: {name}'
+        assert pages[name].checkout == expected, f'checkout URLs must match pricing/checkout.json: {name}'
     page = htmls[PRICING_PAGE]
-    assert '<template data-slot="checkout">' not in page, 'the pricing page needs its checkout slot filled'
-    assert page.count(control) == 1, 'the pricing page checkout control comes from pricing/checkout.json'
+    assert 'data-slot="checkout-' not in page, 'the pricing page needs every checkout slot filled'
     assert not re.search(r'<(?:form|input|textarea|select)\b', page), 'the pricing page collects no payment details'
     main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', page)[1]
     assert plain(re.search(r'<p class="pricing-lead">([\s\S]*?)</p>', main)[1]) == PRICING_LEAD, 'the pricing lead'
     cards = re.findall(r'<article class="price-card(?: price-supporter)?"[\s\S]*?</article>', main)
-    assert len(cards) == 2 and 'price-supporter' in cards[1], 'the pricing page has Free, then Supporter'
+    assert len(cards) == 4, 'the pricing page has Free and three supporter tiers'
     lists = [tuple(plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)) for card in cards]
-    assert lists == [PRICING_FREE, PRICING_SUPPORTER], f'the two plans: {lists}'
+    assert lists == [PRICING_FREE, *PRICING_SUPPORTER], f'the four plans: {lists}'
+    cadence = re.search(r'<p class="price-cadence">([\s\S]*?)</p>\s*<div class="price-grid">', main)
+    assert cadence and plain(cadence[1]) == PRICING_CADENCE, 'the release cadence line sits just above the tiers'
     amounts = [plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) for card in cards]
-    assert amounts == ['$0', '$5 per month'] and [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards] == ['Free', 'Supporter'], \
-        f'the plan names and prices: {amounts}'
+    names = [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards]
+    assert names == ['Free', 'Apprentice', 'Wizard', 'Archmage'], f'the plan names: {names}'
+    assert amounts == ['$0', '$0.99 per month', '$9.99 per month', '$99.99 per month'], f'the plan prices: {amounts}'
+    assert 'data-checkout' not in cards[0], 'Free has no checkout control'
+    for card, entry in zip(cards[1:], checkout, strict=True):
+        assert f'aria-labelledby="price-{entry["tier"]}"' in card, 'each tier needs its labeled card'
+        assert card.count('data-checkout') == 1 and card.count(entry['control']) == 1, \
+            'each pricing page checkout control comes from pricing/checkout.json'
     assert re.search(r'<a class="price-get" href="/">Get OpenWiz</a>', cards[0]), 'Free links to the homepage'
     assert plain(re.search(r'<p class="price-note">([\s\S]*?)</p>', main)[1]) == PRICING_NOTE, 'the pricing note keeps model and host bills separate'
 
@@ -2432,7 +2458,7 @@ def check_faq(htmls, pages, names):
             f'each question ships open and disabled until faq.js runs: {plain(question)}'
         assert plain(answer), f'a question without its answer: {plain(question)}'
         for href in re.findall(r'href="([^"]*)"', answer):
-            assert href.startswith('/') or href == INSTALL_GUIDE, f'an answer links off the site: {href}'
+            assert href.startswith('/') or href in (INSTALL_GUIDE, INSTALL_GUIDE_ARM), f'an answer links off the site: {href}'
     prereqs = [plain(a) for _, q, _, a in rows if plain(q) == 'What do I need before installing?']
     assert prereqs == [FAQ_PREREQS], f'the Questions\u2019 answer to What do I need before installing?: {FAQ_PREREQS}'
     where = [plain(a) for _, q, _, a in rows if plain(q) == 'Where do my agents run?']
