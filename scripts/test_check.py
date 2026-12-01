@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 
 import re
 
-from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_vector, check_webp, check_avif, check_png, fingerprint
+from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_vector, check_webp, check_avif, check_png, fingerprint
 
 REMOVED_ART = (
     'art/spec-video.mp4',
@@ -350,7 +350,7 @@ class Checks(unittest.TestCase):
                 (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
                 (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
                 (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
-                (guide, r'OpenWiz 0\.01 \(version 0\.1\.0\)', 'OpenWiz 0.02 (version 0.1.1)', 'names only OpenWiz 0.01'),
+                (guide, r'OpenWiz 0\.02 \(version 0\.1\.1\)', 'OpenWiz 0.03 (version 0.2.0)', 'names only OpenWiz 0.01 and 0.02'),
                 ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
                 ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
                 ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
@@ -1216,9 +1216,11 @@ echo <name>
         breaks = [
             ('index.html', note, ''),
             ('index.html', note, note + note),
-            ('index.html', note, note.replace('x86_64 Linux', 'Linux')),
-            ('index.html', note, note.replace('Mac (Apple silicon or Intel)', 'Mac')),
-            ('index.html', note, note.replace('No CloudRoom needed to install. ', '')),
+            ('index.html', note, note.replace('x86_64 or ARM64 (aarch64)', 'x86_64')),
+            ('index.html', note, note.replace('macOS on Apple silicon or Intel', 'macOS')),
+            ('index.html', note, note.replace('No CloudRoom needed: ', '')),
+            ('index.html', note, note.replace(" " + INSTALL_ARM_HTML, "")),
+            ('index.html', note, note.replace('#what-the-agent-does', '#openwiz-010')),
             ('index.html', note, note.replace(link, 'CloudRoom')),
             ('index.html', note, note.replace('https://cloudroom.dev', 'https://cloudroom.dev/x')),
             ('index.html', note, note.replace(' rel="noreferrer"', '')),
@@ -1240,24 +1242,24 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz 0.01 <small>0.1.0</small></p>'
+        label = '<p class="install-version">OpenWiz 0.02 <small>0.1.1</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
         self.assertEqual(len(shipped), 1, 'one install switch')
         hint = '<p class="install-hint">'
         breaks = [
-            (label, label.replace('0.1.0', '0.1.1')),
-            (label, label.replace('0.01', '0.02')),
-            (label, label.replace('OpenWiz 0.01', 'OpenWiz')),
+            (label, label.replace('0.1.1', '0.1.0')),
+            (label, label.replace('0.02', '0.01')),
+            (label, label.replace('OpenWiz 0.02', 'OpenWiz')),
             (label, ''),
             (label, label + label),
-            (hint, '<p>0.1.0</p>' + hint),
-            ('</main>', '<p>Now 0.1.0</p></main>'),
-            ('</main>', '<p>OpenWiz 0.01 <small>0.1.0</small></p></main>'),
+            (hint, '<p>0.1.1</p>' + hint),
+            ('</main>', '<p>Now 0.1.1</p></main>'),
+            ('</main>', '<p>OpenWiz 0.02 <small>0.1.1</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz 0.01 <small>0.1.0</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz 0.02 <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1549,7 +1551,7 @@ echo <name>
             'links off the site': lambda f: f.replace('href="/team/#book"', 'href="https://example.com/"', 1),
             'answer to What do I need before installing': lambda f: f.replace('Python 3.9 or later', 'Python', 1),
             'answer to Where do my agents run': lambda f: f.replace(FAQ_WHERE, 'Wherever you choose: your own computer or a VPS, Cloudroom, or boat.dev. Each has a driver that passed the same five-check test.', 1),
-            'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.01, you start builders by hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.', '', 1),
+            'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', '', 1),
             'answer to Where do my agents run  ': lambda f: f.replace(FAQ_WHERE, 'Anywhere.', 1).replace('OpenWiz is free and open source', FAQ_WHERE + ' OpenWiz is free and open source', 1),
             'team answer': lambda f: f.replace('Your first fleet ships on it.', 'Your first fleet runs in a day.', 1),
             'the same visit and click notice': lambda f: f.replace(check.COUNT_NOTICE, 'Visits are counted.', 1),

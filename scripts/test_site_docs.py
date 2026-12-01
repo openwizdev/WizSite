@@ -187,7 +187,7 @@ def git(cwd, *args):
 class SiteDocsMatchTheSite(unittest.TestCase):
     def test_readme_names_the_release_every_page_and_every_function(self):
         readme = read_text('README.md')
-        self.assertIn('0.1.0', readme)
+        self.assertIn('0.1.1', readme)
         self.assertRegex(readme, r'current release')
         self.assertNotIn('coming soon', readme.lower())
         pages = discovery_page_urls()
