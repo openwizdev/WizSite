@@ -90,6 +90,22 @@ assert.deepEqual(software.offers.map(({ name, price, priceCurrency }) => [name, 
             with self.assertRaisesRegex(AssertionError, 'checkout control comes from pricing/checkout.json'):
                 check_site(root)
 
+    def test_check_pins_the_tier_perks_and_cadence(self):
+        cases = {
+            'the four plans': ('<li>The same OpenWiz as Free.</li>', ''),
+            'the release cadence line': ('A new OpenWiz version ships every Friday.', 'A new OpenWiz version ships soon.'),
+        }
+        for message, (old, new) in cases.items():
+            with self.subTest(message), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve() / 'dist'
+                shutil.copytree(ROOT / 'dist', root)
+                page = root / 'pricing/index.html'
+                original = page.read_text()
+                self.assertIn(old, original)
+                page.write_text(original.replace(old, new, 1))
+                with self.assertRaisesRegex(AssertionError, message):
+                    check_site(root)
+
 
 if __name__ == '__main__':
     unittest.main()

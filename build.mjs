@@ -75,8 +75,10 @@ for (const file of fonts) {
   names[file] = file.replace(/\.woff2$/, `.${hash}.woff2`);
   await put(names[file], data);
 }
+const videoPlayback = await readFile(new URL('video-playback.js', root));
 for (const file of hashed) {
   let data = await readFile(new URL(npmHashed[file] ?? file, root));
+  if (file === 'site.js' || file === 'app/cards/spec.js') data = Buffer.concat([data, videoPlayback]);
   if (file.endsWith('.css')) {
     let text = data.toString('utf8');
     for (const font of fonts) text = text.replaceAll(`'/${font}'`, `'/${names[font]}'`).replaceAll(`"/${font}"`, `"/${names[font]}"`);
