@@ -103,7 +103,7 @@ const staticPages = [
   ['/team/', 'For your team', 'pages', '2026-11-26',
     'For your team — OpenWiz',
     'Book a 30-minute call to set up OpenWiz with your team and run a fleet on your own repository.'],
-  ['/pricing/', 'Pricing', 'pages', '2026-11-26',
+  ['/pricing/', 'Pricing', 'pages', '2026-11-30',
     'Pricing — OpenWiz',
     'OpenWiz stays free and open source. Each supporter tier helps fund the project. The software is the same on every tier, including Free.'],
   ['/app/', 'The app', 'pages', '2026-11-28',
