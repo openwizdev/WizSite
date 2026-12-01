@@ -1751,7 +1751,7 @@ INSTALL_LINE = 'Install OpenWiz from github.com/openwizdev/OpenWiz'
 INSTALL_HINT = 'Paste this into your AI helper'
 INSTALL_BUTTON = {'coming-soon': 'Copy · coming soon', 'live': 'Copy'}
 INSTALL_SWITCH = ('coming-soon', 'live')
-INSTALL_VERSION = 'OpenWiz 0.01 0.1.0'
+INSTALL_VERSION = 'OpenWiz 0.02 0.1.1'
 
 
 def check_install(landing, page):

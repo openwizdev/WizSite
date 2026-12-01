@@ -377,6 +377,11 @@ class Ship(unittest.TestCase):
         (root / '.git/info/exclude').write_text('/node_modules\n')
         return root
 
+    def add_future(self, root):
+        # The fixture's 0.2.0 entry, published after the site's real releases (0.01 and 0.02), so it takes the next public name.
+        data = json.loads((SHIP / '0.02.json').read_text())
+        (root / 'changelog/releases/0.03.json').write_text(json.dumps({**data, 'name': '0.03'}, indent=2) + '\n')
+
     def build(self, root, switch=None, check=True):
         if switch:
             (root / 'release.json').write_text(json.dumps({'changelog': {'0.2.0': switch}}))
@@ -390,11 +395,11 @@ class Ship(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = self.site(temp)
             today = self.build(root)
-            shutil.copy(SHIP / '0.02.json', root / 'changelog/releases/0.02.json')
+            self.add_future(root)
             self.assertEqual(self.build(root, 'off'), today)
             shipped = self.build(root, 'on')
             entries = Entries(shipped.split('<!-- releases:start -->')[1].split('<!-- releases:end -->')[0]).entries
-            self.assertEqual([e['h2'].strip() for e in entries], ['0.02', '0.01'])
+            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', '0.02', '0.01'])
             self.assertEqual(sum(len(area['bullets']) for area in entries[0]['areas']), 60)
             self.assertEqual(shipped.split('<!-- releases:start -->')[0], today.split('<!-- releases:start -->')[0])
             page = root / 'dist/changelog/index.html'
@@ -411,7 +416,7 @@ class Ship(unittest.TestCase):
     def test_sixty_lines_fit_a_phone_and_a_wide_screen(self):
         with tempfile.TemporaryDirectory() as temp:
             root = self.site(temp)
-            shutil.copy(SHIP / '0.02.json', root / 'changelog/releases/0.02.json')
+            self.add_future(root)
             built = self.build(root, 'on', check=False)
             (root / 'dist/changelog/index.html').write_text(built.replace('</body>', MEASURE + '</body>'))
             for width, height in ((390, 844), (1440, 900)):
@@ -433,7 +438,7 @@ class Ship(unittest.TestCase):
                         self.assertLessEqual(seen['scroll'], width)
                         self.assertLessEqual(seen['right'], width)
                         self.assertGreaterEqual(seen['left'], 0)
-                        self.assertEqual((seen['lines'], seen['areas']), (66, 6))
+                        self.assertEqual((seen['lines'], seen['areas']), (78, 8))
                         self.assertGreaterEqual(seen['font'], 15)
             finally:
                 server.shutdown()

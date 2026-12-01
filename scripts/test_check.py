@@ -1240,24 +1240,24 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz 0.01 <small>0.1.0</small></p>'
+        label = '<p class="install-version">OpenWiz 0.02 <small>0.1.1</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
         self.assertEqual(len(shipped), 1, 'one install switch')
         hint = '<p class="install-hint">'
         breaks = [
-            (label, label.replace('0.1.0', '0.1.1')),
-            (label, label.replace('0.01', '0.02')),
-            (label, label.replace('OpenWiz 0.01', 'OpenWiz')),
+            (label, label.replace('0.1.1', '0.1.0')),
+            (label, label.replace('0.02', '0.01')),
+            (label, label.replace('OpenWiz 0.02', 'OpenWiz')),
             (label, ''),
             (label, label + label),
-            (hint, '<p>0.1.0</p>' + hint),
-            ('</main>', '<p>Now 0.1.0</p></main>'),
-            ('</main>', '<p>OpenWiz 0.01 <small>0.1.0</small></p></main>'),
+            (hint, '<p>0.1.1</p>' + hint),
+            ('</main>', '<p>Now 0.1.1</p></main>'),
+            ('</main>', '<p>OpenWiz 0.02 <small>0.1.1</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz 0.01 <small>0.1.0</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz 0.02 <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
