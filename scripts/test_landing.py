@@ -35,6 +35,12 @@ class Landing(unittest.TestCase):
             self.assertIn(b'T3 Code', shipped)
             self.assertIn(b'Only <code>local</code> is on', shipped)
             self.assertIn(b'<code class="install-line">Install OpenWiz</code>', shipped)
+            browser = subprocess.run(
+                ['node', 'scripts/landing-check.mjs', '--shipped', str(root / 'dist')],
+                cwd=ROOT, capture_output=True, text=True, timeout=90,
+            )
+            self.assertEqual(browser.returncode, 0, browser.stdout + browser.stderr)
+            print(browser.stdout, end='')
             unrelated = root / 'dist/changelog/index.html'
             prior = unrelated.read_bytes()
 

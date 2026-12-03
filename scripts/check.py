@@ -335,7 +335,7 @@ def fingerprinted_page(html, cta=False):
         html = html.replace(f'"/{name}"', f'"/{hashed}"')
     html = html.replace('<template data-slot="top-bar"></template>', top_bar((ROOT / 'index.html').read_text()))
     if '<template data-slot="install-instructions"></template>' in html:
-        live = install_switch((ROOT / 'index.html').read_text()) == 'live'
+        live = install_switch(landing_source((ROOT / 'index.html').read_text())) == 'live'
         copy = ('Paste this line into your coding agent.' if live else
                 'Public installation is coming soon. This is the line to paste into your coding agent when it is available.')
         html = html.replace('<template data-slot="install-instructions"></template>', f'<p>{copy}</p>')
@@ -1769,6 +1769,23 @@ INSTALL_SWITCH = ('coming-soon', 'live')
 INSTALL_VERSION = 'OpenWiz 0.02 0.1.1'
 
 
+def landing_state():
+    try:
+        data = json.loads(RELEASE_SWITCH.read_text())
+    except (OSError, ValueError):
+        raise AssertionError('release.json: could not read the landing switch') from None
+    assert isinstance(data, dict), 'release.json: expected an object'
+    state = data.get('landing', 'off')
+    assert state in ('on', 'off'), 'release.json: landing must be on or off'
+    return state
+
+
+def landing_source(source):
+    versions = r'^(    <div class="hero-copy">[\s\S]*?)    <template data-landing="0\.2\.0">\n([\s\S]*?)    </template>\n'
+    assert len(re.findall(versions, source, re.M)) == 1, 'index.html: expected one landing switch template'
+    return re.sub(versions, r'\2' if landing_state() == 'on' else r'\1', source, flags=re.M)
+
+
 def check_install(landing, page):
     flat = lambda html: re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]*>', '', html))).strip()
     boxes = re.findall(r'<div class="install-box"([^>]*)>([\s\S]*?)</div>\s*</div>', landing)
@@ -1777,11 +1794,18 @@ def check_install(landing, page):
     switch = re.fullmatch(r'\s*data-install="([^"]*)"\s*', attrs)
     assert switch and switch[1] in INSTALL_SWITCH, f'the install box needs its one switch, data-install = {" or ".join(INSTALL_SWITCH)}'
     lines = re.findall(r'<code class="install-line">([^<]*)</code>', box)
-    assert lines == [INSTALL_LINE], f'the install line must read exactly: {INSTALL_LINE}'
+    shipped = landing_state() == 'on'
+    install_line = 'Install OpenWiz' if shipped else INSTALL_LINE
+    version = 'OpenWiz 0.2.0' if shipped else INSTALL_VERSION
+    assert lines == [install_line], f'the install line must read exactly: {install_line}'
     label = re.search(r'<div class="install-box"[^>]*>\s*(<p class="install-version">([^<]*<small>[^<]*</small>)</p>)', landing)
-    assert label and landing.count('install-version') == 1 and flat(label[2]) == INSTALL_VERSION, f'the install box must show {INSTALL_VERSION}'
-    assert re.search(re.escape(INSTALL_NOTE_HTML) + r'\s*$', box) and landing.count('install-note') == 1 \
-        and flat(INSTALL_NOTE_HTML) == f'Details for developers{INSTALL_NOTE}{INSTALL_PREREQS}', f'the install box must end with: {INSTALL_NOTE} {INSTALL_PREREQS}'
+    assert label and landing.count('install-version') == 1 and flat(label[2]) == version, f'the install box must show {version}'
+    if shipped:
+        assert landing.count('install-note') == 1 and '<summary>Details for developers</summary>' in box, \
+            'the release install box must include the developer setup details'
+    else:
+        assert re.search(re.escape(INSTALL_NOTE_HTML) + r'\s*$', box) and landing.count('install-note') == 1 \
+            and flat(INSTALL_NOTE_HTML) == f'Details for developers{INSTALL_NOTE}{INSTALL_PREREQS}', f'the install box must end with: {INSTALL_NOTE} {INSTALL_PREREQS}'
     hints = re.findall(r'<p class="install-hint">([\s\S]*?)</p>', box)
     assert [flat(h) for h in hints] == [INSTALL_HINT], f'the install box must say: {INSTALL_HINT}'
     labels = re.findall(r'<button class="btn install"[^>]*>([\s\S]*?)</button>', landing)
@@ -2825,6 +2849,8 @@ def main():
         if name == COUNTERS_PAGE:
             built = split_counters(built)[0]
         source = (ROOT / name).read_text()
+        if name == 'index.html':
+            source = landing_source(source)
         if name in SHARE_IMAGES:
             head, end, body = source.partition('</head>')
             source = SHARE_META.sub('', head) + end + body
