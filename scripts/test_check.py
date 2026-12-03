@@ -13,7 +13,9 @@ from xml.etree import ElementTree
 
 import re
 
-from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_vector, check_webp, check_avif, check_png, fingerprint
+from check import SHARE_IMAGES, SHARE_IMAGE_PINS
+
+from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
 
 from check import EXISTING_CSS_BYTES, check_page_delivery
 
@@ -368,11 +370,13 @@ class Checks(unittest.TestCase):
             shutil.copytree(ROOT / 'dist', root)
             market = 'sitemaps/market.xml'
             market_url = r'(<url><loc>https://openwiz\.dev/market/</loc>.*?</url>)'
-            market_sitemap = r'(<sitemap><loc>https://openwiz\.dev/sitemaps/market\.xml</loc></sitemap>)'
+            market_sitemap = r'(<sitemap><loc>https://openwiz\.dev/sitemaps/market\.xml</loc><lastmod>[^<]+</lastmod></sitemap>)'
             breadcrumb = r'(<link about="\[_:breadcrumb\]" rel="[^"]*" resource="https://schema.org/BreadcrumbList">)'
             cases = [
                 ('sitemap.xml', market_sitemap, '', 'sitemap index'),
                 ('sitemap.xml', market_sitemap, r'\1\1', 'sitemap index'),
+                ('sitemap.xml', r'(<loc>[^<]+/market\.xml</loc>)<lastmod>[^<]+</lastmod>',
+                 r'\1<lastmod>1999-01-01</lastmod>', 'newest page'),
                 (market, market_url, r'\1\1', 'sitemap must list'),
                 (market, r'<lastmod>[^<]*</lastmod>', '<lastmod>2026-02-30</lastmod>', 'lastmod'),
                 ('market/index.html', breadcrumb, '', 'BreadcrumbList'),
@@ -441,6 +445,76 @@ class Checks(unittest.TestCase):
             assert.ok(!files['sitemaps/docs.xml'].includes(another.path));
             assert.ok(files['sitemaps/answers.xml'].includes(answer.path));
         """], cwd=ROOT, check=True)
+
+    def test_registered_page_links_and_fragments_are_checked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            card_source = Path(temp) / 'cards'
+            for asset in ('brand/og/card.js', 'brand/og.png', 'fonts/Geist-var.woff2'):
+                target = card_source / asset
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / asset, target)
+            fixture = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+                import { pathToFileURL } from 'node:url';
+                import { withMetadata } from './scripts/discovery.mjs';
+                import { loadShareImages, regenerateShareImages, withShareImage } from './scripts/og-images.mjs';
+                import { siteRegistry } from './scripts/registry.mjs';
+                import { sitemapFiles } from './scripts/sitemap.mjs';
+                const path = '/docs/example/';
+                const entry = {
+                  path, title: 'Example — OpenWiz', description: 'A synthetic docs example.',
+                  breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Example', path }],
+                  section: 'docs', lastmod: '2026-11-20', indexable: true,
+                };
+                const registry = siteRegistry();
+                registry.register([entry]);
+                const cardRegistry = new Map([[path, entry]]);
+                const base = pathToFileURL(process.argv[1] + '/');
+                await regenerateShareImages(cardRegistry, base);
+                const { file } = (await loadShareImages(cardRegistry, base)).get(path);
+                const metadata = withMetadata('docs/example/index.html', entry,
+                  '<head><template data-slot="page-metadata"></template></head>' +
+                  '<main><h1 id="example">Example</h1><p>This sample page gives the link checker a real destination ' +
+                  'with a heading and enough visible text to pass the page delivery check. A link from another page ' +
+                  'can point to the heading, and this page can link to other documents in the build.</p></main>');
+                const html = withShareImage(metadata, entry.title, file);
+                console.log(JSON.stringify({ entry, html, file, sitemaps: sitemapFiles(registry) }));
+            """, str(card_source)], cwd=ROOT, text=True, timeout=120))
+            name = 'docs/example/index.html'
+            card = fixture['file']
+            card_bytes = (card_source / card).read_bytes()
+            card_hash = sha256(card_bytes).hexdigest()
+            (root / card).parent.mkdir(parents=True)
+            (root / card).write_bytes(card_bytes)
+            page = root / name
+            page.parent.mkdir(parents=True)
+            page.write_text(fixture['html'])
+            for path, content in fixture['sitemaps'].items():
+                (root / path).write_text(content)
+            (root / 'docs/example.md').write_text('# Example\n')
+            with (root / 'llms.txt').open('a') as brief:
+                brief.write('- [Example — OpenWiz](https://openwiz.dev/docs/example.md): A synthetic docs example.\n')
+            with (root / 'llms-full.txt').open('a') as full:
+                full.write('\n## Example — OpenWiz\n\nURL: https://openwiz.dev/docs/example/\n\n# Example\n')
+            registry = {**discovery_registry(), name: fixture['entry']}
+            source = root / 'faq/index.html'
+            original = source.read_text()
+            with (mock.patch('check.discovery_registry', return_value=registry),
+                  mock.patch.dict(SHARE_IMAGES, {name: (card, card_hash)}),
+                  mock.patch.dict(SHARE_IMAGE_PINS, {card: card_hash})):
+                main = '<main id="main" class="faq-main">'
+                source.write_text(original.replace(main, main + '<a href="/docs/example/#example">Example</a>'))
+                check_site(root)
+                page.write_text(fixture['html'].replace('</main>', '<a href="/docs/missing/">Missing</a></main>'))
+                with self.assertRaisesRegex(AssertionError, 'missing local target'):
+                    check_site(root)
+                page.write_text(fixture['html'].replace('id="example"', 'id="changed"'))
+                with self.assertRaisesRegex(AssertionError, 'missing fragment'):
+                    check_site(root)
+                page.unlink()
+                with self.assertRaisesRegex(AssertionError, 'missing build output'):
+                    check_site(root)
 
     def test_guide_page_discovery_and_rules(self):
         guide = 'guides/run-many-coding-agents/index.html'

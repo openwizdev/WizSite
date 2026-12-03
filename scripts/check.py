@@ -526,14 +526,9 @@ def discovery_registry():
 
 
 ANSWER_PAGES = tuple(name for name, entry in discovery_registry().items() if entry['section'] == 'answers')
-ANSWER_MIRRORS = {name: name.removesuffix('/index.html') + '.md' for name in ANSWER_PAGES}
 RELATED_QUESTIONS = re.compile(r'<!-- related-questions:start -->[\s\S]*?<!-- related-questions:end -->')
 RELATED_SLOT = '<template data-slot="related-questions"></template>'
 PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
-MIRROR_PATHS = {
-    page: 'index.md' if page == 'index.html' else page.removesuffix('/index.html').removesuffix('.html') + '.md'
-    for page in PAGES
-}
 SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE) + ANSWER_PAGES
 ALL_PAGES = SITE_PAGES + (APP_PAGE,)
 STORY_COPY = ('Build a to-do app', 'Bring any agent', 'Sign in with GitHub', 'Put the app on your phone')
@@ -1432,11 +1427,13 @@ def check_sitemaps(root, registry):
     assert len(locations) == len(expected) and set(locations) == {SITE_URL + file for file in expected}, \
         'sitemap index must list each nonempty section exactly once'
     assert all(len(item.findall(ns + 'loc')) == 1 for item in index), 'sitemap index needs one loc per section'
+    index_dates = {item.findtext(ns + 'loc'): item.findall(ns + 'lastmod') for item in index}
 
     for file, urls in expected.items():
         section = entries(file, 'urlset', 'url')
         locations = [item.findtext(ns + 'loc') for item in section]
         assert len(locations) == len(urls) and set(locations) == urls, f'{file}: sitemap must list every section page exactly once'
+        dates = []
         for item in section:
             assert len(item.findall(ns + 'loc')) == 1, f'{file}: sitemap URL needs one loc'
             lastmod = item.findtext(ns + 'lastmod') or ''
@@ -1446,6 +1443,10 @@ def check_sitemaps(root, registry):
                 date.fromisoformat(lastmod)
             except ValueError as error:
                 raise AssertionError(f'{file}: invalid sitemap lastmod') from error
+            dates.append(lastmod)
+        index_date = index_dates[SITE_URL + file]
+        assert len(index_date) == 1 and index_date[0].text == max(dates), \
+            f'{file}: sitemap index lastmod must match the newest page'
         check_privacy('dist/' + file, (root / file).read_bytes())
 
 
@@ -1658,16 +1659,23 @@ def check_discovery(root, pages):
     check_changelog_feed(root, pages['changelog/index.html'])
 
 
+def discovery_mirrors(registry):
+    return {
+        page: 'index.md' if page == 'index.html' else page.removesuffix('/index.html').removesuffix('.html') + '.md'
+        for page, entry in registry.items() if entry['indexable']
+    }
+
+
 def check_mirrors(root, pages, urls, brief, full):
+    mirrors = discovery_mirrors(discovery_registry())
     rules = parse_headers((root / '_headers').read_text())
-    mirror_paths = MIRROR_PATHS | ANSWER_MIRRORS
-    for path in (*mirror_paths.values(), 'SKILL.md'):
+    for path in (*mirrors.values(), 'SKILL.md'):
         assert match_headers(rules, f'/{path}').get('content-type') == ['text/markdown; charset=utf-8'], \
             f'{path}: missing or invalid Markdown content type'
     brief_lines = brief.splitlines()
     copies = {}
     for name, page in pages.items():
-        path = mirror_paths.get(name)
+        path = mirrors.get(name)
         links = page.head_fields.get('markdown alternate', [])
         if path is None:
             assert not links, f'{name}: unexpected Markdown alternate'
@@ -1729,13 +1737,24 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
     discovery = discovery_registry()
+    mirrors = discovery_mirrors(discovery)
     sitemap_files = set(section_sitemap_urls(discovery))
-    assert files == STATIC | set(ANSWER_PAGES) | set(ANSWER_MIRRORS.values()) | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
+    assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
         'unexpected or missing build output'
-    docs = {name: (root / name).read_text() for name in ALL_PAGES}
+    docs = {name: (root / name).read_text() for name in discovery}
     parsed = {name: Page(html) for name, html in docs.items()}
     check_discovery(root, parsed)
     pages = {root / name: parsed[name] for name in SITE_PAGES}
+    targets = {root / name: parsed[name] for name in discovery}
+    for name in discovery.keys() - set(ALL_PAGES):
+        path = root / name
+        page = parsed[name]
+        for ref in page.refs:
+            check_ref(root, path, ref, targets, page.favicons)
+        check_privacy('dist/' + name, path.read_bytes())
+        if name in mirrors:
+            mirror = mirrors[name]
+            check_privacy('dist/' + mirror, (root / mirror).read_bytes())
     drivers_html = (root / DRIVERS_PAGE).read_text()
     for path, page in pages.items():
         rel = path.relative_to(root).as_posix()
@@ -1784,7 +1803,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
             assert not section.books, f'a booking link outside the team page: {path.name}'
             for count, href in ((section.x_links, X_ACCOUNT), (section.cloudroom_links, CLOUDROOM_LINK), (section.report_links, REPORT_LINK), *[(n, u) for u, n in section.install_links.items()]):
                 assert not count or href in market, 'unexpected external URL'
-            check_market_refs(root, path, section, pages, market)
+            check_market_refs(root, path, section, targets, market)
             check_market_markup(split_market(path.read_text())[1])
             page = fixed
         assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in (STATIC | SHARE_IMAGE_PINS.keys())
@@ -1793,12 +1812,12 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
         answer_page = path.relative_to(root).as_posix() in ANSWER_PAGES
         if answer_page:
-            check_answer_refs(root, path, page, pages)
+            check_answer_refs(root, path, page, targets)
         elif path == root / MARKET_PAGE:
-            check_market_refs(root, path, page, pages, frozenset())
+            check_market_refs(root, path, page, targets, frozenset())
         else:
             for ref in page.refs:
-                check_ref(root, path, ref, pages, page.favicons)
+                check_ref(root, path, ref, targets, page.favicons)
         fixed = Page(re.sub(r'<main\b[^>]*>[\s\S]*?</main>', '', path.read_text())) if answer_page else page
         assert fixed.cloudroom_links == (1 if path == root / 'index.html' else 0), \
             f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {fixed.cloudroom_links}'
