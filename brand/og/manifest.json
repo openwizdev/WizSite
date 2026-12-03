@@ -36,6 +36,46 @@
     "pricing/index.html": {
       "key": "c796ed031da2da54a59f5783e530eda2acfc66584e962df5c06e82f4c9597107",
       "sha256": "55509bad57e0bacade96d54418540b3e36b74c1272cd5b69b53ac06dda8c8bc5"
+    },
+    "guides/claude-code-and-codex-fleet/index.html": {
+      "key": "63abf23df8984de06f8ab26a3f943786010f0069d8835dd58a60969108dd5e83",
+      "sha256": "cea7eea25a68ee2d841e7af97fd59bb37b8af557dc9020c7d26f20a52fac063e"
+    },
+    "guides/coding-agent-orchestrator/index.html": {
+      "key": "93f9dc918f517902732dd8f9770867204d7a75de504169afaf252a65f60e07f8",
+      "sha256": "f94671dd797214470d66f4865b9633b36de2f1317de41108e02eec03d2190676"
+    },
+    "guides/open-source-devin-alternative/index.html": {
+      "key": "4d00c2eb74d6a7e123c0e92eda69221ee847c1add5c608a576055557fd138c06",
+      "sha256": "d3d94f9815ed36661a0d699791eaf8bd81207bf7e6f595814736669b6fff9143"
+    },
+    "compare/openwiz-vs-claude-code/index.html": {
+      "key": "9ef0b3c8cdd88475f9bbd04de58edc65e2e22af2d3bcb8d12fd3d609de4e414b",
+      "sha256": "fc2f5e2715be32280b20c34cbc03edc3c1b6c158322186c07d6247dbc569d7f3"
+    },
+    "compare/openwiz-vs-conductor/index.html": {
+      "key": "9eeb5ddd0b0ce81000d0922551377abf8f87a5b192762b50ed8f94e62eadcac8",
+      "sha256": "4a418ebec52f2e797dcec2a078b5385a08a79c075fcb46d0997e7efd88909bcf"
+    },
+    "compare/openwiz-vs-devin/index.html": {
+      "key": "47ef54aa5ae707fdfed8dd81290feaf3d21935dab201b7eae847d9b94212430a",
+      "sha256": "45c5848f3f508ae141893ecc2a2c181c93296a1b01c24ceba4af097eac11846a"
+    },
+    "compare/openwiz-vs-openhands/index.html": {
+      "key": "40c4e019bc5500239402dd96c9661ce03a5a12bce23f3829876114ef06d189b8",
+      "sha256": "b56f27fa084c855e988174d91fd4994c1e456b2deb4f1d28befe22eaf7eb0f4f"
+    },
+    "guides/run-claude-code-agents-in-parallel/index.html": {
+      "key": "10ee472329e721046238ead69723bd9e57a10c311e84aebb6153597d5171f96f",
+      "sha256": "5e02699a9b316096275e2baf424d61241f7f9ad56274ea801db449a9b9ac7f6e"
+    },
+    "guides/self-hosted-coding-agents/index.html": {
+      "key": "14e22f5a6e78a78c3572a2188b40182c672a901f206ae481de2255431b912d44",
+      "sha256": "ae4de16b40a4ba9fff0491a211764d524444262a2fa953325a3b9c9907d19dec"
+    },
+    "guides/what-is-an-agent-factory/index.html": {
+      "key": "fe9f976bba37fa49f15a665373f0a6671ad52f995cbbe24690c26f8a07db274f",
+      "sha256": "e82d976bc696fb66b70cf7102db111913b1b58b55e730aa9b12347dc6b626b31"
     }
   }
 }
