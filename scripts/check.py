@@ -313,6 +313,8 @@ def fingerprint(name, data):
 
 def built_asset_bytes(name, font_names=None):
     data = (ROOT / NPM_HASHED.get(name, name)).read_bytes()
+    if name in ('site.js', 'app/cards/spec.js'):
+        data += (ROOT / 'video-playback.js').read_bytes()
     if name.endswith('.css') and font_names:
         text = data.decode('utf-8')
         for font, hashed in font_names.items():
@@ -322,7 +324,7 @@ def built_asset_bytes(name, font_names=None):
 
 
 def fill_checkout(html):
-    if 'data-slot="checkout"' not in html:
+    if 'data-slot="checkout-' not in html:
         return html
     return subprocess.run(
         ['node', '--input-type=module', '-e',
@@ -378,20 +380,25 @@ COUNT_NOTICE = ('openwiz.dev counts visits with Cloudflare Web Analytics and sel
                 'without cookies or personal data.')
 X_ACCOUNT = 'https://x.com/openwiz'
 CLOUDROOM_LINK = 'https://cloudroom.dev'
-INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/main/docs/install.md#openwiz-010'
+INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/v0.1.1/docs/install.md'
+INSTALL_GUIDE_ARM = INSTALL_GUIDE + '#what-the-agent-does'
+INSTALL_ARM = 'On ARM64 Linux, install from the install guide for now, because the install skill your agent follows still turns ARM Linux away.'
+INSTALL_ARM_HTML = INSTALL_ARM.replace('the install guide', f'<a href="{INSTALL_GUIDE_ARM}" rel="noreferrer">the install guide</a>')
 INSTALL_LINKS = (
     'https://claude.com/product/claude-code',
     'https://openai.com/codex/',
     'https://cal.com/openwiz-jake/setup',
 )
-INSTALL_NOTE = ("No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this computer, with the Claude Code "
-                "or Codex you're signed in to, or on boat.dev; the automatic fleet runs in CloudRoom. "
-                'For a Mac (Apple silicon or Intel) or x86_64 Linux.')
+INSTALL_PLATFORMS = 'For macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later.'
+INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet on your own computer, with the Claude Code "
+                "or Codex you're already signed in to. CloudRoom is installed and signed in to only if you pick it. "
+                + INSTALL_PLATFORMS + ' ' + INSTALL_ARM)
 INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
 INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
-INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed to install. In OpenWiz 0.01, you start builders by hand on this '
-                     "computer, with the Claude Code or Codex you're signed in to, or on boat.dev; the automatic fleet runs in "
-                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a>. For a Mac (Apple silicon or Intel) or x86_64 Linux.</p>'
+INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet '
+                     "on your own computer, with the Claude Code or Codex you're already signed in to. "
+                     '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a> is installed and signed in to only if you pick it. '
+                     + INSTALL_PLATFORMS + ' ' + INSTALL_ARM_HTML + '</p>'
                      + INSTALL_PREREQS_HTML + '</details>')
 FAQ = (ROOT / 'faq.html').read_text()
 FAQ_TOP = re.sub(r'<(/?)h3\b', r'<\1h2', re.sub(r'<(/?)h2\b', r'<\1h1', FAQ))
@@ -406,14 +413,18 @@ FAQ_QUESTIONS = ('What is OpenWiz?', 'What is a kernel?', 'What do I need to run
                  'Can you set it up for my team?', 'How does openwiz.dev count visits and clicks?')
 DISAMBIGUATION = ('This OpenWiz is the open source agent factory for coding agents. It is not the open firmware for the GP2X Wiz handheld '
                   'or the Windows utility of the same name.')
-FAQ_PREREQS = ('A Mac (Apple silicon or Intel) or x86_64 Linux, with Python 3.9 or later, git, and the GitHub CLI (gh). '
-               'See the install guide for every step and command.')
+FAQ_PREREQS = ('macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later, with Python 3.9 or later, '
+               'git, and the GitHub CLI (gh). ' + INSTALL_ARM + ' See the install guide for every step and command.')
 FAQ_TEAM = 'Yes. Book a 30-minute call. Your first fleet ships on it.'
-FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). Supporter is $5 per month for priority support and to support the project, '
-            'and it adds nothing else. See Pricing. You still pay only for the models and machines you already use.')
+SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter tiers. '
+                  'Each tier supports the project and includes the same software as Free.')
+FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). ' + SUPPORTER_COST +
+            ' See Pricing. You still pay only for the models and machines you already use.')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
-             'or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.01, you start builders by '
-             'hand on this computer or boat.dev, and the automatic fleet runs in CloudRoom.')
+             "or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.02, your first fleet's builders "
+             'and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet '
+             'every 10 minutes. In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic '
+             'fleet ran in CloudRoom.')
 
 
 def with_footer(html):
@@ -443,7 +454,7 @@ ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
 GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
-GUIDE_NEVER = re.compile(r'\b0\.1\.[1-9]|\b0\.0[2-9]\b')
+GUIDE_NEVER = re.compile(r'\b0\.1\.(?:[2-9]|\d\d)|\b0\.0[3-9]\b')
 NOT_FOUND = '404.html'
 COUNTERS_PAGE = 'counters/index.html'
 COUNTERS_SLOT = '<template data-slot="counters"></template>'
@@ -478,17 +489,25 @@ FONT_HASHES = {
     'fonts/OFL.txt': 'c683bfbcc7e087f5d37a54ef628f10387c451a83ddc459b151403a164ac46c90',
 }
 PRICING_PAGE = 'pricing/index.html'
-PRICING_LEAD = ('OpenWiz stays free and open source. Supporter is $5 per month: priority support, and you support the project. '
-                'The software is the same either way.')
+PRICING_LEAD = ('OpenWiz stays free and open source. Each supporter tier helps fund the project. '
+                'The software is the same on every tier, including Free.')
 PRICING_FREE = ('The whole product, open source under Apache-2.0.', 'Install it, run fleets, and use the app.',
                 'You pay your own model and machine bills.')
-PRICING_SUPPORTER = ('Priority support.', 'You support the project.', 'Nothing else. The same OpenWiz as Free.')
-PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves. Neither plan includes those charges.'
-ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. Supporter is $5 per month for priority support and to support the project. '
-              'It adds nothing else to the software. See Pricing. You pay for the models and machines you use.')
-GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. Supporter is $5 per month for priority support and to support the project, '
-              'and the software stays the same. See Pricing. You pay only for the models and machines you use: your Claude Code or Codex plan, '
-              'and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom\u2019s charges are its own, on your plan with it.')
+PRICING_SAME = 'The same OpenWiz as Free.'
+PRICING_SUPPORTER = (
+    ('Priority support: your issues get a supporter label and a first answer within 72 hours.', PRICING_SAME),
+    ('Faster priority support (a first answer within 24 hours), and a vote on what goes into next Friday’s version.',
+     PRICING_SAME),
+    ('Everything in Wizard, plus the Thursday-night beta (the prebuilt build about 16 hours before everyone else), '
+     'a direct private line to Jake, and a monthly call.', PRICING_SAME),
+)
+PRICING_CADENCE = 'A new OpenWiz version ships every Friday.'
+PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves.'
+ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
+              ' See Pricing. You pay for the models and machines you use.')
+GUIDE_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
+              ' See Pricing. You pay only for the models and machines you use: your Claude Code or Codex plan, '
+              'and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom’s charges are its own, on your plan with it.')
 ENTITY_NAME = 'OpenWiz, the open source agent factory'
 
 
@@ -496,12 +515,26 @@ def title_of(page):
     return page.head_fields['title'][0]
 
 
+@cache
+def discovery_registry():
+    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+        import { pageFile, siteRegistry } from './scripts/registry.mjs';
+        console.log(JSON.stringify(Object.fromEntries(
+            Array.from(siteRegistry().values(), entry => [pageFile(entry.path), entry])
+        )));
+    """], cwd=ROOT, text=True))
+
+
+ANSWER_PAGES = tuple(name for name, entry in discovery_registry().items() if entry['section'] == 'answers')
+ANSWER_MIRRORS = {name: name.removesuffix('/index.html') + '.md' for name in ANSWER_PAGES}
+RELATED_QUESTIONS = re.compile(r'<!-- related-questions:start -->[\s\S]*?<!-- related-questions:end -->')
+RELATED_SLOT = '<template data-slot="related-questions"></template>'
 PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
 MIRROR_PATHS = {
     page: 'index.md' if page == 'index.html' else page.removesuffix('/index.html').removesuffix('.html') + '.md'
     for page in PAGES
 }
-SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE)
+SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE) + ANSWER_PAGES
 ALL_PAGES = SITE_PAGES + (APP_PAGE,)
 STORY_COPY = ('Build a to-do app', 'Bring any agent', 'Sign in with GitHub', 'Put the app on your phone')
 OLD_EXAMPLE = ('dark mode', 'dark-mode')
@@ -987,17 +1020,27 @@ HTML_BUDGET = 60_000
 CSS_BUDGET = 50_000
 COMING_SOON_CHANGELOG_MAIN = '631b2670cd58b493145bd5fe12dbbe44564cc98b9c7662f62e91c7f7d3a1f0eb'
 EXISTING_CSS_BYTES = {
-    'index.html': 78_454,
-    'changelog/index.html': 76_026,
-    'drivers/index.html': 73_682,
-    'team/index.html': 73_682,
-    'faq/index.html': 78_454,
-    'market/index.html': 76_635,
-    'what-is-openwiz/index.html': 73_682,
-    'guides/run-many-coding-agents/index.html': 73_682,
-    'pricing/index.html': 73_682,
-    'counters/index.html': 73_682,
-    '404.html': 73_682,
+    'index.html': 78_947,
+    'changelog/index.html': 76_519,
+    'drivers/index.html': 74_175,
+    'team/index.html': 74_175,
+    'faq/index.html': 78_947,
+    'market/index.html': 83_597,
+    'what-is-openwiz/index.html': 74_175,
+    'guides/run-many-coding-agents/index.html': 74_175,
+    'pricing/index.html': 74_175,
+    'counters/index.html': 74_175,
+    '404.html': 74_175,
+    'compare/openwiz-vs-claude-code/index.html': 74_175,
+    'compare/openwiz-vs-conductor/index.html': 74_175,
+    'compare/openwiz-vs-devin/index.html': 74_175,
+    'compare/openwiz-vs-openhands/index.html': 74_175,
+    'guides/claude-code-and-codex-fleet/index.html': 74_175,
+    'guides/coding-agent-orchestrator/index.html': 74_175,
+    'guides/open-source-devin-alternative/index.html': 74_175,
+    'guides/run-claude-code-agents-in-parallel/index.html': 74_175,
+    'guides/self-hosted-coding-agents/index.html': 74_175,
+    'guides/what-is-an-agent-factory/index.html': 74_175,
 }
 DRIVER_DIRECTORY_DECORATION = {('i', 'dot'), ('span', 'row-mark')}
 VOID_ELEMENTS = frozenset('area base br col embed hr img input link meta param source track wbr'.split())
@@ -1048,8 +1091,10 @@ class MainText(HTMLParser):
         classes = (attrs.get('class') or '').split()
         directory_decoration = self.name == 'drivers/index.html' and any(
             (tag, cls) in DRIVER_DIRECTORY_DECORATION for cls in classes)
-        filter_feedback = (self.name == 'drivers/index.html' and tag == 'p'
-                           and 'dir-showing' in classes and attrs.get('aria-live') == 'polite')
+        filter_feedback = tag == 'p' and attrs.get('aria-live') == 'polite' and (
+            (self.name == 'drivers/index.html' and 'dir-showing' in classes)
+            or (self.name == 'market/index.html' and 'market-live' in classes)
+        )
         decorative = decorative or directory_decoration or filter_feedback
         if tag in VOID_ELEMENTS:
             if not excluded and not decorative and tag in ('img', 'input', 'hr', 'embed'):
@@ -1234,7 +1279,7 @@ def check_market_refs(root, path, page, pages, market):
 
 
 MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a'}
-MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-status', 'data-stage'}
+MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-kind', 'data-status', 'data-stage'}
 
 
 class MarketMarkup(HTMLParser):
@@ -1361,16 +1406,6 @@ def check_changelog_feed(root, page):
     assert text(feed, 'a:updated') == max(dates, default='1970-01-01T00:00:00Z'), 'invalid changelog Atom feed date'
 
 
-@cache
-def discovery_registry():
-    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
-        import { pageFile, siteRegistry } from './scripts/registry.mjs';
-        console.log(JSON.stringify(Object.fromEntries(
-            Array.from(siteRegistry().values(), entry => [pageFile(entry.path), entry])
-        )));
-    """], cwd=ROOT, text=True))
-
-
 def section_sitemap_urls(registry):
     sitemaps = {}
     for entry in registry.values():
@@ -1434,6 +1469,49 @@ def check_breadcrumbs(name, page, entry):
     assert page.breadcrumb_data == expected, f'{name}: BreadcrumbList must match the registry trail'
 
 
+def check_answer_data(name, html, data, canonical):
+    main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', html)[1]
+    opening = re.match(r'\s*<h1>(.*?)</h1>\s*<p>(.*?)</p>', main, re.S)
+    assert opening and plain(opening[2]), f'{name}: the answer must follow the heading'
+
+    def readable(value):
+        return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', '', value))).strip()
+
+    about = {'@id': SITE_URL + '#software'}
+    steps = re.search(r'<ol class="answer-steps">([\s\S]*?)</ol>', main)
+    faq = re.search(r'<dl class="answer-faq">([\s\S]*?)</dl>', main)
+    expected = []
+    if steps:
+        rows = re.findall(r'<li><strong>(.*?)</strong>\s*<p>(.*?)</p></li>', steps[1], re.S)
+        assert rows and len(rows) == steps[1].count('<li>'), f'{name}: unreadable answer steps'
+        expected.append({'@type': 'HowTo', 'url': canonical, 'about': about, 'name': readable(opening[1]),
+                         'step': [{'@type': 'HowToStep', 'position': i, 'name': readable(label), 'text': readable(text)}
+                                  for i, (label, text) in enumerate(rows, 1)]})
+    if faq:
+        rows = re.findall(r'<dt>(.*?)</dt>\s*<dd>(.*?)</dd>', faq[1], re.S)
+        assert rows and len(rows) == faq[1].count('<dt>') == faq[1].count('<dd>'), f'{name}: unreadable answer questions'
+        expected.append({'@type': 'FAQPage', 'url': canonical, 'about': about,
+                         'mainEntity': [{'@type': 'Question', 'name': readable(question),
+                                         'acceptedAnswer': {'@type': 'Answer', 'text': readable(text)}}
+                                        for question, text in rows]})
+    assert expected and data.get('@graph') == expected, f'{name}: answer JSON-LD must match the visible steps and questions'
+
+
+def check_answer_refs(root, path, page, pages):
+    main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', path.read_text())[1]
+    resources = list(page.refs)
+    for link in Page(main).links:
+        url = link.get('href')
+        if not url or not urlsplit(url).scheme:
+            continue
+        parsed = urlsplit(url)
+        assert (parsed.scheme in ('http', 'https') and parsed.hostname and not parsed.username and not parsed.password
+                and 'noreferrer' in link.get('rel', '').split()), f'{path.name}: invalid answer citation'
+        resources.remove(url)
+    for ref in resources:
+        check_ref(root, path, ref, pages, page.favicons)
+
+
 def check_discovery(root, pages):
     for name in DISCOVERY_FILES | {NOT_FOUND}:
         assert (root / name).is_file(), f'missing discovery file: {name}'
@@ -1482,14 +1560,18 @@ def check_discovery(root, pages):
             if name == APP_PAGE:
                 assert not page.inline_scripts, 'the app allows no inline script'
         check_breadcrumbs(name, page, entry)
-        assert len(page.json_ld) == int(name in expected_types), f'{name}: unexpected number of JSON-LD blocks'
+        assert len(page.json_ld) == int(name in expected_types or name in ANSWER_PAGES), f'{name}: unexpected number of JSON-LD blocks'
         if page.json_ld:
             try:
                 data = json.loads(page.json_ld[0])
             except ValueError as error:
                 raise AssertionError(f'{name}: invalid JSON-LD') from error
             assert isinstance(data, dict) and data.get('@context') == 'https://schema.org', f'{name}: invalid JSON-LD context'
-            if name == 'index.html':
+            if name in ANSWER_PAGES:
+                html = (root / name).read_text()
+                check_privacy('dist/' + name, html.encode())
+                check_answer_data(name, html, data, canonical)
+            elif name == 'index.html':
                 assert isinstance(data.get('@graph'), list), f'{name}: invalid JSON-LD graph'
             else:
                 assert data.get('@type') == expected_types[name] and data.get('url') == canonical, f'{name}: invalid JSON-LD type or URL'
@@ -1542,9 +1624,16 @@ def check_discovery(root, pages):
     assert how_to.get('name') == GUIDE_H1 and re.findall(r'<h1>([\s\S]*?)</h1>', guide_main) == [GUIDE_H1], 'the guide h1 and HowTo name'
     assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
         'the guide JSON-LD must match its description and link to the application'
-    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01'
+    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names only OpenWiz 0.01 and 0.02'
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
         'the overview links the guide'
+
+    for linking in (GUIDE_PAGE, FAQ_PAGE):
+        html = (root / linking).read_text()
+        related = RELATED_QUESTIONS.findall(html)
+        assert len(related) == 1 and {link.get('href') for link in Page(related[0]).links} == {
+            registry[name]['path'] for name in ANSWER_PAGES
+        }, f'{linking}: Related questions must link every answer page'
 
     check_sitemaps(root, registry)
 
@@ -1571,19 +1660,22 @@ def check_discovery(root, pages):
 
 def check_mirrors(root, pages, urls, brief, full):
     rules = parse_headers((root / '_headers').read_text())
-    for path in (*MIRROR_PATHS.values(), 'SKILL.md'):
+    mirror_paths = MIRROR_PATHS | ANSWER_MIRRORS
+    for path in (*mirror_paths.values(), 'SKILL.md'):
         assert match_headers(rules, f'/{path}').get('content-type') == ['text/markdown; charset=utf-8'], \
             f'{path}: missing or invalid Markdown content type'
     brief_lines = brief.splitlines()
     copies = {}
     for name, page in pages.items():
-        path = MIRROR_PATHS.get(name)
+        path = mirror_paths.get(name)
         links = page.head_fields.get('markdown alternate', [])
         if path is None:
             assert not links, f'{name}: unexpected Markdown alternate'
             continue
         assert (root / path).is_file(), f'missing Markdown copy: {path}'
         copy = (root / path).read_text()
+        if name in ANSWER_PAGES:
+            check_privacy('dist/' + path, copy.encode())
         assert copy.strip() and copy.endswith('\n'), f'{path}: empty or invalid Markdown copy'
         assert links == [f'/{path}'], f'{name}: missing or invalid Markdown alternate'
         title = page.head_fields['title'][0]
@@ -1638,7 +1730,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     names = built_fingerprints(root)
     discovery = discovery_registry()
     sitemap_files = set(section_sitemap_urls(discovery))
-    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
+    assert files == STATIC | set(ANSWER_PAGES) | set(ANSWER_MIRRORS.values()) | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
         'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in ALL_PAGES}
     parsed = {name: Page(html) for name, html in docs.items()}
@@ -1699,15 +1791,19 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
                                    for s in page.social), 'social image must be a built file on the site'
         assert path == root / TEAM_PAGE or not page.books, f'a booking link outside the team page: {path.name}'
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
-        if path == root / MARKET_PAGE:
+        answer_page = path.relative_to(root).as_posix() in ANSWER_PAGES
+        if answer_page:
+            check_answer_refs(root, path, page, pages)
+        elif path == root / MARKET_PAGE:
             check_market_refs(root, path, page, pages, frozenset())
         else:
             for ref in page.refs:
                 check_ref(root, path, ref, pages, page.favicons)
-        assert page.cloudroom_links == (1 if path == root / 'index.html' else 0), \
-            f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {page.cloudroom_links}'
-        assert all(n == (1 if path == root / 'index.html' else 0) for n in page.install_links.values()), \
-            f'install helper/setup links, the landing install box\'s only: {path.relative_to(root)} has {page.install_links}'
+        fixed = Page(re.sub(r'<main\b[^>]*>[\s\S]*?</main>', '', path.read_text())) if answer_page else page
+        assert fixed.cloudroom_links == (1 if path == root / 'index.html' else 0), \
+            f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {fixed.cloudroom_links}'
+        assert all(n == (1 if path == root / 'index.html' else 0) for n in fixed.install_links.values()), \
+            f'install helper/setup links, the landing install box\'s only: {path.relative_to(root)} has {fixed.install_links}'
         assert page.report_links == 1, f'Report a problem link: {path.relative_to(root)} has {page.report_links}, not 1'
         assert page.launch_posts == (1 if path == root / 'index.html' else 0), \
             f'the launch post link, the landing launch video\'s only: {path.relative_to(root)} has {page.launch_posts}'
@@ -1959,7 +2055,7 @@ INSTALL_LINE = 'Install OpenWiz from github.com/openwizdev/OpenWiz'
 INSTALL_HINT = 'Paste this into your AI helper'
 INSTALL_BUTTON = {'coming-soon': 'Copy · coming soon', 'live': 'Copy'}
 INSTALL_SWITCH = ('coming-soon', 'live')
-INSTALL_VERSION = 'OpenWiz 0.01 0.1.0'
+INSTALL_VERSION = 'OpenWiz 0.02 0.1.1'
 
 
 def check_install(landing, page):
@@ -2470,12 +2566,12 @@ def check_driver_token(drivers, main):
 
 
 def check_pricing(htmls, pages):
-    bundle = json.loads(subprocess.run(
+    checkout = json.loads(subprocess.run(
         ['node', '--input-type=module', '-e',
          "import { readCheckout, checkoutControl } from './scripts/pricing.mjs';"
-         "process.stdout.write(JSON.stringify({url: readCheckout(), control: checkoutControl(readCheckout())}));"],
+         "process.stdout.write(JSON.stringify(Object.entries(readCheckout()).map(([tier, url]) =>"
+         "({tier, url, control: checkoutControl(tier, url)}))));"],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, check=True).stdout)
-    url, control = bundle['url'], bundle['control']
     landing = top_bar(htmls['index.html']).replace(' aria-current="page"', '')
     current_for = {'drivers/index.html': ['Drivers'], 'changelog/index.html': ['Changelog'], PRICING_PAGE: ['Pricing']}
     for name, html in htmls.items():
@@ -2483,22 +2579,29 @@ def check_pricing(htmls, pages):
         assert bar.replace(' aria-current="page"', '') == landing, f'the {name} top bar must match the landing'
         current = re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', bar)
         assert current == current_for.get(name, []), f'the {name} top bar marks the current page: {current}'
-        assert html.count('data-checkout') == (1 if name == PRICING_PAGE else 0), f'one checkout control, on the pricing page: {name}'
-        assert pages[name].checkout == ([url or ''] if name == PRICING_PAGE else []), \
-            f'the checkout control is the pricing page\'s only: {name} {pages[name].checkout}'
+        expected = [entry['url'] for entry in checkout] if name == PRICING_PAGE else []
+        assert html.count('data-checkout') == len(expected), f'checkout controls belong to the pricing page: {name}'
+        assert pages[name].checkout == expected, f'checkout URLs must match pricing/checkout.json: {name}'
     page = htmls[PRICING_PAGE]
-    assert '<template data-slot="checkout">' not in page, 'the pricing page needs its checkout slot filled'
-    assert page.count(control) == 1, 'the pricing page checkout control comes from pricing/checkout.json'
+    assert 'data-slot="checkout-' not in page, 'the pricing page needs every checkout slot filled'
     assert not re.search(r'<(?:form|input|textarea|select)\b', page), 'the pricing page collects no payment details'
     main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', page)[1]
     assert plain(re.search(r'<p class="pricing-lead">([\s\S]*?)</p>', main)[1]) == PRICING_LEAD, 'the pricing lead'
     cards = re.findall(r'<article class="price-card(?: price-supporter)?"[\s\S]*?</article>', main)
-    assert len(cards) == 2 and 'price-supporter' in cards[1], 'the pricing page has Free, then Supporter'
+    assert len(cards) == 4, 'the pricing page has Free and three supporter tiers'
     lists = [tuple(plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)) for card in cards]
-    assert lists == [PRICING_FREE, PRICING_SUPPORTER], f'the two plans: {lists}'
+    assert lists == [PRICING_FREE, *PRICING_SUPPORTER], f'the four plans: {lists}'
+    cadence = re.search(r'<p class="price-cadence">([\s\S]*?)</p>\s*<div class="price-grid">', main)
+    assert cadence and plain(cadence[1]) == PRICING_CADENCE, 'the release cadence line sits just above the tiers'
     amounts = [plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) for card in cards]
-    assert amounts == ['$0', '$5 per month'] and [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards] == ['Free', 'Supporter'], \
-        f'the plan names and prices: {amounts}'
+    names = [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards]
+    assert names == ['Free', 'Apprentice', 'Wizard', 'Archmage'], f'the plan names: {names}'
+    assert amounts == ['$0', '$0.99 per month', '$9.99 per month', '$99.99 per month'], f'the plan prices: {amounts}'
+    assert 'data-checkout' not in cards[0], 'Free has no checkout control'
+    for card, entry in zip(cards[1:], checkout, strict=True):
+        assert f'aria-labelledby="price-{entry["tier"]}"' in card, 'each tier needs its labeled card'
+        assert card.count('data-checkout') == 1 and card.count(entry['control']) == 1, \
+            'each pricing page checkout control comes from pricing/checkout.json'
     assert re.search(r'<a class="price-get" href="/">Get OpenWiz</a>', cards[0]), 'Free links to the homepage'
     assert plain(re.search(r'<p class="price-note">([\s\S]*?)</p>', main)[1]) == PRICING_NOTE, 'the pricing note keeps model and host bills separate'
 
@@ -2608,7 +2711,8 @@ def check_faq(htmls, pages, names):
         assert (f'/{names["faq.js"]}' in pages[name].scripts) == bool(want), \
             f'the {name} page needs faq.js for its Questions' if want else f'the {name} page loads faq.js without Questions'
     assert re.search(r'</section>\n' + re.escape(FAQ + ABOUT_LINK) + '</main>', htmls['index.html']), 'the landing Questions close its main'
-    assert (FAQ_TOP + ABOUT_LINK + '</main>') in htmls[FAQ_PAGE], 'the /faq page is its Questions'
+    faq_page = RELATED_QUESTIONS.sub('', htmls[FAQ_PAGE])
+    assert re.search(re.escape(FAQ_TOP + ABOUT_LINK) + r'\s*</main>', faq_page), 'the /faq page is its Questions'
     Page(FAQ)
     title = [plain(h) for h in re.findall(r'<h2\b[^>]*>([\s\S]*?)</h2>', FAQ)] + [plain(p) for p in re.findall(r'<p class="faq-lead">([\s\S]*?)</p>', FAQ)]
     assert tuple(title) == FAQ_TITLE, f'the Questions heading and its line: {title}'
@@ -2622,7 +2726,7 @@ def check_faq(htmls, pages, names):
             f'each question ships open and disabled until faq.js runs: {plain(question)}'
         assert plain(answer), f'a question without its answer: {plain(question)}'
         for href in re.findall(r'href="([^"]*)"', answer):
-            assert href.startswith('/') or href == INSTALL_GUIDE, f'an answer links off the site: {href}'
+            assert href.startswith('/') or href in (INSTALL_GUIDE, INSTALL_GUIDE_ARM), f'an answer links off the site: {href}'
     prereqs = [plain(a) for _, q, _, a in rows if plain(q) == 'What do I need before installing?']
     assert prereqs == [FAQ_PREREQS], f'the Questions\u2019 answer to What do I need before installing?: {FAQ_PREREQS}'
     where = [plain(a) for _, q, _, a in rows if plain(q) == 'Where do my agents run?']
@@ -2999,7 +3103,7 @@ def main():
     assert built_fingerprints(output) == FINGERPRINTS, 'build is stale: rebuild the site'
     for name, hashed in FINGERPRINTS.items():
         assert built_asset_bytes(name, FONT_FINGERPRINTS) == (output / hashed).read_bytes(), f'export differs: {name}'
-    for name in ALL_PAGES:
+    for name in (page for page in ALL_PAGES if page not in ANSWER_PAGES):
         built = re.sub(r'<!-- metadata:start -->[\s\S]*?<!-- metadata:end -->', '<template data-slot="page-metadata"></template>',
                        (output / name).read_text(), count=1)
         if name == 'index.html':
@@ -3010,6 +3114,8 @@ def main():
             built = split_market(built)[0]
         if name == COUNTERS_PAGE:
             built = split_counters(built)[0]
+        if name in (GUIDE_PAGE, FAQ_PAGE):
+            built = RELATED_QUESTIONS.sub(RELATED_SLOT, built, count=1)
         source = (ROOT / name).read_text()
         if name in SHARE_IMAGES:
             head, end, body = source.partition('</head>')

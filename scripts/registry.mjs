@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { answerPath, readAnswers } from './answers.mjs';
 
 export const site = 'https://openwiz.dev/';
 export const sections = Object.freeze(['pages', 'market', 'docs', 'answers']);
@@ -87,7 +88,7 @@ const staticPages = [
     'Learn how OpenWiz runs fleets of coding agents, where the agents run, how work is tracked on GitHub, and how to install it.'],
   ['/guides/run-many-coding-agents/', 'How to run many coding agents at once', 'pages', '2026-11-26',
     'How to run many coding agents at once: OpenWiz agent factory',
-    'How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz 0.01, step by step.'],
+    'How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz 0.02 (0.1.1), step by step.'],
   ['/faq/', 'FAQ', 'pages', '2026-11-28',
     'FAQ — OpenWiz',
     'Questions about OpenWiz, the open source kernel for agent factories: what it is, what you need, where your agents run and what it costs.'],
@@ -103,9 +104,9 @@ const staticPages = [
   ['/team/', 'For your team', 'pages', '2026-11-26',
     'For your team — OpenWiz',
     'Book a 30-minute call to set up OpenWiz with your team and run a fleet on your own repository.'],
-  ['/pricing/', 'Pricing', 'pages', '2026-11-26',
+  ['/pricing/', 'Pricing', 'pages', '2026-11-30',
     'Pricing — OpenWiz',
-    'OpenWiz stays free and open source. Supporter is $5 per month: priority support, and you support the project.'],
+    'OpenWiz stays free and open source. Each supporter tier helps fund the project. The software is the same on every tier, including Free.'],
   ['/app/', 'The app', 'pages', '2026-11-28',
     'The app — OpenWiz', 'Sign in with GitHub to see your OpenWiz specs, tickets and agents.', false],
   ['/counters/', 'Site counters', 'pages', '2026-11-28',
@@ -114,12 +115,18 @@ const staticPages = [
     'Page not found — OpenWiz', 'Find the OpenWiz homepage, overview and frequently asked questions.', false],
 ];
 
-export function siteRegistry() {
+export function siteRegistry(answers = readAnswers()) {
   const registry = createRegistry();
   registry.register(staticPages.map(([path, name, section, fallback, title, description, indexable = true]) => ({
     path, title, description, breadcrumbs: path === '/' ? [home] : [home, { name, path }],
     section, lastmod: committedDate(path, fallback), indexable,
   })));
+  registry.register(answers.map(answer => {
+    const { title, description, checked, query } = answer;
+    const path = answerPath(answer);
+    return { path, title, description, breadcrumbs: [home, { name: query, path }], section: 'answers',
+      lastmod: checked, indexable: true };
+  }));
   return registry;
 }
 
