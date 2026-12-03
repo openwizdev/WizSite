@@ -93,6 +93,9 @@ SHARE_IMAGES = {
 SHARE_IMAGE_PINS = dict(SHARE_IMAGES.values())
 SHARE_META = re.compile(r'<meta (?:property="og:image(?::(?:alt|width|height))?"|name="twitter:image") content="[^"]*">')
 DOC_HASHES = {
+    'docs/driver-card-reference-desktop.png': 'bf0879a7f765ebd185ce1035ae05f97a0f070cd94ff5fa25fb2c0dcd7aa52e89',
+    'docs/driver-card-reference-phone.png': '1bd72c9774a4bcc27ca7156d3ab6b44002325582af53974038116bcc8f9b7dfe',
+    'docs/driver-card-reference.png': 'd90400079a6ec4787a48928541db2a0794fdc66a63305201d3f9119be24de812',
     'docs/evidence/speed/fonts/app-1280x800.png': 'db6128e1d62daf1112ca41246fd04665bcc0b3060b99192bbc66927ef6fb66cf',
     'docs/evidence/speed/fonts/app-390x844.png': 'c7f5f4c1ef45cb111f74bce6014f79aa07eb58c54c9a4a632a55847f5863d679',
     'docs/evidence/speed/fonts/changelog-1280x800.png': 'd88654b912dbd9c1320d6503e8ad165bf23b5a3a4c5d0d13e60586ba944735c3',
