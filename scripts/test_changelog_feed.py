@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import subprocess
@@ -80,6 +81,10 @@ class ChangelogFeed(unittest.TestCase):
     def test_both_release_switches_control_the_feed(self):
         shutil.rmtree(self.releases)
         shutil.copytree(FIXTURES / 'ship', self.releases)
+        first_release = self.releases / '0.01.json'
+        release_data = json.loads(first_release.read_text())
+        release_data['bullets'].append('Records the sample workspace settings and shows the current project status.')
+        first_release.write_text(json.dumps(release_data))
         for state, titles in [('off', ['0.01']), ('on', ['0.02', '0.01'])]:
             shutil.copyfile(FIXTURES / f'ship-{state}.json', self.switch)
             self.build()
