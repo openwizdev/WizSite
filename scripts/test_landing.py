@@ -31,6 +31,10 @@ class Landing(unittest.TestCase):
             config.write_text(json.dumps({**saved, 'landing': 'off'}))
             self.assertEqual(built(), original)
             config.write_text(json.dumps({**saved, 'landing': 'on'}))
+            changelog = subprocess.run(
+                ['node', 'scripts/changelog.mjs'], cwd=root, capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(changelog.returncode, 0, changelog.stderr)
             shipped = built()
             self.assertIn(b'T3 Code', shipped)
             self.assertIn(b'Only <code>local</code> is on', shipped)
