@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { answerPath, readAnswers } from './answers.mjs';
 
 export const site = 'https://openwiz.dev/';
 export const sections = Object.freeze(['pages', 'market', 'docs', 'answers']);
@@ -114,12 +115,18 @@ const staticPages = [
     'Page not found — OpenWiz', 'Find the OpenWiz homepage, overview and frequently asked questions.', false],
 ];
 
-export function siteRegistry() {
+export function siteRegistry(answers = readAnswers()) {
   const registry = createRegistry();
   registry.register(staticPages.map(([path, name, section, fallback, title, description, indexable = true]) => ({
     path, title, description, breadcrumbs: path === '/' ? [home] : [home, { name, path }],
     section, lastmod: committedDate(path, fallback), indexable,
   })));
+  registry.register(answers.map(answer => {
+    const { title, description, checked, query } = answer;
+    const path = answerPath(answer);
+    return { path, title, description, breadcrumbs: [home, { name: query, path }], section: 'answers',
+      lastmod: checked, indexable: true };
+  }));
   return registry;
 }
 
