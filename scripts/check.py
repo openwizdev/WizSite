@@ -516,12 +516,26 @@ def title_of(page):
     return page.head_fields['title'][0]
 
 
+@cache
+def discovery_registry():
+    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+        import { pageFile, siteRegistry } from './scripts/registry.mjs';
+        console.log(JSON.stringify(Object.fromEntries(
+            Array.from(siteRegistry().values(), entry => [pageFile(entry.path), entry])
+        )));
+    """], cwd=ROOT, text=True))
+
+
+ANSWER_PAGES = tuple(name for name, entry in discovery_registry().items() if entry['section'] == 'answers')
+ANSWER_MIRRORS = {name: name.removesuffix('/index.html') + '.md' for name in ANSWER_PAGES}
+RELATED_QUESTIONS = re.compile(r'<!-- related-questions:start -->[\s\S]*?<!-- related-questions:end -->')
+RELATED_SLOT = '<template data-slot="related-questions"></template>'
 PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, HELP_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
 MIRROR_PATHS = {
     page: 'index.md' if page == 'index.html' else page.removesuffix('/index.html').removesuffix('.html') + '.md'
     for page in PAGES
 }
-SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE)
+SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE) + ANSWER_PAGES
 ALL_PAGES = SITE_PAGES + (APP_PAGE,)
 STORY_COPY = ('Build a to-do app', 'Bring any agent', 'Sign in with GitHub', 'Put the app on your phone')
 OLD_EXAMPLE = ('dark mode', 'dark-mode')
@@ -1175,16 +1189,6 @@ def check_changelog_feed(root, page):
     assert text(feed, 'a:updated') == max(dates, default='1970-01-01T00:00:00Z'), 'invalid changelog Atom feed date'
 
 
-@cache
-def discovery_registry():
-    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
-        import { pageFile, siteRegistry } from './scripts/registry.mjs';
-        console.log(JSON.stringify(Object.fromEntries(
-            Array.from(siteRegistry().values(), entry => [pageFile(entry.path), entry])
-        )));
-    """], cwd=ROOT, text=True))
-
-
 def section_sitemap_urls(registry):
     sitemaps = {}
     for entry in registry.values():
@@ -1248,6 +1252,49 @@ def check_breadcrumbs(name, page, entry):
     assert page.breadcrumb_data == expected, f'{name}: BreadcrumbList must match the registry trail'
 
 
+def check_answer_data(name, html, data, canonical):
+    main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', html)[1]
+    opening = re.match(r'\s*<h1>(.*?)</h1>\s*<p>(.*?)</p>', main, re.S)
+    assert opening and plain(opening[2]), f'{name}: the answer must follow the heading'
+
+    def readable(value):
+        return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', '', value))).strip()
+
+    about = {'@id': SITE_URL + '#software'}
+    steps = re.search(r'<ol class="answer-steps">([\s\S]*?)</ol>', main)
+    faq = re.search(r'<dl class="answer-faq">([\s\S]*?)</dl>', main)
+    expected = []
+    if steps:
+        rows = re.findall(r'<li><strong>(.*?)</strong>\s*<p>(.*?)</p></li>', steps[1], re.S)
+        assert rows and len(rows) == steps[1].count('<li>'), f'{name}: unreadable answer steps'
+        expected.append({'@type': 'HowTo', 'url': canonical, 'about': about, 'name': readable(opening[1]),
+                         'step': [{'@type': 'HowToStep', 'position': i, 'name': readable(label), 'text': readable(text)}
+                                  for i, (label, text) in enumerate(rows, 1)]})
+    if faq:
+        rows = re.findall(r'<dt>(.*?)</dt>\s*<dd>(.*?)</dd>', faq[1], re.S)
+        assert rows and len(rows) == faq[1].count('<dt>') == faq[1].count('<dd>'), f'{name}: unreadable answer questions'
+        expected.append({'@type': 'FAQPage', 'url': canonical, 'about': about,
+                         'mainEntity': [{'@type': 'Question', 'name': readable(question),
+                                         'acceptedAnswer': {'@type': 'Answer', 'text': readable(text)}}
+                                        for question, text in rows]})
+    assert expected and data.get('@graph') == expected, f'{name}: answer JSON-LD must match the visible steps and questions'
+
+
+def check_answer_refs(root, path, page, pages):
+    main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', path.read_text())[1]
+    resources = list(page.refs)
+    for link in Page(main).links:
+        url = link.get('href')
+        if not url or not urlsplit(url).scheme:
+            continue
+        parsed = urlsplit(url)
+        assert (parsed.scheme in ('http', 'https') and parsed.hostname and not parsed.username and not parsed.password
+                and 'noreferrer' in link.get('rel', '').split()), f'{path.name}: invalid answer citation'
+        resources.remove(url)
+    for ref in resources:
+        check_ref(root, path, ref, pages, page.favicons)
+
+
 def check_discovery(root, pages):
     for name in DISCOVERY_FILES | {NOT_FOUND}:
         assert (root / name).is_file(), f'missing discovery file: {name}'
@@ -1296,14 +1343,18 @@ def check_discovery(root, pages):
             if name == APP_PAGE:
                 assert not page.inline_scripts, 'the app allows no inline script'
         check_breadcrumbs(name, page, entry)
-        assert len(page.json_ld) == int(name in expected_types), f'{name}: unexpected number of JSON-LD blocks'
+        assert len(page.json_ld) == int(name in expected_types or name in ANSWER_PAGES), f'{name}: unexpected number of JSON-LD blocks'
         if page.json_ld:
             try:
                 data = json.loads(page.json_ld[0])
             except ValueError as error:
                 raise AssertionError(f'{name}: invalid JSON-LD') from error
             assert isinstance(data, dict) and data.get('@context') == 'https://schema.org', f'{name}: invalid JSON-LD context'
-            if name == 'index.html':
+            if name in ANSWER_PAGES:
+                html = (root / name).read_text()
+                check_privacy('dist/' + name, html.encode())
+                check_answer_data(name, html, data, canonical)
+            elif name == 'index.html':
                 assert isinstance(data.get('@graph'), list), f'{name}: invalid JSON-LD graph'
             else:
                 assert data.get('@type') == expected_types[name] and data.get('url') == canonical, f'{name}: invalid JSON-LD type or URL'
@@ -1360,6 +1411,13 @@ def check_discovery(root, pages):
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
         'the overview links the guide'
 
+    for linking in (GUIDE_PAGE, FAQ_PAGE):
+        html = (root / linking).read_text()
+        related = RELATED_QUESTIONS.findall(html)
+        assert len(related) == 1 and {link.get('href') for link in Page(related[0]).links} == {
+            registry[name]['path'] for name in ANSWER_PAGES
+        }, f'{linking}: Related questions must link every answer page'
+
     check_sitemaps(root, registry)
 
     robots = (root / 'robots.txt').read_text()
@@ -1385,19 +1443,22 @@ def check_discovery(root, pages):
 
 def check_mirrors(root, pages, urls, brief, full):
     rules = parse_headers((root / '_headers').read_text())
-    for path in (*MIRROR_PATHS.values(), 'SKILL.md'):
+    mirror_paths = MIRROR_PATHS | ANSWER_MIRRORS
+    for path in (*mirror_paths.values(), 'SKILL.md'):
         assert match_headers(rules, f'/{path}').get('content-type') == ['text/markdown; charset=utf-8'], \
             f'{path}: missing or invalid Markdown content type'
     brief_lines = brief.splitlines()
     copies = {}
     for name, page in pages.items():
-        path = MIRROR_PATHS.get(name)
+        path = mirror_paths.get(name)
         links = page.head_fields.get('markdown alternate', [])
         if path is None:
             assert not links, f'{name}: unexpected Markdown alternate'
             continue
         assert (root / path).is_file(), f'missing Markdown copy: {path}'
         copy = (root / path).read_text()
+        if name in ANSWER_PAGES:
+            check_privacy('dist/' + path, copy.encode())
         assert copy.strip() and copy.endswith('\n'), f'{path}: empty or invalid Markdown copy'
         assert links == [f'/{path}'], f'{name}: missing or invalid Markdown alternate'
         title = page.head_fields['title'][0]
@@ -1451,7 +1512,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
     sitemap_files = set(section_sitemap_urls(discovery_registry()))
-    assert files == STATIC | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
+    assert files == STATIC | set(ANSWER_PAGES) | set(ANSWER_MIRRORS.values()) | {SHOWCASE_PAGE} | set(names.values()) | set(MIRROR_PATHS.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
         'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in ALL_PAGES}
     parsed = {name: Page(html) for name, html in docs.items()}
@@ -1512,15 +1573,19 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None):
                                    for s in page.social), 'social image must be a built file on the site'
         assert path in (root / TEAM_PAGE, root / HELP_PAGE) or not page.books, f'a booking link outside the team or help page: {path.name}'
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
-        if path == root / MARKET_PAGE:
+        answer_page = path.relative_to(root).as_posix() in ANSWER_PAGES
+        if answer_page:
+            check_answer_refs(root, path, page, pages)
+        elif path == root / MARKET_PAGE:
             check_market_refs(root, path, page, pages, frozenset())
         else:
             for ref in page.refs:
                 check_ref(root, path, ref, pages, page.favicons)
-        assert page.cloudroom_links == (1 if path == root / 'index.html' else 0), \
-            f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {page.cloudroom_links}'
-        assert all(n == (1 if path == root / 'index.html' else 0) for n in page.install_links.values()), \
-            f'install helper/setup links, the landing install box\'s only: {path.relative_to(root)} has {page.install_links}'
+        fixed = Page(re.sub(r'<main\b[^>]*>[\s\S]*?</main>', '', path.read_text())) if answer_page else page
+        assert fixed.cloudroom_links == (1 if path == root / 'index.html' else 0), \
+            f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {fixed.cloudroom_links}'
+        assert all(n == (1 if path == root / 'index.html' else 0) for n in fixed.install_links.values()), \
+            f'install helper/setup links, the landing install box\'s only: {path.relative_to(root)} has {fixed.install_links}'
         assert page.report_links == 1, f'Report a problem link: {path.relative_to(root)} has {page.report_links}, not 1'
         assert page.launch_posts == (1 if path == root / 'index.html' else 0), \
             f'the launch post link, the landing launch video\'s only: {path.relative_to(root)} has {page.launch_posts}'
@@ -2449,7 +2514,8 @@ def check_faq(htmls, pages, names):
         assert (f'/{names["faq.js"]}' in pages[name].scripts) == bool(want), \
             f'the {name} page needs faq.js for its Questions' if want else f'the {name} page loads faq.js without Questions'
     assert re.search(r'</section>\n' + re.escape(FAQ + ABOUT_LINK) + '</main>', htmls['index.html']), 'the landing Questions close its main'
-    assert (FAQ_TOP + ABOUT_LINK + '</main>') in htmls[FAQ_PAGE], 'the /faq page is its Questions'
+    faq_page = RELATED_QUESTIONS.sub('', htmls[FAQ_PAGE])
+    assert re.search(re.escape(FAQ_TOP + ABOUT_LINK) + r'\s*</main>', faq_page), 'the /faq page is its Questions'
     Page(FAQ)
     title = [plain(h) for h in re.findall(r'<h2\b[^>]*>([\s\S]*?)</h2>', FAQ)] + [plain(p) for p in re.findall(r'<p class="faq-lead">([\s\S]*?)</p>', FAQ)]
     assert tuple(title) == FAQ_TITLE, f'the Questions heading and its line: {title}'
@@ -2840,7 +2906,7 @@ def main():
     assert built_fingerprints(output) == FINGERPRINTS, 'build is stale: rebuild the site'
     for name, hashed in FINGERPRINTS.items():
         assert built_asset_bytes(name, FONT_FINGERPRINTS) == (output / hashed).read_bytes(), f'export differs: {name}'
-    for name in ALL_PAGES:
+    for name in (page for page in ALL_PAGES if page not in ANSWER_PAGES):
         built = re.sub(r'<!-- metadata:start -->[\s\S]*?<!-- metadata:end -->', '<template data-slot="page-metadata"></template>',
                        (output / name).read_text(), count=1)
         if name == 'index.html':
@@ -2851,6 +2917,8 @@ def main():
             built = split_market(built)[0]
         if name == COUNTERS_PAGE:
             built = split_counters(built)[0]
+        if name in (GUIDE_PAGE, FAQ_PAGE):
+            built = RELATED_QUESTIONS.sub(RELATED_SLOT, built, count=1)
         source = (ROOT / name).read_text()
         if name in SHARE_IMAGES:
             head, end, body = source.partition('</head>')
