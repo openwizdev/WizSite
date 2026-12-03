@@ -38,7 +38,10 @@ const landingSource = await readFile(new URL('index.html', root), 'utf8');
 const landingState = await readLandingState();
 const heroVersions = /^(    <div class="hero-copy">[\s\S]*?)    <template data-landing="0\.2\.0">\n([\s\S]*?)    <\/template>\n/gm;
 if ([...landingSource.matchAll(heroVersions)].length !== 1) throw new Error('index.html: expected one landing switch template');
-const landing = landingSource.replace(heroVersions, landingState === 'on' ? '$2' : '$1');
+const installState = installSwitch(landingSource);
+const landing = landingSource.replace(heroVersions, (_, current, shipped) => landingState === 'on'
+  ? shipped.replace('<div class="install-box">', () => `<div class="install-box" data-install="${installState}">`)
+  : current);
 const topBar = landing.match(/<header class="landing-nav [^"]*">[\s\S]*?<\/header>/)[0];
 const live = installSwitch(landing) === 'live';
 const install = live ? 'Paste this line into your coding agent.' : 'Public installation is coming soon. This is the line to paste into your coding agent when it is available.';

@@ -1783,7 +1783,11 @@ def landing_state():
 def landing_source(source):
     versions = r'^(    <div class="hero-copy">[\s\S]*?)    <template data-landing="0\.2\.0">\n([\s\S]*?)    </template>\n'
     assert len(re.findall(versions, source, re.M)) == 1, 'index.html: expected one landing switch template'
-    return re.sub(versions, r'\2' if landing_state() == 'on' else r'\1', source, flags=re.M)
+    if landing_state() == 'off':
+        return re.sub(versions, r'\1', source, flags=re.M)
+    install = install_switch(source)
+    return re.sub(versions, lambda match: match[2].replace(
+        '<div class="install-box">', f'<div class="install-box" data-install="{install}">', 1), source, flags=re.M)
 
 
 def check_install(landing, page):

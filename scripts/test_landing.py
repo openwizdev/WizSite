@@ -57,6 +57,17 @@ class Landing(unittest.TestCase):
                     self.assertEqual((root / 'dist/index.html').read_bytes(), shipped)
                     self.assertEqual(unrelated.read_bytes(), prior)
 
+            landing = root / 'index.html'
+            source = landing.read_text()
+            live = '<div class="install-box" data-install="live">'
+            self.assertEqual(source.count(live), 1)
+            landing.write_text(source.replace(live, '<div class="install-box" data-install="coming-soon">'))
+            config.write_text(json.dumps({**saved, 'landing': 'on'}))
+            held = built()
+            self.assertEqual(held.count(b'class="install-box" data-install="coming-soon"'), 1)
+            self.assertIn(b'T3 Code', held)
+
+            landing.write_text(source)
             config.write_text(json.dumps({**saved, 'landing': 'off'}))
             self.assertEqual(built(), original)
             self.assertEqual(unrelated.read_bytes(), prior)
