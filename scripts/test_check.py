@@ -230,7 +230,8 @@ class Checks(unittest.TestCase):
         self.assertEqual(index.tag, f'{{{ns["s"]}}}sitemapindex')
         self.assertEqual(
             [entry.text for entry in index.findall('s:sitemap/s:loc', ns)],
-            ['https://openwiz.dev/sitemaps/pages.xml', 'https://openwiz.dev/sitemaps/market.xml'],
+            ['https://openwiz.dev/sitemaps/pages.xml', 'https://openwiz.dev/sitemaps/market.xml',
+             'https://openwiz.dev/sitemaps/answers.xml'],
         )
         market = ElementTree.parse(root / 'sitemaps/market.xml').getroot()
         self.assertEqual([entry.text for entry in market.findall('s:url/s:loc', ns)], ['https://openwiz.dev/market/'])
