@@ -3,6 +3,7 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 import json
+import random
 import shutil
 import subprocess
 import tempfile
@@ -12,7 +13,11 @@ from xml.etree import ElementTree
 
 import re
 
-from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_vector, check_webp, check_avif, check_png, fingerprint
+from check import SHARE_IMAGES, SHARE_IMAGE_PINS
+
+from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
+
+from check import EXISTING_CSS_BYTES, PAGE_STYLES, check_page_delivery
 
 REMOVED_ART = (
     'art/spec-video.mp4',
@@ -170,6 +175,105 @@ class Checks(unittest.TestCase):
     def test_valid_site(self):
         check_site(ROOT / 'dist')
 
+    def test_script_written_page_text_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            market = root / 'market/index.html'
+            html = market.read_text()
+            script_only = (
+                '<div id="script-copy"></div><script type="module">'
+                'document.getElementById("script-copy").textContent = "Only a script supplies this page copy.";'
+                '</script>'
+            )
+            self.assertIn('</main>', html)
+            market.write_text(html.replace('</main>', script_only + '</main>', 1))
+            with self.assertRaisesRegex(AssertionError, 'market/index.html:.*empty.*script-copy'):
+                check_site(root)
+
+    def test_page_delivery(self):
+        copy = ' '.join(['word'] * 40)
+        main = f'<main><h1>Heading</h1><p>{copy}</p></main>'
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / 'sample.html'
+            path.write_text(main)
+            (root / 'small.css').write_bytes(b'x' * 50_000)
+            (root / 'large.css').write_bytes(b'x' * 50_001)
+            image = '<img src="/hero.webp" width="600" height="300">'
+            preload = '<link rel="preload" as="image" href="/hero.webp">'
+            cases = (
+                (main.replace('<p>', '<template><p>').replace('</p>', '</p></template>'), 'at least 40 words'),
+                (f'<template>{main}</template>', 'at least 40 words'),
+                (main.replace('<p>', '<p hidden>'), 'at least 40 words'),
+                (main.replace('Heading', ''), 'empty <h1>'),
+                (main.replace('Heading', '<span hidden>Heading</span>'), 'empty <h1>'),
+                (main.replace('<p>', '<ol><li></li></ol><p>'), 'empty <li>'),
+                (main.replace('<p>', '<div class="faq-a"></div><p>'), 'empty <div>'),
+                (main.replace('<p>', '<div hidden id="script-copy"></div><p>'), 'empty <div> #script-copy'),
+                (main + '<script src="/test.js"></script>', 'render-blocking script'),
+                (main + '<script defer>run()</script>', 'render-blocking script'),
+                ('<head><script type="module" blocking="render" src="/test.js"></script></head>' + main,
+                 'render-blocking script'),
+                ('<link rel="stylesheet" href="/large.css">' + main, 'render-blocking CSS'),
+                ('<link rel="stylesheet" media="(min-width: 600px)" href="/large.css">' + main, 'render-blocking CSS'),
+                (main + '<img src="/small.webp" loading="lazy" width="50">', 'image needs dimensions'),
+                (main + image, 'largest eager image must be preloaded'),
+                ('<head><link rel="preload" as="image" href="/small.webp"></head>' +
+                 main + '<img src="/small.webp" width="50" height="50">' + image,
+                 'largest eager image must be preloaded'),
+            )
+            for html, error in cases:
+                with self.subTest(error=error, html=html[:90]):
+                    path.write_text(html)
+                    with self.assertRaisesRegex(AssertionError, error):
+                        check_page_delivery(root, path.name, indexable=True)
+            path.write_text(
+                '<head><link rel="stylesheet" href="/small.css"><link rel="stylesheet" media="print" href="/large.css">'
+                '<script type="application/ld+json">{}</script><script src="/test.js" defer></script>'
+                '<script src="/test.js" async></script><script type="module" src="/test.js"></script>'
+                + preload + '</head>' + main + image
+            )
+            with mock.patch('builtins.print') as output:
+                check_page_delivery(root, path.name, indexable=True, report=True)
+            self.assertIn('50000 B render-blocking CSS', output.call_args.args[0])
+            path.write_text(main + '<!--' + random.Random(4073).randbytes(64_000).hex() + '-->')
+            with self.assertRaisesRegex(AssertionError, 'compressed HTML'):
+                check_page_delivery(root, path.name, indexable=True)
+
+    def test_page_delivery_short_changelog_needs_the_exact_pre_release_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            changelog = root / 'changelog/index.html'
+            fallback = with_switch('coming-soon')
+            changelog.write_text(fallback)
+            landing = root / 'index.html'
+            html = landing.read_text()
+            landing.write_text(re.sub(r'data-install="[^"]+"', 'data-install="live"', html))
+            with self.assertRaisesRegex(AssertionError, 'at least 40 words'):
+                check_page_delivery(root, 'changelog/index.html', indexable=True)
+            landing.write_text(re.sub(r'data-install="[^"]+"', 'data-install="coming-soon"', html))
+            check_page_delivery(root, 'changelog/index.html', indexable=True)
+            changelog.write_text(fallback.replace('What each public OpenWiz release lets you do, newest first.', 'Releases.'))
+            with self.assertRaisesRegex(AssertionError, 'at least 40 words'):
+                check_page_delivery(root, 'changelog/index.html', indexable=True)
+
+    def test_page_delivery_baseline_does_not_allow_growth(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / 'index.html'
+            path.write_text('<link rel="stylesheet" href="/style.css">')
+            css = root / 'style.css'
+            baseline = EXISTING_CSS_BYTES[path.name]
+            css.write_bytes(b'x' * baseline)
+            with mock.patch('builtins.print') as output:
+                check_page_delivery(root, path.name, indexable=False, report=True)
+            self.assertIn('over 50000 B CSS budget', output.call_args.args[0])
+            css.write_bytes(b'x' * (baseline + 1))
+            with self.assertRaisesRegex(AssertionError, 'render-blocking CSS'):
+                check_page_delivery(root, path.name, indexable=False)
+
     def test_replaced_art_and_run_logs_are_not_shipped(self):
         for name in REMOVED_ART:
             self.assertFalse((ROOT / name).is_file(), name)
@@ -266,11 +370,13 @@ class Checks(unittest.TestCase):
             shutil.copytree(ROOT / 'dist', root)
             market = 'sitemaps/market.xml'
             market_url = r'(<url><loc>https://openwiz\.dev/market/</loc>.*?</url>)'
-            market_sitemap = r'(<sitemap><loc>https://openwiz\.dev/sitemaps/market\.xml</loc></sitemap>)'
+            market_sitemap = r'(<sitemap><loc>https://openwiz\.dev/sitemaps/market\.xml</loc><lastmod>[^<]+</lastmod></sitemap>)'
             breadcrumb = r'(<link about="\[_:breadcrumb\]" rel="[^"]*" resource="https://schema.org/BreadcrumbList">)'
             cases = [
                 ('sitemap.xml', market_sitemap, '', 'sitemap index'),
                 ('sitemap.xml', market_sitemap, r'\1\1', 'sitemap index'),
+                ('sitemap.xml', r'(<loc>[^<]+/market\.xml</loc>)<lastmod>[^<]+</lastmod>',
+                 r'\1<lastmod>1999-01-01</lastmod>', 'newest page'),
                 (market, market_url, r'\1\1', 'sitemap must list'),
                 (market, r'<lastmod>[^<]*</lastmod>', '<lastmod>2026-02-30</lastmod>', 'lastmod'),
                 ('market/index.html', breadcrumb, '', 'BreadcrumbList'),
@@ -339,6 +445,76 @@ class Checks(unittest.TestCase):
             assert.ok(!files['sitemaps/docs.xml'].includes(another.path));
             assert.ok(files['sitemaps/answers.xml'].includes(answer.path));
         """], cwd=ROOT, check=True)
+
+    def test_registered_page_links_and_fragments_are_checked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            card_source = Path(temp) / 'cards'
+            for asset in ('brand/og/card.js', 'brand/og.png', 'fonts/Geist-var.woff2'):
+                target = card_source / asset
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / asset, target)
+            fixture = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+                import { pathToFileURL } from 'node:url';
+                import { withMetadata } from './scripts/discovery.mjs';
+                import { loadShareImages, regenerateShareImages, withShareImage } from './scripts/og-images.mjs';
+                import { siteRegistry } from './scripts/registry.mjs';
+                import { sitemapFiles } from './scripts/sitemap.mjs';
+                const path = '/docs/example/';
+                const entry = {
+                  path, title: 'Example — OpenWiz', description: 'A synthetic docs example.',
+                  breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Example', path }],
+                  section: 'docs', lastmod: '2026-11-20', indexable: true,
+                };
+                const registry = siteRegistry();
+                registry.register([entry]);
+                const cardRegistry = new Map([[path, entry]]);
+                const base = pathToFileURL(process.argv[1] + '/');
+                await regenerateShareImages(cardRegistry, base);
+                const { file } = (await loadShareImages(cardRegistry, base)).get(path);
+                const metadata = withMetadata('docs/example/index.html', entry,
+                  '<head><template data-slot="page-metadata"></template></head>' +
+                  '<main><h1 id="example">Example</h1><p>This sample page gives the link checker a real destination ' +
+                  'with a heading and enough visible text to pass the page delivery check. A link from another page ' +
+                  'can point to the heading, and this page can link to other documents in the build.</p></main>');
+                const html = withShareImage(metadata, entry.title, file);
+                console.log(JSON.stringify({ entry, html, file, sitemaps: sitemapFiles(registry) }));
+            """, str(card_source)], cwd=ROOT, text=True, timeout=120))
+            name = 'docs/example/index.html'
+            card = fixture['file']
+            card_bytes = (card_source / card).read_bytes()
+            card_hash = sha256(card_bytes).hexdigest()
+            (root / card).parent.mkdir(parents=True)
+            (root / card).write_bytes(card_bytes)
+            page = root / name
+            page.parent.mkdir(parents=True)
+            page.write_text(fixture['html'])
+            for path, content in fixture['sitemaps'].items():
+                (root / path).write_text(content)
+            (root / 'docs/example.md').write_text('# Example\n')
+            with (root / 'llms.txt').open('a') as brief:
+                brief.write('- [Example — OpenWiz](https://openwiz.dev/docs/example.md): A synthetic docs example.\n')
+            with (root / 'llms-full.txt').open('a') as full:
+                full.write('\n## Example — OpenWiz\n\nURL: https://openwiz.dev/docs/example/\n\n# Example\n')
+            registry = {**discovery_registry(), name: fixture['entry']}
+            source = root / 'faq/index.html'
+            original = source.read_text()
+            with (mock.patch('check.discovery_registry', return_value=registry),
+                  mock.patch.dict(SHARE_IMAGES, {name: (card, card_hash)}),
+                  mock.patch.dict(SHARE_IMAGE_PINS, {card: card_hash})):
+                main = '<main id="main" class="faq-main">'
+                source.write_text(original.replace(main, main + '<a href="/docs/example/#example">Example</a>'))
+                check_site(root)
+                page.write_text(fixture['html'].replace('</main>', '<a href="/docs/missing/">Missing</a></main>'))
+                with self.assertRaisesRegex(AssertionError, 'missing local target'):
+                    check_site(root)
+                page.write_text(fixture['html'].replace('id="example"', 'id="changed"'))
+                with self.assertRaisesRegex(AssertionError, 'missing fragment'):
+                    check_site(root)
+                page.unlink()
+                with self.assertRaisesRegex(AssertionError, 'missing build output'):
+                    check_site(root)
 
     def test_guide_page_discovery_and_rules(self):
         guide = 'guides/run-many-coding-agents/index.html'
@@ -1311,7 +1487,7 @@ echo <name>
             root = Path(temp) / 'dist'
             shutil.copytree(ROOT / 'dist', root)
             if css:
-                edit_built(root, 'site.css', lambda t: t + css)
+                edit_built(root, PAGE_STYLES.get(name, 'site.css'), lambda t: t + css)
             else:
                 page = root / name
                 text = page.read_text()

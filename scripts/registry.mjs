@@ -26,6 +26,7 @@ function checkEntry({ path, title, description, breadcrumbs, section, lastmod, i
     throw new Error(`${path}: invalid lastmod`);
   }
   if (typeof indexable !== 'boolean') throw new Error(`${path}: indexable must be a boolean`);
+  if (indexable && !path.endsWith('/')) throw new Error(`${path}: indexable paths must end in /`);
   if (!Array.isArray(breadcrumbs) || breadcrumbs.length < (path === '/' ? 1 : 2)
       || !breadcrumbs.every(crumb => crumb && typeof crumb.name === 'string' && crumb.name.trim() && isPagePath(crumb.path))
       || breadcrumbs[0].path !== '/' || breadcrumbs.at(-1).path !== path
