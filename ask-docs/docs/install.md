@@ -53,6 +53,8 @@ OpenWiz is free now. Paid plans come later. CloudRoom and model charges are sepa
 
 Resume with the same host and release. The agent reads the installed state to find the first unfinished step. To check a build, run `python3 -I "$openwiz/tools/install/install" status --root "$root"`. If a build file is damaged, rerun the verified install with the same release assets and root. If you supplied a separate state root, pass the same `--state-root` to the installer.
 
+Stuck installing? [Get free 15-minute setup help](https://openwiz.dev/help/). Want it for your team? [Book a call](https://openwiz.dev/help/#team).
+
 ## Remove it
 
 Ask the agent to remove OpenWiz. If a local fleet heartbeat was installed, the agent identifies its scheduled jobs and previews their removal first. The installer then shows the exact files and settings it would delete:

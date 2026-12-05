@@ -33,6 +33,10 @@
       "key": "d0c1e30fda1d47de00d8ec955bafd7708865b461efb2aa54fb7440775d05948c",
       "sha256": "07f9c8cfce6e4aa12a9dc58c4bbe1408fa290641f8a9959c5be2771e98e4ed38"
     },
+    "help/index.html": {
+      "key": "98be551724494afcc8a2d68abc3dcb1e8d62ee1799ba8a7e57365f667366d47b",
+      "sha256": "f37ce328a09dcdb7f43ff9bc4fadf2ea94290c3df79ff6a4d3eac57691888bc4"
+    },
     "pricing/index.html": {
       "key": "c796ed031da2da54a59f5783e530eda2acfc66584e962df5c06e82f4c9597107",
       "sha256": "55509bad57e0bacade96d54418540b3e36b74c1272cd5b69b53ac06dda8c8bc5"

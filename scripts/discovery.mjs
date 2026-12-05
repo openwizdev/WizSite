@@ -19,6 +19,7 @@ const schema = 'https://schema.org';
 export const aboutPage = 'what-is-openwiz/index.html';
 export const faqPage = 'faq/index.html';
 export const guidePage = 'guides/run-many-coding-agents/index.html';
+export const helpPage = 'help/index.html';
 const urlFor = page => site + page.replace(/index\.html$/, '');
 const escape = text => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = html => decode(html.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
