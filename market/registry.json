@@ -1,7 +1,43 @@
 {
-  "commit": "50dbd9b4fb93ff28a96fc544698212b9e80525c3",
+  "commit": "35ce60ae49a94741049f4790fc5cac0d26273fab",
   "contract": "listing.v1",
   "listings": [
+    {
+      "id": "addyosmani-agent-skills",
+      "links": [
+        {
+          "label": "Website",
+          "url": "https://skills.addy.ie"
+        }
+      ],
+      "name": "Agent Skills (Addy Osmani)",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Production engineering skills and lifecycle slash commands covering spec, plan, build, test, review, webperf, and accessibility. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "community"
+      ],
+      "url": "https://github.com/addyosmani/agent-skills"
+    },
+    {
+      "id": "agency-agents",
+      "name": "The Agency (agency-agents)",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Collection of specialized AI agent personalities with domain workflows and deliverables across engineering, design, and ops. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "community"
+      ],
+      "url": "https://github.com/msitarzewski/agency-agents"
+    },
     {
       "id": "amp",
       "links": [
@@ -22,6 +58,20 @@
         "cli"
       ],
       "url": "https://ampcode.com"
+    },
+    {
+      "id": "anthropics-skills",
+      "name": "Anthropic Skills",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Anthropic's public collection of Agent Skills for creative, technical, document, and enterprise tasks.",
+      "tags": [
+        "skill",
+        "skill-pack"
+      ],
+      "url": "https://github.com/anthropics/skills"
     },
     {
       "id": "antigravity-cli",
@@ -45,6 +95,21 @@
       "url": "https://antigravity.google/docs/cli/headless"
     },
     {
+      "id": "apify-mcp-server",
+      "name": "Apify MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server connecting AI agents to Apify's web scrapers, crawlers, and browser automation Actors. MIT.",
+      "tags": [
+        "mcp-server",
+        "scraping",
+        "automation"
+      ],
+      "url": "https://github.com/apify/apify-mcp-server"
+    },
+    {
       "id": "auggie",
       "links": [
         {
@@ -66,6 +131,38 @@
       "url": "https://docs.augmentcode.com/cli/reference"
     },
     {
+      "id": "aws-mcp",
+      "name": "AWS MCP Servers",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official open-source MCP servers from AWS for cloud documentation, infrastructure, serverless, and AWS service workflows.",
+      "tags": [
+        "mcp-server",
+        "aws",
+        "cloud",
+        "infrastructure"
+      ],
+      "url": "https://github.com/awslabs/mcp"
+    },
+    {
+      "id": "blender-mcp",
+      "name": "BlenderMCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server connecting AI agents directly to Blender for prompt-assisted 3D modeling, scene creation, and manipulation.",
+      "tags": [
+        "mcp-server",
+        "3d",
+        "blender",
+        "design"
+      ],
+      "url": "https://github.com/ahujasid/mcp-for-blender"
+    },
+    {
       "id": "boat-dev",
       "links": [
         {
@@ -84,7 +181,7 @@
         "receipt": {
           "date": "2026-11-20",
           "path": "receipts/boat-dev/2026-11-20-e22d6dd9da0d.txt",
-          "url": "https://github.com/openwizdev/WizMarket/blob/50dbd9b4fb93ff28a96fc544698212b9e80525c3/receipts/boat-dev/2026-11-20-e22d6dd9da0d.txt"
+          "url": "https://github.com/openwizdev/WizMarket/blob/35ce60ae49a94741049f4790fc5cac0d26273fab/receipts/boat-dev/2026-11-20-e22d6dd9da0d.txt"
         }
       },
       "publisher": "openwizdev",
@@ -97,6 +194,66 @@
         "cloud"
       ],
       "url": "https://boat.dev"
+    },
+    {
+      "id": "brightdata-mcp",
+      "name": "Bright Data MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Bright Data MCP server for public web search, scraping, and browser automation across geo-restricted sites. MIT.",
+      "tags": [
+        "mcp-server",
+        "scraping",
+        "search"
+      ],
+      "url": "https://github.com/brightdata/brightdata-mcp"
+    },
+    {
+      "id": "browser-mcp",
+      "name": "Browser MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server and browser extension that lets AI agents control your local browser with your existing sessions. Apache-2.0.",
+      "tags": [
+        "mcp-server",
+        "browser",
+        "automation"
+      ],
+      "url": "https://github.com/BrowserMCP/mcp"
+    },
+    {
+      "id": "browser-tools-mcp",
+      "name": "BrowserTools MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server that captures browser console logs, network requests, screenshots, and audits for coding agents. MIT.",
+      "tags": [
+        "mcp-server",
+        "browser",
+        "automation"
+      ],
+      "url": "https://github.com/AgentDeskAI/browser-tools-mcp"
+    },
+    {
+      "id": "chrome-devtools-mcp",
+      "name": "Chrome DevTools MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official Chrome DevTools MCP server letting coding agents inspect, debug, and automate a live Chrome browser. Apache-2.0.",
+      "tags": [
+        "mcp-server",
+        "browser",
+        "automation"
+      ],
+      "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
     },
     {
       "id": "cline-cli",
@@ -145,6 +302,36 @@
       "url": "https://cloudroom.dev"
     },
     {
+      "id": "code-review-graph",
+      "name": "Code Review Graph",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Local-first MCP server that builds a persistent codebase graph so coding agents read only the context needed for reviews.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "code-review"
+      ],
+      "url": "https://github.com/tirth8205/code-review-graph"
+    },
+    {
+      "id": "codebase-memory-mcp",
+      "name": "Codebase Memory MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Local MCP server that indexes code, docs, and infrastructure into a persistent knowledge graph for coding agents.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "code-intelligence"
+      ],
+      "url": "https://github.com/DeusData/codebase-memory-mcp"
+    },
+    {
       "id": "codespaces",
       "links": [
         {
@@ -166,6 +353,21 @@
       "url": "https://github.com/features/codespaces"
     },
     {
+      "id": "composio-awesome-claude-skills",
+      "name": "Awesome Claude Skills (Composio)",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Curated collection of Claude Skills, resources and workflow tools for customizing AI agent tasks. Apache-2.0.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "community"
+      ],
+      "url": "https://github.com/ComposioHQ/awesome-claude-skills"
+    },
+    {
       "id": "conductor",
       "links": [
         {
@@ -185,6 +387,21 @@
         "cloud"
       ],
       "url": "https://www.conductor.build/"
+    },
+    {
+      "id": "context7",
+      "name": "Context7",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server that fetches up-to-date, version-specific library documentation and code examples for coding agents.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "docs"
+      ],
+      "url": "https://github.com/upstash/context7"
     },
     {
       "id": "copilot-cli",
@@ -271,6 +488,37 @@
       "url": "https://cursor.com/docs/cloud-agent"
     },
     {
+      "id": "cursor-talk-to-figma-mcp",
+      "name": "Cursor Talk To Figma MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server enabling AI agents to read Figma designs and modify them programmatically through a Figma plugin.",
+      "tags": [
+        "mcp-server",
+        "design",
+        "figma"
+      ],
+      "url": "https://github.com/grab/cursor-talk-to-figma-mcp"
+    },
+    {
+      "id": "dbhub",
+      "name": "DBHub",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Universal database MCP server supporting Postgres, MySQL, SQL Server, Oracle, MariaDB, SQLite, and ClickHouse.",
+      "tags": [
+        "mcp-server",
+        "database",
+        "sql",
+        "postgres"
+      ],
+      "url": "https://github.com/bytebase/dbhub"
+    },
+    {
       "id": "devin",
       "links": [
         {
@@ -292,6 +540,35 @@
       "url": "https://devin.ai"
     },
     {
+      "id": "ecc",
+      "name": "ECC",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Agent harness skills, instincts, memory, security, and research-first workflows for coding agents. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack"
+      ],
+      "url": "https://github.com/affaan-m/ECC"
+    },
+    {
+      "id": "exa-mcp-server",
+      "name": "Exa MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official Exa MCP server providing real-time neural web search and web crawling for AI agents. MIT.",
+      "tags": [
+        "mcp-server",
+        "search",
+        "scraping"
+      ],
+      "url": "https://github.com/exa-labs/exa-mcp-server"
+    },
+    {
       "id": "factory",
       "links": [
         {
@@ -311,6 +588,36 @@
         "local"
       ],
       "url": "https://docs.factory.com/droid-cli/overview"
+    },
+    {
+      "id": "figma-context-mcp",
+      "name": "Figma Context MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server that serves Figma layout and design context to AI coding agents for accurate UI implementation.",
+      "tags": [
+        "mcp-server",
+        "design",
+        "figma"
+      ],
+      "url": "https://github.com/GLips/Figma-Context-MCP"
+    },
+    {
+      "id": "firecrawl-mcp-server",
+      "name": "Firecrawl MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official Firecrawl MCP server for web scraping, crawling, site mapping, and live web search from any MCP client. MIT.",
+      "tags": [
+        "mcp-server",
+        "scraping",
+        "search"
+      ],
+      "url": "https://github.com/firecrawl/firecrawl-mcp-server"
     },
     {
       "id": "fly-sprites",
@@ -356,6 +663,41 @@
       "url": "https://github.com/google-gemini/gemini-cli"
     },
     {
+      "id": "github-mcp-server",
+      "name": "GitHub MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "GitHub's official MCP server for reading repositories, managing issues and pull requests, and automating GitHub workflows.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "github"
+      ],
+      "url": "https://github.com/github/github-mcp-server"
+    },
+    {
+      "id": "google-workspace-mcp",
+      "links": [
+        {
+          "label": "Free tier quotas",
+          "url": "https://developers.google.com/workspace/guides/quota-usage-tiers"
+        }
+      ],
+      "name": "Google Workspace MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Free Standard Tier for Workspace MCP servers: 5,000 requests a day per project per product, no billing account.",
+      "tags": [
+        "mcp-server",
+        "google"
+      ],
+      "url": "https://developers.google.com/workspace/guides/configure-mcp-servers"
+    },
+    {
       "id": "goose",
       "links": [
         {
@@ -377,6 +719,20 @@
       "url": "https://github.com/aaif-goose/goose"
     },
     {
+      "id": "gstack",
+      "name": "gstack",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Markdown slash-command skills turning coding agents into product, design, review, QA, security, and release roles. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack"
+      ],
+      "url": "https://github.com/garrytan/gstack"
+    },
+    {
       "id": "hermes",
       "links": [
         {
@@ -396,6 +752,28 @@
         "local"
       ],
       "url": "https://hermes-agent.nousresearch.com/docs"
+    },
+    {
+      "id": "impeccable",
+      "links": [
+        {
+          "label": "Docs",
+          "url": "https://impeccable.style/docs"
+        }
+      ],
+      "name": "Impeccable",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Design vocabulary, critique and audit playbooks, and deterministic slop detection rules for steering coding agents on UI work. Apache-2.0.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "design",
+        "community"
+      ],
+      "url": "https://github.com/pbakaus/impeccable"
     },
     {
       "id": "junie-cli",
@@ -482,6 +860,22 @@
       "url": "https://kiro.dev/docs/cli/"
     },
     {
+      "id": "kubernetes-mcp-server",
+      "name": "Kubernetes MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server for Kubernetes and OpenShift clusters that inspects pods, logs, and resources without requiring local kubectl.",
+      "tags": [
+        "mcp-server",
+        "kubernetes",
+        "cloud",
+        "infrastructure"
+      ],
+      "url": "https://github.com/containers/kubernetes-mcp-server"
+    },
+    {
       "id": "local",
       "links": [
         {
@@ -500,7 +894,7 @@
         "receipt": {
           "date": "2026-11-20",
           "path": "receipts/local/2026-11-20-857d107ecdc5.txt",
-          "url": "https://github.com/openwizdev/WizMarket/blob/50dbd9b4fb93ff28a96fc544698212b9e80525c3/receipts/local/2026-11-20-857d107ecdc5.txt"
+          "url": "https://github.com/openwizdev/WizMarket/blob/35ce60ae49a94741049f4790fc5cac0d26273fab/receipts/local/2026-11-20-857d107ecdc5.txt"
         }
       },
       "publisher": "openwizdev",
@@ -513,6 +907,21 @@
         "vps"
       ],
       "url": "https://github.com/openwizdev/OpenWiz"
+    },
+    {
+      "id": "marketingskills",
+      "name": "Marketing Skills (Corey Haines)",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "AI agent skills for conversion optimization, copywriting, SEO, analytics and growth engineering. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "marketing"
+      ],
+      "url": "https://github.com/coreyhaines31/marketingskills"
     },
     {
       "id": "mattpocock-skills",
@@ -540,6 +949,242 @@
       "url": "https://github.com/mattpocock/skills"
     },
     {
+      "id": "mcp-chrome",
+      "name": "Chrome MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Chrome extension-based MCP server exposing your existing Chrome browser for automation, content analysis, and search. MIT.",
+      "tags": [
+        "mcp-server",
+        "browser",
+        "automation"
+      ],
+      "url": "https://github.com/hangwin/mcp-chrome"
+    },
+    {
+      "id": "mcp-playwright",
+      "name": "Playwright MCP Server (ExecuteAutomation)",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Playwright MCP server enabling AI agents to automate browsers, take screenshots, and test web APIs. MIT.",
+      "tags": [
+        "mcp-server",
+        "browser",
+        "automation"
+      ],
+      "url": "https://github.com/executeautomation/mcp-playwright"
+    },
+    {
+      "id": "mcp-reference-everything",
+      "name": "MCP Everything Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference and test server exercising prompts, resources, tools, logging, and sampling.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "testing"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/everything"
+    },
+    {
+      "id": "mcp-reference-fetch",
+      "name": "MCP Fetch Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference server that fetches web pages and converts HTML content into markdown for agents.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "web"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch"
+    },
+    {
+      "id": "mcp-reference-filesystem",
+      "name": "MCP Filesystem Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference server for reading, writing, searching, and managing local files within allowed directories.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "filesystem"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"
+    },
+    {
+      "id": "mcp-reference-git",
+      "name": "MCP Git Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference server with tools to inspect, search, diff, and update local Git repositories.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "git"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/git"
+    },
+    {
+      "id": "mcp-reference-memory",
+      "name": "MCP Memory Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference server providing persistent agent memory backed by a local knowledge graph.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "memory"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory"
+    },
+    {
+      "id": "mcp-reference-sequential-thinking",
+      "name": "MCP Sequential Thinking Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference server for structured, step-by-step problem solving through dynamic thought sequences.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "reasoning"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"
+    },
+    {
+      "id": "mcp-reference-time",
+      "name": "MCP Time Reference Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official MCP reference server for querying current times and converting timestamps across IANA timezones.",
+      "tags": [
+        "mcp-server",
+        "reference",
+        "time"
+      ],
+      "url": "https://github.com/modelcontextprotocol/servers/tree/main/src/time"
+    },
+    {
+      "id": "mcp-server-cloudflare",
+      "name": "Cloudflare MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official Cloudflare MCP servers for managing Workers, KV, R2, D1, observability, and other Cloudflare developer services.",
+      "tags": [
+        "mcp-server",
+        "cloudflare",
+        "cloud",
+        "infrastructure"
+      ],
+      "url": "https://github.com/cloudflare/mcp-server-cloudflare"
+    },
+    {
+      "id": "mcp-server-kubernetes",
+      "name": "MCP Server Kubernetes",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server for managing Kubernetes clusters, pods, deployments, services, and Helm charts through kubectl.",
+      "tags": [
+        "mcp-server",
+        "kubernetes",
+        "cloud",
+        "infrastructure"
+      ],
+      "url": "https://github.com/Flux159/mcp-server-kubernetes"
+    },
+    {
+      "id": "mcp-server-mysql",
+      "name": "MySQL MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server for MySQL that lets agents inspect database schemas and run read-only SQL queries safely.",
+      "tags": [
+        "mcp-server",
+        "mysql",
+        "database",
+        "sql"
+      ],
+      "url": "https://github.com/benborla/mcp-server-mysql"
+    },
+    {
+      "id": "mcp-server-qdrant",
+      "name": "Qdrant MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official Qdrant MCP server for storing and retrieving semantic memories in a Qdrant vector database.",
+      "tags": [
+        "mcp-server",
+        "qdrant",
+        "vector-database",
+        "data"
+      ],
+      "url": "https://github.com/qdrant/mcp-server-qdrant"
+    },
+    {
+      "id": "mcp-toolbox",
+      "name": "MCP Toolbox for Databases",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Open-source MCP server for databases that lets AI agents query and manage SQL and NoSQL data sources with connection pooling.",
+      "tags": [
+        "mcp-server",
+        "database",
+        "sql",
+        "data"
+      ],
+      "url": "https://github.com/googleapis/mcp-toolbox"
+    },
+    {
+      "id": "mellum2-1-instruct",
+      "links": [
+        {
+          "label": "Release announcement",
+          "url": "https://blog.jetbrains.com/ai/2026/11/mellum2-1-instruct-is-out-bringing-faster-answers-for-coding-agents/"
+        }
+      ],
+      "name": "Mellum2.1 Instruct",
+      "plugs_into": "A coding-agent harness that calls a local or self-hosted model",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Free Apache 2.0 coding model for agents: 12B total, 2.5B active, answers without a chain of thought.",
+      "tags": [
+        "model",
+        "coding",
+        "local"
+      ],
+      "url": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct"
+    },
+    {
       "id": "mistral-vibe",
       "links": [
         {
@@ -561,6 +1206,35 @@
       "url": "https://github.com/mistralai/mistral-vibe"
     },
     {
+      "id": "mobilebuildmcp",
+      "name": "MobileBuildMCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server and CLI giving coding agents tools to build, test, and inspect iOS and macOS projects.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "mobile"
+      ],
+      "url": "https://github.com/getsentry/MobileBuildMCP"
+    },
+    {
+      "id": "obra-superpowers",
+      "name": "Superpowers",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Composable agentic skills and software development methodology for coding agents. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack"
+      ],
+      "url": "https://github.com/obra/superpowers"
+    },
+    {
       "id": "openclaw",
       "links": [
         {
@@ -575,7 +1249,7 @@
         "receipt": {
           "date": "2026-11-22",
           "path": "receipts/openclaw/2026-11-22-9cc752319196.txt",
-          "url": "https://github.com/openwizdev/WizMarket/blob/50dbd9b4fb93ff28a96fc544698212b9e80525c3/receipts/openclaw/2026-11-22-9cc752319196.txt"
+          "url": "https://github.com/openwizdev/WizMarket/blob/35ce60ae49a94741049f4790fc5cac0d26273fab/receipts/openclaw/2026-11-22-9cc752319196.txt"
         }
       },
       "publisher": "jparker2006",
@@ -631,6 +1305,21 @@
       "url": "https://openhands.dev/"
     },
     {
+      "id": "pal-mcp-server",
+      "name": "PAL MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server that lets a coding agent consult multiple external AI models for code review, debugging, and planning.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "dev-tools"
+      ],
+      "url": "https://github.com/BeehiveInnovations/pal-mcp-server"
+    },
+    {
       "id": "pane",
       "links": [
         {
@@ -673,6 +1362,37 @@
       "url": "https://github.com/earendil-works/pi"
     },
     {
+      "id": "playwright-mcp",
+      "name": "Playwright MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Microsoft's Playwright MCP server for fast, structured browser automation using accessibility snapshots. Apache-2.0.",
+      "tags": [
+        "mcp-server",
+        "browser",
+        "automation"
+      ],
+      "url": "https://github.com/microsoft/playwright-mcp"
+    },
+    {
+      "id": "postgres-mcp",
+      "name": "Postgres MCP Pro",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "PostgreSQL MCP server offering configurable read/write SQL access, index tuning, explain plans, and database health checks.",
+      "tags": [
+        "mcp-server",
+        "postgres",
+        "database",
+        "sql"
+      ],
+      "url": "https://github.com/crystaldba/postgres-mcp"
+    },
+    {
       "id": "qwen-code",
       "links": [
         {
@@ -692,6 +1412,155 @@
         "cli"
       ],
       "url": "https://github.com/QwenLM/qwen-code"
+    },
+    {
+      "id": "scientific-agent-skills",
+      "name": "Scientific Agent Skills (K-Dense)",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Scientific and research skills for AI agents covering biology, chemistry, medicine, physics, engineering and data analysis. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "science"
+      ],
+      "url": "https://github.com/K-Dense-AI/scientific-agent-skills"
+    },
+    {
+      "id": "semble",
+      "name": "Semble",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Fast local CPU code search MCP server that returns exact code snippets for agents with minimal token overhead.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "code-search"
+      ],
+      "url": "https://github.com/MinishLab/semble"
+    },
+    {
+      "id": "serena",
+      "name": "Serena",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP coding toolkit that gives agents IDE-like semantic code retrieval and symbol-level editing.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "lsp"
+      ],
+      "url": "https://github.com/oraios/serena"
+    },
+    {
+      "id": "shadcn-ui-mcp-server",
+      "name": "shadcn/ui MCP Server",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server giving coding agents context on shadcn/ui component structure, usage, and installation across web and native frameworks.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "ui"
+      ],
+      "url": "https://github.com/Jpisnice/shadcn-ui-mcp-server"
+    },
+    {
+      "id": "spec-workflow-mcp",
+      "name": "Spec Workflow MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "MCP server providing structured spec-driven development workflow tools and a live progress dashboard for coding agents.",
+      "tags": [
+        "mcp-server",
+        "coding",
+        "workflow"
+      ],
+      "url": "https://github.com/Pimzino/spec-workflow-mcp"
+    },
+    {
+      "id": "supabase-mcp",
+      "name": "Supabase MCP",
+      "plugs_into": "The agent's MCP servers",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Official Supabase MCP server for querying databases, managing tables and migrations, and inspecting Supabase projects.",
+      "tags": [
+        "mcp-server",
+        "supabase",
+        "postgres",
+        "database"
+      ],
+      "url": "https://github.com/supabase/mcp"
+    },
+    {
+      "id": "taste-skill",
+      "links": [
+        {
+          "label": "Website",
+          "url": "https://tasteskill.dev"
+        }
+      ],
+      "name": "Taste Skill",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Agent skills for frontend design taste, combining art direction, reference images, and browser checks to avoid generic AI pages. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "design",
+        "community"
+      ],
+      "url": "https://github.com/Leonxlnx/taste-skill"
+    },
+    {
+      "id": "ternary-bonsai-2-5",
+      "links": [
+        {
+          "label": "Release announcement",
+          "url": "https://prismml.com/news/bonsai-2-5-27b"
+        }
+      ],
+      "name": "Ternary Bonsai 2.5 27B",
+      "plugs_into": "A local coding-agent harness that loads GGUF weights",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Free Apache 2.0 local coding model: 5.93 GB ternary weights for tool-using agents.",
+      "tags": [
+        "model",
+        "local",
+        "coding"
+      ],
+      "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF"
+    },
+    {
+      "id": "ui-ux-pro-max-skill",
+      "name": "UI UX Pro Max",
+      "plugs_into": "The skills an OpenWiz agent runs",
+      "publisher": "jparker2006",
+      "stage": "available",
+      "status": "listed",
+      "summary": "Design intelligence skill with searchable UI styles and reasoning rules for building interfaces across web and mobile platforms. MIT.",
+      "tags": [
+        "skill",
+        "skill-pack",
+        "design"
+      ],
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill"
     },
     {
       "id": "warp-oz",
