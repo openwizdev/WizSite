@@ -17,7 +17,16 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const REPO = /^([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})\/([A-Za-z0-9._-]{1,100})$/;
 const FIELDS = { name: true, summary: true, tags: true, url: true, plugs_into: true, publisher: true, stage: true, status: true, login: false, links: false, proof: false };
 const RECEIPT_KINDS = ['driver', 'harness'];
-const SCHEMA_KEYS = new Set(['commit', 'contract', 'listings', 'id', ...Object.keys(FIELDS), 'label', 'receipt', 'skill', 'path', 'date', 'source', 'check']);
+const CATEGORIES = ['driver', 'harness', 'agent-cloud', 'compute', 'ci', 'model-provider', 'skill', 'loop', 'plugin', 'tool', 'factory', 'persona'];
+const STATUS_LABELS = { listed: 'Listed', verified: 'Verified', unverified: 'Unverified', experimental: 'Experimental' };
+const PACKAGE_FIELDS = ['package', 'key_host'];
+const V3_FIELDS = ['category', 'reason', 'since', 'gate_result', 'counts', 'success_rate', 'rank', 'referral', 'preset'];
+const PIN_FIELDS = ['driver', 'version', 'repository', 'commit', 'asset_url', 'sha256', 'kit_commit'];
+const KEY_HOST_FIELDS = ['origin', 'variable', 'keychain'];
+const COUNT_FIELDS = ['installs', 'checks_passed', 'checks_failed', 'factories', 'updated'];
+const REFERRAL_FIELDS = ['label', 'url', 'vendor'];
+const SCHEMA_KEYS = new Set(['commit', 'contract', 'listings', 'id', ...Object.keys(FIELDS), 'label', 'receipt', 'skill', 'path', 'date', 'source', 'check',
+  ...PACKAGE_FIELDS, ...V3_FIELDS, ...PIN_FIELDS, ...KEY_HOST_FIELDS, ...COUNT_FIELDS, ...REFERRAL_FIELDS]);
 export const PRIVATE_SOURCE = [
   ['a token', String.raw`\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|npm_[A-Za-z0-9]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.)`],
   ['a token', String.raw`-----BEGIN [A-Z ]*PRIVATE KEY-----|[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@`],
@@ -138,18 +147,23 @@ export function isUrl(value) {
   return port === undefined || (/^[1-9][0-9]*$/.test(port) && Number(port) <= 65535);
 }
 
-const calendarDate = value => typeof value === 'string' && DATE.test(value) && !value.startsWith('0000') && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+const calendarDate = value => {
+  if (typeof value !== 'string' || !DATE.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 const url = (value, where) => isUrl(value) ? value : fail(where, 'not an https URL in the contract\'s grammar');
 
 function checkProof(listing, commit, where) {
   const kinds = [];
-  if (listing.tags.some(tag => RECEIPT_KINDS.includes(tag))) kinds.push('receipt');
-  if (listing.tags.includes('skill')) kinds.push('skill');
-  if (listing.status === 'listed') {
-    if ('proof' in listing) fail(where, 'a listed listing has a proof');
+  const proofKinds = listing.contract === 'listing.v3' ? [listing.category] : listing.tags;
+  if (proofKinds.some(kind => RECEIPT_KINDS.includes(kind))) kinds.push('receipt');
+  if (proofKinds.includes('skill')) kinds.push('skill');
+  if (listing.status !== 'verified') {
+    if ('proof' in listing) fail(where, `a ${listing.status} listing has a proof`);
     return;
   }
-  if (!kinds.length) fail(where, 'verified, but no tag has a test (driver, harness or skill)');
+  if (!kinds.length) fail(where, 'verified, but no tag or category has a test (driver, harness or skill)');
   exactKeys(listing.proof, kinds, `${where}.proof`);
   for (const kind of kinds) if (!(kind in listing.proof)) fail(`${where}.proof`, `verified without its ${kind} proof`);
   if (listing.proof.receipt) {
@@ -170,8 +184,69 @@ function checkProof(listing, commit, where) {
   }
 }
 
+function checkPackage(listing, kinds, where) {
+  if (!('package' in listing)) {
+    if (listing.contract === 'listing.v2' || 'key_host' in listing) fail(where, 'missing package');
+    return;
+  }
+  if (!kinds.some(kind => RECEIPT_KINDS.includes(kind))) fail(where, 'package is only for a driver or harness');
+  const pin = listing.package;
+  const at = `${where}.package`;
+  exactKeys(pin, PIN_FIELDS, at);
+  for (const field of PIN_FIELDS) oneLine(pin[field], `${at}.${field}`);
+  if (pin.driver.length > 40 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pin.driver)) fail(at, 'invalid driver');
+  if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(pin.version)) fail(at, 'invalid version');
+  if (!/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(pin.repository)) fail(at, 'invalid repository');
+  if (!HEX40.test(pin.commit) || !HEX40.test(pin.kit_commit) || !/^[0-9a-f]{64}$/.test(pin.sha256)) fail(at, 'invalid commit or digest');
+  if (pin.asset_url !== `https://github.com/${pin.repository}/releases/download/v${pin.version}/driver.tar.gz`) fail(at, 'asset URL does not match the pinned release');
+  if ('key_host' in listing) {
+    const key = listing.key_host;
+    const keyAt = `${where}.key_host`;
+    exactKeys(key, KEY_HOST_FIELDS, keyAt);
+    for (const field of KEY_HOST_FIELDS) oneLine(key[field], `${keyAt}.${field}`);
+    if (!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(key.origin)
+        || !/^[A-Z][A-Z0-9_]{0,63}$/.test(key.variable) || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(key.keychain)) fail(keyAt, 'invalid key host');
+  }
+}
+
+function checkV3(listing, where) {
+  if (!CATEGORIES.includes(listing.category)) fail(where, 'invalid category');
+  if (listing.status === 'unverified') {
+    oneLine(listing.reason, `${where}.reason`);
+    if (!calendarDate(listing.since)) fail(where, 'since is not a calendar date, YYYY-MM-DD');
+  } else if ('reason' in listing || 'since' in listing) fail(where, 'only unverified listings carry reason and since');
+  if (listing.status === 'experimental') {
+    if (listing.category !== 'skill') fail(where, 'only skills can be experimental');
+    oneLine(listing.gate_result, `${where}.gate_result`);
+  } else if ('gate_result' in listing) fail(where, 'only experimental listings carry a gate result');
+  if (listing.category === 'factory') {
+    if (listing.preset !== `presets/${listing.id}.json`) fail(where, 'preset does not match the factory id');
+  } else if ('preset' in listing) fail(where, 'only factories carry a preset');
+  if ('referral' in listing) {
+    const at = `${where}.referral`;
+    exactKeys(listing.referral, REFERRAL_FIELDS, at);
+    if (listing.referral.label !== 'referral') fail(at, 'invalid referral label');
+    oneLine(listing.referral.vendor, `${at}.vendor`);
+    url(listing.referral.url, `${at}.url`);
+  }
+  if ('counts' in listing) {
+    const at = `${where}.counts`;
+    exactKeys(listing.counts, COUNT_FIELDS, at);
+    if (!calendarDate(listing.counts.updated)) fail(at, 'updated is not a calendar date, YYYY-MM-DD');
+    for (const field of COUNT_FIELDS.slice(0, -1)) {
+      if (!Number.isInteger(listing.counts[field]) || listing.counts[field] < 0) fail(at, `invalid ${field}`);
+    }
+  }
+  if ('rank' in listing && (!Number.isInteger(listing.rank) || listing.rank < 1)) fail(where, 'rank is not a positive integer');
+  if ('success_rate' in listing && (!Number.isFinite(listing.success_rate) || listing.success_rate < 0 || listing.success_rate > 1)) fail(where, 'success rate is not between 0 and 1');
+}
+
 function checkListing(listing, commit, where) {
-  exactKeys(listing, ['id', ...Object.keys(FIELDS)], where);
+  if (!isObject(listing)) fail(where, 'not an object');
+  const versioned = 'contract' in listing;
+  const v3 = listing.contract === 'listing.v3';
+  if (versioned && !v3 && listing.contract !== 'listing.v2') fail(where, 'contract is not a supported listing version');
+  exactKeys(listing, ['id', ...Object.keys(FIELDS), ...(versioned ? ['contract', ...PACKAGE_FIELDS] : []), ...(v3 ? V3_FIELDS : [])], where);
   for (const [field, required] of Object.entries(FIELDS)) if (required && !(field in listing)) fail(where, `missing ${field}`);
   if (typeof listing.id !== 'string' || !ID.test(listing.id)) fail(where, 'id is not 2 to 40 lowercase letters, digits or hyphens');
   where = `listing ${listing.id}`;
@@ -194,7 +269,10 @@ function checkListing(listing, commit, where) {
   }
   if (!['available', 'being-built'].includes(listing.stage)) fail(`${where}.stage`, 'not available or being-built');
   if (listing.stage === 'being-built' && !listing.links) fail(where, 'being-built without its work link');
-  if (!['listed', 'verified'].includes(listing.status)) fail(`${where}.status`, 'not listed or verified');
+  const allowed = v3 ? Object.keys(STATUS_LABELS) : ['listed', 'verified'];
+  if (!allowed.includes(listing.status)) fail(`${where}.status`, 'invalid status');
+  if (v3) checkV3(listing, where);
+  if (versioned) checkPackage(listing, v3 ? [listing.category] : listing.tags, where);
   checkProof(listing, commit, where);
 }
 
@@ -231,9 +309,15 @@ export function validate(index) {
   if (index.contract !== 'listing.v1') fail('the index', 'contract is not listing.v1');
   if (typeof index.commit !== 'string' || !HEX40.test(index.commit)) fail('the index', 'commit is not 40 lowercase hex');
   if (!Array.isArray(index.listings)) fail('the index', 'listings is not a list');
+  const ranks = new Set();
   index.listings.forEach((listing, i) => {
     checkListing(listing, index.commit, `listing ${i + 1}`);
     if (i && !(index.listings[i - 1].id < listing.id)) fail(`listing ${listing.id}`, 'listings are not sorted by id, each once');
+    if (listing.rank !== undefined) {
+      const position = `${listing.category}:${listing.rank}`;
+      if (ranks.has(position)) fail(`listing ${listing.id}`, 'rank is repeated within the category');
+      ranks.add(position);
+    }
   });
   return index;
 }
@@ -259,15 +343,20 @@ const link = (href, text) => `<a href="${esc(href)}"${clickLinkAttribute(href)}$
 export const tagsOf = index => [...new Set(index.listings.flatMap(listing => listing.tags))].sort();
 
 const KIND_ORDER = ['driver', 'harness', 'skill'];
-const kindOf = listing => KIND_ORDER.find(kind => listing.tags.includes(kind)) ?? 'other';
+const kindOf = listing => KIND_ORDER.find(kind => listing.contract === 'listing.v3'
+  ? listing.category === kind : listing.tags.includes(kind)) ?? 'other';
 const kindWord = listing => {
-  const word = kindOf(listing) === 'other' ? listing.tags[0] : kindOf(listing);
+  const kind = kindOf(listing);
+  const word = listing.contract === 'listing.v3' ? listing.category : kind === 'other' ? listing.tags[0] : kind;
   return word.charAt(0).toUpperCase() + word.slice(1);
 };
 
 function status(listing) {
   if (listing.status !== 'verified') {
-    return '<p class="market-status" data-status="listed"><span class="market-badge">Listed</span> A link, not proven.</p>';
+    let detail = 'A link, not proven.';
+    if (listing.status === 'unverified') detail = `${esc(listing.reason)} (${listing.since})`;
+    if (listing.status === 'experimental') detail = esc(listing.gate_result);
+    return `<p class="market-status" data-status="${listing.status}"><span class="market-badge">${STATUS_LABELS[listing.status]}</span> ${detail}</p>`;
   }
   const proofs = [];
   const { receipt, skill } = listing.proof;
@@ -300,6 +389,17 @@ function card(listing) {
     + '</article>';
 }
 
+export function inMarketRankOrder(listings) {
+  const ranked = new Map();
+  for (const listing of listings) {
+    if (listing.rank === undefined) continue;
+    if (!ranked.has(listing.category)) ranked.set(listing.category, []);
+    ranked.get(listing.category).push(listing);
+  }
+  const order = new Map([...ranked].map(([category, group]) => [category, group.sort((a, b) => a.rank - b.rank).values()]));
+  return listings.map(listing => listing.rank === undefined ? listing : order.get(listing.category).next().value);
+}
+
 export function render(index) {
   if (!index.listings.length) {
     return '<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>'
@@ -307,26 +407,30 @@ export function render(index) {
       + '<p class="market-empty">No listings yet. Anyone can be the first: <a href="#publish">publish your own</a>.</p></section>';
   }
   const tags = tagsOf(index);
+  const listings = inMarketRankOrder(index.listings);
   const count = tag => index.listings.filter(listing => listing.tags.includes(tag)).length;
   const verified = index.listings.filter(listing => listing.status === 'verified').length;
   const ofKind = kind => index.listings.filter(listing => kindOf(listing) === kind).length;
+  const hasV3 = index.listings.some(listing => listing.contract === 'listing.v3');
+  const kindLink = kind => !hasV3 || listings.every(listing => listing.tags.includes(kind) === (kindOf(listing) === kind))
+    ? `#tag-${kind}` : '';
   const pill = (href, n, label, cls = '') => n
     ? `<li${cls ? ` class="${cls}"` : ''}>${href ? `<a href="${esc(href)}">` : ''}<span class="market-stat">${n}</span> ${esc(label)}${href ? '</a>' : ''}</li>`
     : '';
   const stats = `<ul class="market-stats" aria-label="Catalog">${pill('#all-listings', index.listings.length, index.listings.length === 1 ? 'listing' : 'listings')}`
     + pill('', verified, 'verified', 'is-verified')
-    + pill('#tag-driver', ofKind('driver'), ofKind('driver') === 1 ? 'driver' : 'drivers')
-    + pill('#tag-harness', ofKind('harness'), ofKind('harness') === 1 ? 'harness' : 'harnesses')
-    + pill('#tag-skill', ofKind('skill'), ofKind('skill') === 1 ? 'skill' : 'skills')
+    + pill(kindLink('driver'), ofKind('driver'), ofKind('driver') === 1 ? 'driver' : 'drivers')
+    + pill(kindLink('harness'), ofKind('harness'), ofKind('harness') === 1 ? 'harness' : 'harnesses')
+    + pill(kindLink('skill'), ofKind('skill'), ofKind('skill') === 1 ? 'skill' : 'skills')
     + pill('#by-tag', ofKind('other'), 'more')
     + '</ul>';
   const browse = `<nav class="market-browse" aria-label="Browse by tag"><h2>Browse by tag</h2><ul>${tags.map(tag => `<li>${link(`#tag-${tag}`, `${tag} (${count(tag)})`)}</li>`).join('')}</ul></nav>`;
   const all = `<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>`
     + stats
     + `<p class="market-count">From WizMarket at commit <code>${index.commit.slice(0, 12)}</code>.</p>`
-    + `<div class="market-cards">${index.listings.map(card).join('')}</div></section>`;
+    + `<div class="market-cards">${listings.map(card).join('')}</div></section>`;
   const byTag = `<section class="market-by-tag" aria-labelledby="by-tag"><h2 id="by-tag">By tag</h2>${tags.map(tag => `<section class="market-tag" id="tag-${tag}" aria-labelledby="heading-tag-${tag}"><h3 id="heading-tag-${tag}">${esc(tag)}</h3><ul>`
-    + index.listings.filter(listing => listing.tags.includes(tag)).map(listing => `<li>${link(`#listing-${listing.id}`, listing.name)} <span>${listing.status === 'verified' ? 'Verified' : 'Listed'}</span></li>`).join('')
+    + listings.filter(listing => listing.tags.includes(tag)).map(listing => `<li>${link(`#listing-${listing.id}`, listing.name)} <span>${STATUS_LABELS[listing.status]}</span></li>`).join('')
     + '</ul></section>').join('')}</section>`;
   return all + browse + byTag;
 }
