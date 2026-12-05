@@ -324,7 +324,7 @@ def built_asset_bytes(name, font_names=None):
 
 
 def fill_checkout(html):
-    if 'data-slot="checkout-' not in html:
+    if 'data-slot="checkout"' not in html:
         return html
     return subprocess.run(
         ['node', '--input-type=module', '-e',
@@ -491,16 +491,6 @@ FONT_HASHES = {
 PRICING_PAGE = 'pricing/index.html'
 PRICING_LEAD = ('OpenWiz stays free and open source. Each supporter tier helps fund the project. '
                 'The software is the same on every tier, including Free.')
-PRICING_FREE = ('The whole product, open source under Apache-2.0.', 'Install it, run fleets, and use the app.',
-                'You pay your own model and machine bills.')
-PRICING_SAME = 'The same OpenWiz as Free.'
-PRICING_SUPPORTER = (
-    ('Priority support: your issues get a supporter label and a first answer within 72 hours.', PRICING_SAME),
-    ('Faster priority support (a first answer within 24 hours), and a vote on what goes into next Friday’s version.',
-     PRICING_SAME),
-    ('Everything in Wizard, plus the Thursday-night beta (the prebuilt build about 16 hours before everyone else), '
-     'a direct private line to Jake, and a monthly call.', PRICING_SAME),
-)
 PRICING_CADENCE = 'A new OpenWiz version ships every Friday.'
 PRICING_NOTE = 'Claude, Codex, CloudRoom and boat.dev bill you themselves.'
 ABOUT_COST = ('OpenWiz is free and released under the Apache License 2.0. ' + SUPPORTER_COST +
@@ -2585,12 +2575,16 @@ def check_driver_token(drivers, main):
 
 
 def check_pricing(htmls, pages):
-    checkout = json.loads(subprocess.run(
+    tiers = json.loads(subprocess.run(
         ['node', '--input-type=module', '-e',
-         "import { readCheckout, checkoutControl } from './scripts/pricing.mjs';"
-         "process.stdout.write(JSON.stringify(Object.entries(readCheckout()).map(([tier, url]) =>"
-         "({tier, url, control: checkoutControl(tier, url)}))));"],
+         "import { readTiers, readCheckout, checkoutControl } from './scripts/pricing.mjs';"
+         "const checkout = readCheckout();"
+         "process.stdout.write(JSON.stringify(readTiers().map(tier => ({ ...tier,"
+         "amount: String(tier.price), url: checkout[tier.checkoutKey],"
+         "control: tier.checkoutKey === null ? null : checkoutControl(tier.checkoutKey, checkout[tier.checkoutKey])"
+         " }))));"],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, check=True).stdout)
+    paid = [tier for tier in tiers if tier['price'] > 0]
     landing = top_bar(htmls['index.html']).replace(' aria-current="page"', '')
     current_for = {'drivers/index.html': ['Drivers'], 'changelog/index.html': ['Changelog'], PRICING_PAGE: ['Pricing']}
     for name, html in htmls.items():
@@ -2598,30 +2592,38 @@ def check_pricing(htmls, pages):
         assert bar.replace(' aria-current="page"', '') == landing, f'the {name} top bar must match the landing'
         current = re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', bar)
         assert current == current_for.get(name, []), f'the {name} top bar marks the current page: {current}'
-        expected = [entry['url'] for entry in checkout] if name == PRICING_PAGE else []
+        expected = [tier['url'] for tier in paid] if name == PRICING_PAGE else []
         assert html.count('data-checkout') == len(expected), f'checkout controls belong to the pricing page: {name}'
         assert pages[name].checkout == expected, f'checkout URLs must match pricing/checkout.json: {name}'
     page = htmls[PRICING_PAGE]
-    assert 'data-slot="checkout-' not in page, 'the pricing page needs every checkout slot filled'
+    assert not re.search(r'data-slot="checkout(?:-thanks)?"', page), 'the pricing page needs every checkout slot filled'
     assert not re.search(r'<(?:form|input|textarea|select)\b', page), 'the pricing page collects no payment details'
     main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', page)[1]
     assert plain(re.search(r'<p class="pricing-lead">([\s\S]*?)</p>', main)[1]) == PRICING_LEAD, 'the pricing lead'
     cards = re.findall(r'<article class="price-card(?: price-supporter)?"[\s\S]*?</article>', main)
-    assert len(cards) == 4, 'the pricing page has Free and three supporter tiers'
-    lists = [tuple(plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)) for card in cards]
-    assert lists == [PRICING_FREE, *PRICING_SUPPORTER], f'the four plans: {lists}'
     cadence = re.search(r'<p class="price-cadence">([\s\S]*?)</p>\s*<div class="price-grid">', main)
     assert cadence and plain(cadence[1]) == PRICING_CADENCE, 'the release cadence line sits just above the tiers'
-    amounts = [plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) for card in cards]
-    names = [plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) for card in cards]
-    assert names == ['Free', 'Apprentice', 'Wizard', 'Archmage'], f'the plan names: {names}'
-    assert amounts == ['$0', '$0.99 per month', '$9.99 per month', '$99.99 per month'], f'the plan prices: {amounts}'
-    assert 'data-checkout' not in cards[0], 'Free has no checkout control'
-    for card, entry in zip(cards[1:], checkout, strict=True):
-        assert f'aria-labelledby="price-{entry["tier"]}"' in card, 'each tier needs its labeled card'
-        assert card.count('data-checkout') == 1 and card.count(entry['control']) == 1, \
-            'each pricing page checkout control comes from pricing/checkout.json'
-    assert re.search(r'<a class="price-get" href="/">Get OpenWiz</a>', cards[0]), 'Free links to the homepage'
+    assert len(cards) == len(tiers), 'the pricing page renders one card per tier'
+    for card, tier in zip(cards, tiers, strict=True):
+        assert f'aria-labelledby="price-{tier["id"]}"' in card, 'each tier needs its labeled card'
+        assert plain(re.search(r'<h2[^>]*>([\s\S]*?)</h2>', card)[1]) == tier['name'], 'tier name matches pricing/tiers.json'
+        amount = f'${tier["amount"]}' + (f' per {tier["period"]}' if tier['period'] else '')
+        assert plain(re.search(r'<p class="price-amount">([\s\S]*?)</p>', card)[1]) == amount, 'tier amount matches pricing/tiers.json'
+        perks = [plain(item) for item in re.findall(r'<li>([\s\S]*?)</li>', card)]
+        assert perks == tier['perks'], 'tier perks match pricing/tiers.json'
+        if tier['control'] is None:
+            assert 'data-checkout' not in card, 'Free has no checkout control'
+            link = re.search(r'<a class="price-get" href="([^"]*)">([^<]*)</a>', card)
+            assert link and tuple(map(unescape, link.groups())) == (tier['cta']['href'], tier['cta']['label']), \
+                'the free tier link matches pricing/tiers.json'
+        else:
+            assert card.count('data-checkout') == 1 and card.count(tier['control']) == 1, \
+                'each pricing page checkout control comes from pricing/checkout.json'
+    thanks = re.findall(r'<p class="price-thanks" data-subscribed="([^"]+)" hidden>([^<]*)</p>', main)
+    assert [(key, unescape(message)) for key, message in thanks] == [
+        (tier['checkoutKey'], tier.get('thankYou', f'Thank you for supporting OpenWiz on the {tier["name"]} tier!'))
+        for tier in paid
+    ], 'each paid tier needs its own hidden thank-you message'
     assert plain(re.search(r'<p class="price-note">([\s\S]*?)</p>', main)[1]) == PRICING_NOTE, 'the pricing note keeps model and host bills separate'
 
     def cost_paragraph(html):
