@@ -10,12 +10,12 @@ const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.webm': 'video/webm', '.woff2': 'font/woff2' };
 
-function serve() {
+function serve(dist = DIST) {
   const server = createServer(async (request, response) => {
     let path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
     if (path.endsWith('/')) path += 'index.html';
     try {
-      const data = await readFile(join(DIST, path));
+      const data = await readFile(join(dist, path));
       response.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
       response.end(data);
     } catch {
@@ -611,6 +611,41 @@ async function faq(page, where, width, mode) {
   expect(!now.open[0] && now.expanded[0] === 'false', where, 'a second click does not close the answer');
 }
 
+async function shippedLanding(dist) {
+  const server = await serve(dist);
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await launch();
+  try {
+    for (const [width, height] of WIDTHS.filter(([width]) => width === 390 || width === 1440)) {
+      const page = await open(browser, origin, width, height, { reduced: true, block: ['https://*'] });
+      try {
+        const facts = await layout(page, `${width}px, shipped`, width, 'reduced');
+        const hero = await page.evaluate(`(() => {
+          const copy = document.querySelector('.hero-description');
+          return {
+            description: copy.textContent,
+            links: [...copy.querySelectorAll('a')].map(a => a.textContent),
+            install: document.querySelector('.install-line').textContent,
+          };
+        })()`);
+        expect(hero.description.includes('T3 Code') && hero.description.includes('Only local is on out of the box.'),
+          width, 'release copy must name T3 Code and the local-only default');
+        expect(hero.links.join(', ') === 'WizMarket, OpenWiz docs', width, 'release copy must link the market and docs');
+        expect(hero.install === 'Install OpenWiz', width, 'release install line must be exact');
+        console.log(`shipped landing: ${width}px viewport, ${facts.scroll}px document`);
+        if (process.env.SHOTS) await page.shot(join(process.env.SHOTS, `landing-0.2.0-${width}.png`));
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  for (const failure of failures) console.log(`FAIL ${failure}`);
+  process.exitCode = failures.length ? 1 : 0;
+}
+
 async function main() {
   const server = await serve();
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -670,4 +705,5 @@ async function main() {
   process.exitCode = failures.length ? 1 : 0;
 }
 
-await main();
+if (process.argv[2] === '--shipped') await shippedLanding(process.argv[3] || DIST);
+else await main();

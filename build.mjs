@@ -26,7 +26,28 @@ const answerEntries = [...answerPages.keys()].map(path => pageRegistry.get(path)
 const vendor = ['vendor/gsap-3.15.1.min.js', 'vendor/GSAP-LICENSE.txt', 'vendor/LOBE-ICONS-LICENSE.txt', 'vendor/LUCIDE-LICENSE.txt'];
 const art = (await readdir(new URL('art/', root))).filter(name => /\.(webp|avif)$/.test(name)).sort().map(name => `art/${name}`);
 const driverLogos = ['drivers/logos/boat-dev.svg', 'drivers/logos/cloudroom.png', 'drivers/logos/monitor.svg', 'drivers/logos/amp.svg', 'drivers/logos/antigravity.svg', 'drivers/logos/augment.svg', 'drivers/logos/capy.svg', 'drivers/logos/cline.svg', 'drivers/logos/conductor.svg', 'drivers/logos/crush.png', 'drivers/logos/cursor.svg', 'drivers/logos/devin.svg', 'drivers/logos/factory.svg', 'drivers/logos/gemini-cli.svg', 'drivers/logos/goose.png', 'drivers/logos/hermes.png', 'drivers/logos/kilo-code.svg', 'drivers/logos/kimi-code.svg', 'drivers/logos/kiro.svg', 'drivers/logos/ona.svg', 'drivers/logos/openclaw.svg', 'drivers/logos/opencode.svg', 'drivers/logos/openhands.svg', 'drivers/logos/pane.svg', 'drivers/logos/pi.svg', 'drivers/logos/qwen-code.svg', 'drivers/logos/sculptor.svg', 'drivers/logos/tembo.svg', 'drivers/logos/warp.svg'];
-const landing = await readFile(new URL('index.html', root), 'utf8');
+async function readLandingState() {
+  let release;
+  try {
+    release = JSON.parse(await readFile(new URL('release.json', root), 'utf8'));
+  } catch {
+    throw new Error('release.json: could not read the landing switch');
+  }
+  if (!release || typeof release !== 'object' || Array.isArray(release)) {
+    throw new Error('release.json: expected an object');
+  }
+  if (!Object.hasOwn(release, 'landing')) return 'off';
+  if (release.landing === 'on' || release.landing === 'off') return release.landing;
+  throw new Error('release.json: landing must be on or off');
+}
+const landingSource = await readFile(new URL('index.html', root), 'utf8');
+const landingState = await readLandingState();
+const heroVersions = /^(    <div class="hero-copy">[\s\S]*?)    <template data-landing="0\.2\.0">\n([\s\S]*?)    <\/template>\n/gm;
+if ([...landingSource.matchAll(heroVersions)].length !== 1) throw new Error('index.html: expected one landing switch template');
+const installState = installSwitch(landingSource);
+const landing = landingSource.replace(heroVersions, (_, current, shipped) => landingState === 'on'
+  ? shipped.replace('<div class="install-box">', () => `<div class="install-box" data-install="${installState}">`)
+  : current);
 const topBar = landing.match(/<header class="landing-nav [^"]*">[\s\S]*?<\/header>/)[0];
 const live = installSwitch(landing) === 'live';
 const install = live ? 'Paste this line into your coding agent.' : 'Public installation is coming soon. This is the line to paste into your coding agent when it is available.';
@@ -99,7 +120,8 @@ const pages = [...pageRegistry.values()];
 const mirrors = new Map();
 for (const entry of pages) {
   const page = pageFile(entry.path);
-  let html = answerPages.get(entry.path) ?? await readFile(new URL(page, root), 'utf8');
+  let html = page === 'index.html' ? landing : answerPages.get(entry.path);
+  html ??= await readFile(new URL(page, root), 'utf8');
   if (page === guidePage || page === faqPage) {
     html = html.replace('<template data-slot="related-questions"></template>', () => relatedQuestions(answerEntries, page === faqPage));
   }
