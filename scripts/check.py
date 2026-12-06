@@ -202,7 +202,7 @@ PAGE_STYLES = {'changelog/index.html': 'changelog/changelog.css', 'market/index.
 LOADER_STYLE, LOADER_SCRIPT = 'wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'
 LOADER_PAGES = ('index.html', 'faq/index.html')
 LOADER_BUDGET = 10_240
-HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
+HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), 'market/copy.js', LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
 APP_PAGE = 'app/index.html'
 APP_STYLE = 'app/ember.css'
 APP_FOUND = {(folder, ext): tuple(sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).glob(f'*.{ext}')))
@@ -1261,7 +1261,85 @@ def market_urls(path):
         found.add(listing['url'])
         found.update(link['url'] for link in listing.get('links', ()))
         found.update(proof['url'] for proof in listing.get('proof', {}).values())
+        package = listing.get('package')
+        if isinstance(package, dict) and package.get('repository'):
+            repo_url = f"https://github.com/{package['repository']}"
+            found.add(repo_url)
+            if package.get('version'):
+                found.add(f"{repo_url}/releases/tag/v{package['version']}")
+            if package.get('asset_url'):
+                found.add(package['asset_url'])
+        referral = listing.get('referral')
+        if isinstance(referral, dict) and referral.get('url'):
+            found.add(referral['url'])
     return frozenset(url for url in found if isinstance(url, str) and url.startswith('https://'))
+
+
+LINK_ONLY_CATEGORIES = frozenset(('agent-cloud', 'compute', 'ci', 'model-provider'))
+INSTALLABLE_CATEGORIES = frozenset(('driver', 'harness', 'skill', 'loop', 'plugin', 'tool', 'factory', 'persona'))
+
+
+def listing_category(listing):
+    if listing.get('contract') == 'listing.v3' and isinstance(listing.get('category'), str):
+        return listing['category']
+    tags = listing.get('tags', ())
+    for kind in ('driver', 'harness', 'skill', 'plugin', 'loop', 'tool', 'factory', 'persona'):
+        if kind in tags:
+            return kind
+    return tags[0] if tags else 'listing'
+
+
+def listing_installable(listing):
+    if listing.get('stage') == 'being-built':
+        return False
+    category = listing_category(listing)
+    if category in LINK_ONLY_CATEGORIES:
+        return False
+    return bool(listing.get('package') or listing.get('preset') or category in INSTALLABLE_CATEGORIES)
+
+
+def listing_page_paths(registry):
+    return {f"market/{listing['id']}/index.html" for listing in json.loads(registry.read_text())['listings']}
+
+
+def check_listing_pages(root, registry, names, targets):
+    data = json.loads(registry.read_text())
+    commit = data['commit']
+    market = market_urls(registry)
+    expected_styles = [f'/{names["tokens.css"]}', f'/{names["site.css"]}', f'/{names["market/market.css"]}']
+    for listing in data['listings']:
+        listing_id = listing['id']
+        rel = f'market/{listing_id}/index.html'
+        path = root / rel
+        assert path.is_file(), f'missing listing page: {rel}'
+        raw = path.read_text()
+        page = Page(raw)
+        assert not set(page.refs) & {f'/{name}' for name in HASHED}, f'{rel}: unfingerprinted style or script'
+        assert page.stylesheets == expected_styles, f'{rel} must apply exactly {expected_styles}, got {page.stylesheets}'
+        assert not Outline(raw).styles, f'{rel} must not use inline <style> blocks'
+        assert not page.inline_scripts, f'{rel} must not use inline scripts'
+        installable = listing_installable(listing)
+        expected_scripts = [f'/{names["site.js"]}'] + ([f'/{names["market/copy.js"]}'] if installable else [])
+        assert page.scripts == expected_scripts, f'{rel}: unexpected scripts {page.scripts}'
+        assert page.gsap == [f'/{names[GSAP]}'] and page.refs.count(f'/{names[GSAP]}') == 1, f'{rel}: missing pinned GSAP data-gsap'
+        check_market_refs(root, path, page, targets, market)
+        check_privacy('dist/' + rel, path.read_bytes())
+        hrefs = {a['href'] for a in page.links if a.get('href')}
+        receipt = listing.get('proof', {}).get('receipt')
+        if receipt:
+            expected_receipt = f"{MARKET_REPO}/blob/{commit}/{receipt['path']}"
+            assert expected_receipt in hrefs, f'{rel}: receipt link must point at WizMarket index commit {commit}'
+        package = listing.get('package')
+        if isinstance(package, dict):
+            repo_url = f"https://github.com/{package['repository']}"
+            release_url = f"{repo_url}/releases/tag/v{package['version']}"
+            assert repo_url in hrefs and release_url in hrefs, f'{rel}: driver page must link repository and release'
+        if installable:
+            copy_buttons = [b for b in page.buttons if b.get('data-wiz-copy') == f'install-line-{listing_id}']
+            assert len(copy_buttons) == 1, f'{rel}: installable listing page needs one Install in Wiz button'
+            assert f'Wiz, install {listing_id} from WizMarket' in raw, f'{rel}: missing exact install line'
+        else:
+            assert not any(b.get('data-wiz-copy') for b in page.buttons), f'{rel}: link-only listing must not render copy button'
 
 
 def check_market_refs(root, path, page, pages, market):
@@ -1739,13 +1817,16 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     discovery = discovery_registry()
     mirrors = discovery_mirrors(discovery)
     sitemap_files = set(section_sitemap_urls(discovery))
-    assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys(), \
+    listing_registry = registry if all((root / rel).is_file() for rel in listing_page_paths(registry)) else ROOT / 'market/registry.json'
+    listing_pages = listing_page_paths(listing_registry)
+    assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages, \
         'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in discovery}
     parsed = {name: Page(html) for name, html in docs.items()}
     check_discovery(root, parsed)
     pages = {root / name: parsed[name] for name in SITE_PAGES}
     targets = {root / name: parsed[name] for name in discovery}
+    targets.update({root / name: Page((root / name).read_text()) for name in listing_pages})
     for name in discovery.keys() - set(ALL_PAGES):
         path = root / name
         page = parsed[name]
@@ -2012,6 +2093,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     assert main and sha256(main[0].encode()).hexdigest() == CHANGELOG_MAIN, 'changelog content changed; review explicitly before updating its snapshot'
     for name, page in parsed.items():
         check_page_delivery(root, name, indexable=discovery[name]['indexable'], page=page, report=report_delivery)
+    if listing_registry == registry:
+        check_listing_pages(root, listing_registry, names, targets)
 
 
 class Outline(HTMLParser):
