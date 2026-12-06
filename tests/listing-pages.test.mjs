@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -148,7 +149,7 @@ test('rendered listing page copies the exact install line via market/copy.js and
       },
     });
     try {
-      await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await page.size(390, 844, true);
       await page.go(`${SITE}/market/verified-pinned/`);
       await page.until("document.readyState === 'complete' && !!document.querySelector('button[data-wiz-copy]')", 'listing page');
 
@@ -174,7 +175,7 @@ test('rendered listing page copies the exact install line via market/copy.js and
       assert.equal(phone.status, 'Paste this into your Wiz chat.');
       assert.ok(phone.scrollWidth <= phone.innerWidth, `390px sideways scroll: ${phone.scrollWidth} > ${phone.innerWidth}`);
 
-      await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+      await page.size(1440, 900, false);
       const desktop = await page.run('({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })');
       assert.ok(desktop.scrollWidth <= desktop.innerWidth, `1440px sideways scroll: ${desktop.scrollWidth} > ${desktop.innerWidth}`);
     } finally {
@@ -182,5 +183,81 @@ test('rendered listing page copies the exact install line via market/copy.js and
     }
   } finally {
     await browser.close();
+  }
+});
+
+test('check_listing_pages rejects a missing listing page, a wrong-commit receipt link, or a missing Install in Wiz button', async () => {
+  const { writeListingPages } = await loadGenerator();
+  const template = await loadTemplate();
+  const index = await readRegistry(V3_FIXTURE);
+  const work = await mkdtemp(join(tmpdir(), 'wizsite-listing-check-'));
+  try {
+    const hashed = {
+      'tokens.css': 'tokens.1111111111.css',
+      'site.css': 'site.2222222222.css',
+      'market/market.css': 'market/market.3333333333.css',
+      'market/copy.js': 'market/copy.4444444444.js',
+      'site.js': 'site.5555555555.js',
+      'vendor/gsap-3.15.1.min.js': 'vendor/gsap-3.15.1.min.6666666666.js',
+      'fonts/Geist-var.woff2': 'fonts/Geist-var.7777777777.woff2',
+      'fonts/GeistMono-var.woff2': 'fonts/GeistMono-var.8888888888.woff2',
+    };
+    let hashedTemplate = template;
+    for (const [plain, fp] of Object.entries(hashed)) hashedTemplate = hashedTemplate.replaceAll(`"/${plain}"`, `"/${fp}"`);
+    await writeListingPages(work, index, hashedTemplate);
+    for (const listing of index.listings) {
+      const p = join(work, `market/${listing.id}/index.html`);
+      const text = (await readFile(p, 'utf8')).replace('"/market/copy.js"', `/${hashed['market/copy.js']}`.replace(/^/, '"').concat('"'));
+      await writeFile(p, text, 'utf8');
+    }
+    const probe = expected => {
+      const result = execFileSync('python3', ['-B', '-c', `
+import json, pathlib, sys
+sys.path.insert(0, 'scripts')
+import check
+root = pathlib.Path(sys.argv[1])
+reg = pathlib.Path(sys.argv[2])
+names = dict(check.FINGERPRINTS)
+names.update(json.loads(sys.argv[3]))
+for v in names.values():
+    p = root / v
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if not p.exists():
+        p.write_text('')
+for name in ('favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'market/index.html', 'index.html'):
+    p = root / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if not p.exists():
+        p.write_text('<html></html>')
+targets = {root / 'market/index.html': check.Page('<html><h3 id="tag-driver"></h3><h3 id="tag-example"></h3><h3 id="tag-examples"></h3><h3 id="tag-example-host"></h3><h3 id="tag-plugin"></h3></html>')}
+for l in json.loads(reg.read_text())['listings']:
+    rel = f"market/{l['id']}/index.html"
+    p = root / rel
+    if p.exists():
+        targets[p] = check.Page(p.read_text())
+try:
+    check.check_listing_pages(root, reg, names, targets)
+except AssertionError as exc:
+    print(str(exc))
+    sys.exit(0)
+print('UNEXPECTED PASS')
+sys.exit(1)
+`, work, new URL('market-fixtures/v3/index.json', import.meta.url).pathname, JSON.stringify(hashed)], { cwd: ROOT, encoding: 'utf8' });
+      assert.match(result, expected);
+    };
+
+    const verifiedFile = join(work, 'market/verified-pinned/index.html');
+    const original = await readFile(verifiedFile, 'utf8');
+
+    await writeFile(verifiedFile, original.replace(index.commit, 'e'.repeat(40)), 'utf8');
+    probe(/receipt link must point at WizMarket index commit/);
+
+    await writeFile(verifiedFile, original.replace('data-wiz-copy="install-line-verified-pinned"', 'data-other="x"'), 'utf8');
+    probe(/installable listing page needs one Install in Wiz button/);
+
+    await rm(verifiedFile);
+    probe(/missing listing page: market\/verified-pinned\/index\.html/);
+  } finally {
+    await rm(work, { recursive: true, force: true });
   }
 });
