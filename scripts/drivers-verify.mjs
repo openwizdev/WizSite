@@ -10,7 +10,7 @@ const treePath = url => url.match(/\/tree\/([^/]+)\/(.+)$/);
 const data = await readDrivers();
 const problems = [];
 const latest = gh(['api', `repos/${REPO}/releases/latest`]).tag_name;
-if (latest !== 'v0.1.0') problems.push(`release: GitHub's latest is ${latest}, the page says ${data.release} (v0.1.0)`);
+if (latest !== 'v0.1.1') problems.push(`release: GitHub's latest is ${latest}, the page says ${data.release} (v0.1.1)`);
 const head = gh(['api', `repos/${REPO}/commits/main`]).sha;
 if (head !== data.read.openwiz) console.log(`note: OpenWiz main is ${head.slice(0, 12)}, the data was read at ${data.read.openwiz.slice(0, 12)}`);
 
