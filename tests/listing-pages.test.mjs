@@ -173,7 +173,8 @@ test('rendered listing page copies the exact install line via market/copy.js and
 
       assert.deepEqual(phone.writes, ['Wiz, install verified-pinned from WizMarket']);
       assert.equal(phone.status, 'Paste this into your Wiz chat.');
-      assert.ok(phone.scrollWidth <= phone.innerWidth, `390px sideways scroll: ${phone.scrollWidth} > ${phone.innerWidth}`);
+      assert.equal(phone.innerWidth, 390, 'the 390px viewport must not widen to fit the page');
+      assert.ok(phone.scrollWidth <= 390, `390px sideways scroll: ${phone.scrollWidth} > 390`);
 
       await page.size(1440, 900, false);
       const desktop = await page.run('({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })');
@@ -260,4 +261,74 @@ sys.exit(1)
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+});
+
+test('every listing page, and one with long unbroken text, fits the configured 390px viewport', async () => {
+  const { renderListingPage } = await loadGenerator();
+  const template = await loadTemplate();
+  const index = await readRegistry(V3_FIXTURE);
+  const long = 'Unbrokensyntheticdrivernamewithoutanyspacesatall';
+  const driver = index.listings.find(item => item.id === 'verified-pinned');
+  const stretched = {
+    ...driver,
+    id: 'a'.repeat(40),
+    name: long,
+    summary: `${long}${long}`,
+    publisher: long,
+    plugs_into: long,
+  };
+  const pages = new Map(index.listings.map(listing => [listing.id, renderListingPage(template, listing, index.commit)]));
+  pages.set(stretched.id, renderListingPage(template, stretched, index.commit));
+  const styles = {
+    '/tokens.css': await readFile(new URL('tokens.css', ROOT)),
+    '/site.css': await readFile(new URL('site.css', ROOT)),
+    '/market/market.css': await readFile(new URL('market/market.css', ROOT)),
+  };
+
+  const browser = await launch();
+  try {
+    const page = await open(browser, {
+      violations: [],
+      async answer({ url }) {
+        const path = url.slice(SITE.length);
+        const id = path.match(/^\/market\/([a-z0-9-]+)\/$/)?.[1];
+        if (id && pages.has(id)) return { status: 200, raw: Buffer.from(pages.get(id), 'utf8'), type: 'html' };
+        if (styles[path]) return { status: 200, raw: styles[path], type: 'css' };
+        return { status: 200, raw: Buffer.from('', 'utf8'), type: 'js' };
+      },
+    });
+    try {
+      await page.size(390, 844, true);
+      const widths = {};
+      for (const id of pages.keys()) {
+        await page.go(`${SITE}/market/${id}/`);
+        await page.until("document.readyState === 'complete' && !!document.querySelector('main h1')", `listing page ${id}`);
+        widths[id] = await page.run('({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })');
+      }
+      assert.equal(Object.keys(widths).length, index.listings.length + 1);
+      const wide = Object.entries(widths)
+        .filter(([, { scrollWidth, innerWidth }]) => innerWidth !== 390 || scrollWidth > 390)
+        .map(([id, { scrollWidth, innerWidth }]) => `${id}: scrollWidth ${scrollWidth}, innerWidth ${innerWidth}`);
+      assert.deepEqual(wide, []);
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a link-only listing with a referral points Sign up at its own URL and shows the referral once, labelled', async () => {
+  const { renderListingPage } = await loadGenerator();
+  const template = await loadTemplate();
+  const index = await readRegistry(V3_FIXTURE);
+  const cloud = index.listings.find(item => item.id === 'example-agent-cloud');
+  const referral = { label: 'referral', vendor: 'Example Cloud', url: 'https://example.com/agent-cloud-referral' };
+  const html = renderListingPage(template, { ...cloud, referral }, index.commit);
+
+  const anchors = [...html.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, text]) => ({ href, text }));
+  assert.deepEqual(anchors.filter(a => a.text === 'Sign up'), [{ href: cloud.url, text: 'Sign up' }]);
+  assert.deepEqual(anchors.filter(a => a.href === referral.url), [{ href: referral.url, text: 'Example Cloud' }]);
+  const badged = html.match(/<p class="market-status"><span class="market-badge">Referral<\/span> <a href="([^"]*)"/);
+  assert.equal(badged?.[1], referral.url);
 });
