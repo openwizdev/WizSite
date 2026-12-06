@@ -90,7 +90,7 @@ test('start: a fresh state and PKCE challenge go to GitHub and the verifier stay
   assert.match(state, /^[A-Za-z0-9_-]{43}$/);
   assert.match(codeChallenge, /^[A-Za-z0-9_-]{43}$/);
   const [setCookie] = first.headers.getSetCookie();
-  const match = setCookie.match(new RegExp(`^${COOKIE_PREFIX}${state}=([A-Za-z0-9_-]{43}); Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax$`));
+  const match = setCookie.match(new RegExp(`^${COOKIE_PREFIX}${state}=([A-Za-z0-9_-]{43}); Path=/; Max-Age=1800; Secure; HttpOnly; SameSite=Lax$`));
   assert.ok(match, `unexpected Set-Cookie: ${setCookie}`);
   const verifier = match[1];
   assert.notEqual(verifier, state);
@@ -175,10 +175,11 @@ for (const [name, step, options, status, error] of REFUSALS) {
 }
 
 const GITHUB_FAILURES = [
-  ['GitHub refuses the code', () => Response.json({ error: 'bad_verification_code', error_description: `The code ${CODE} is wrong` })],
   ['GitHub answers 500', () => new Response('oops', { status: 500 })],
   ['GitHub answers without a token', () => Response.json({ token_type: 'bearer' })],
   ['GitHub answers with a non-string token', () => Response.json({ ...GRANT, access_token: 7 })],
+  ['GitHub answers with an unknown error code', () => Response.json({ error: `unexpected_${SECRET}`, error_description: `The code ${CODE} failed` })],
+  ['GitHub answers with a non-string error code', () => Response.json({ error: 42 })],
   ['GitHub redirects the exchange elsewhere', () => new Response(null, { status: 307, headers: { Location: 'https://evil.example/collect' } })],
   ['GitHub cannot be reached', () => { throw new TypeError('fetch failed'); }],
 ];
@@ -190,6 +191,28 @@ for (const [name, answer] of GITHUB_FAILURES) {
     noStore(response);
     const text = await response.text();
     assert.deepEqual(JSON.parse(text), { error: 'github_refused' });
+    for (const secret of [CODE, REFRESH, SECRET, STATE, VERIFIER, ACCESS]) assert.ok(!text.includes(secret));
+    assert.deepEqual(github.calls.map(sent => sent.url), [GITHUB_TOKEN_URL]);
+  });
+}
+
+const GITHUB_REASONS = [
+  ['bad_verification_code', () => Response.json({ error: 'bad_verification_code', error_description: `The code ${CODE} is wrong` })],
+  ['redirect_uri_mismatch', () => Response.json({ error: 'redirect_uri_mismatch', error_description: `Callback mismatch for ${STATE}` })],
+  ['incorrect_client_credentials', () => Response.json({ error: 'incorrect_client_credentials', error_description: `Bad secret ${SECRET}` })],
+  ['application_suspended', () => Response.json({ error: 'application_suspended', error_description: 'Suspended' })],
+  ['unverified_user_email', () => Response.json({ error: 'unverified_user_email', error_description: 'Verify email' })],
+  ['bad_verification_code', () => Response.json({ error: 'bad_verification_code', access_token: ACCESS }, { status: 400 }), '400 with token'],
+];
+for (const [reason, answer, suffix] of GITHUB_REASONS) {
+  test(`refused: GitHub returns ${reason}${suffix ? ` (${suffix})` : ''}`, async () => {
+    github.answer = answer;
+    const response = await call('token', { body: { code: CODE, state: STATE } });
+    assert.equal(response.status, 502);
+    noStore(response);
+    const text = await response.text();
+    assert.deepEqual(JSON.parse(text), { error: 'github_refused', reason });
+    for (const secret of [CODE, REFRESH, SECRET, STATE, VERIFIER, ACCESS, 'error_description']) assert.ok(!text.includes(secret));
     assert.deepEqual(github.calls.map(sent => sent.url), [GITHUB_TOKEN_URL]);
   });
 }
@@ -230,7 +253,7 @@ test('PKCE: wrong verifier is refused by GitHub', async () => {
   const response = await call('token', { cookie: `${COOKIE_PREFIX}${STATE}=${'W'.repeat(43)}`, body: { code: CODE, state: STATE } });
   assert.equal(response.status, 502);
   noStore(response);
-  assert.deepEqual(await response.json(), { error: 'github_refused' });
+  assert.deepEqual(await response.json(), { error: 'github_refused', reason: 'invalid_grant' });
   assert.equal(github.calls.length, 1);
   assert.equal(JSON.parse(github.calls[0].body).code_verifier, 'W'.repeat(43));
 });

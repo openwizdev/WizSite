@@ -1831,6 +1831,119 @@ async function main() {
       }
     });
 
+    await check('#3025: ?setup_action=request explains pending organization approval and Check again reloads repositories', async () => {
+      const world = new World();
+      let approved = false;
+      world.rest['/user/installations'] = async () => ({ status: 200,
+        json: approved ? await fixture('installations.json') : { total_count: 0, installations: [] } });
+      const page = await open(browser, world);
+      await page.go(`${SITE}/app/?code=c0de&state=${STATE}`);
+      await page.until(`/one more step/i.test(document.body.innerText)`, 'the one-more-step screen');
+      await page.go(`${SITE}/app/?setup_action=request`);
+      await page.until(`/organization owner/i.test(document.body.innerText)`, 'the pending organization approval screen');
+      assert(await page.run('location.search') === '', 'setup_action stayed in the address');
+      const text = await page.text();
+      assert(!/one more step/i.test(text), 'setup_action=request looped back to one more step');
+      assert(text.includes('Check again'), 'setup_action=request has no Check again button');
+      await page.size(320, 640, true);
+      const width = await page.run('document.documentElement.scrollWidth');
+      assert(width <= 320, `the pending approval screen is ${width} CSS pixels wide on a 320-pixel phone`);
+      await page.size(null);
+      approved = true;
+      await page.click('Check again');
+      await page.until(`document.body.innerText.includes('acme/factory') && document.body.innerText.includes('acme/site')`, 'the repositories after approval');
+      checkRequestLog(world);
+      await page.close();
+
+      const signedOutWorld = new World();
+      const signedOutPage = await open(browser, signedOutWorld);
+      await signedOutPage.go(`${SITE}/app/?setup_action=request`);
+      await signedOutPage.until(`/organization owner/i.test(document.body.innerText)`, 'the signed-out pending approval notice');
+      assert(await signedOutPage.run('location.search') === '', 'setup_action stayed in the address while signed out');
+      assert((await signedOutPage.text()).includes('Sign in with GitHub'), 'signed-out pending approval screen lost Sign in with GitHub');
+      checkRequestLog(signedOutWorld);
+      await signedOutPage.close();
+    });
+
+    await check('#3025: ?error=... OAuth callbacks show safe messages without rendering raw error_description or untrusted error codes', async () => {
+      for (const [query, expected, forbidden] of [
+        ['error=access_denied&error_description=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E%20evil-phish', /cancelled|denied/i, ['evil-phish', '<img']],
+        ['error=application_suspended&error_description=phish', /application_suspended/, ['phish']],
+        ['error=visit-evil-example&error_description=spoofed', /sign-in error/i, ['visit-evil-example', 'spoofed']],
+      ]) {
+        const world = new World();
+        const page = await open(browser, world);
+        await page.go(`${SITE}/app/?${query}`);
+        await page.until(`document.querySelector('.notice.bad')`, `the OAuth error alert (${query})`);
+        assert(await page.run('location.search') === '', `query params stayed in the address (${query})`);
+        const alert = await page.run(`document.querySelector('.notice.bad').textContent`);
+        assert(expected.test(alert), `unexpected alert for ${query}: ${JSON.stringify(alert)}`);
+        for (const bad of forbidden) assert(!alert.includes(bad), `untrusted text leaked into alert for ${query}: ${JSON.stringify(alert)}`);
+        const images = await page.run(`[...document.querySelectorAll('img')].map(img => img.getAttribute('src'))`);
+        assert(JSON.stringify(images) === JSON.stringify(['/app/mark.svg']), `unexpected injected images for ${query}: ${JSON.stringify(images)}`);
+        assert((await page.text()).includes('Sign in with GitHub'), `no sign-in link after ${query}`);
+        checkRequestLog(world);
+        await page.close();
+      }
+    });
+
+    await check('#3025: sign-in helper failures show distinct actionable messages instead of a generic error', async () => {
+      for (const [name, reply, expected] of [
+        ['bad_state', { status: 403, json: { error: 'bad_state' } }, /bad_state/],
+        ['bad_verification_code', { status: 502, json: { error: 'github_refused', reason: 'bad_verification_code' } }, /bad_verification_code/],
+        ['redirect_uri_mismatch', { status: 502, json: { error: 'github_refused', reason: 'redirect_uri_mismatch' } }, /redirect_uri_mismatch/],
+        ['incorrect_client_credentials', { status: 502, json: { error: 'github_refused', reason: 'incorrect_client_credentials' } }, /incorrect_client_credentials/],
+        ['github_refused without reason', { status: 502, json: { error: 'github_refused' } }, /github_refused/],
+        ['not_configured', { status: 503, json: { error: 'not_configured' } }, /not_configured/],
+      ]) {
+        const world = new World();
+        world.helper['/api/sign-in/token'] = async () => reply;
+        const page = await open(browser, world);
+        await page.go(`${SITE}/app/?code=c0de&state=${STATE}`);
+        await page.until(`document.querySelector('.notice.bad')`, `the ${name} error notice`);
+        assert(await page.run('location.search') === '', `code and state stayed in the address on ${name}`);
+        const alert = await page.run(`document.querySelector('.notice.bad').textContent`);
+        assert(expected.test(alert), `${name}: alert did not surface ${expected}: ${JSON.stringify(alert)}`);
+        assert(alert !== 'Sign-in didn\'t finish. Try again.', `${name}: still shows the generic message`);
+        assert((await page.text()).includes('Sign in with GitHub'), `${name}: no Sign in with GitHub link`);
+        checkRequestLog(world);
+        await page.close();
+      }
+    });
+
+    await check('#3025: blocked localStorage does not crash boot or finishSignIn, surfaces storage_blocked, and falls back in memory', async () => {
+      const blockedGetter = `Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } });`;
+      const bootWorld = new World();
+      const bootPage = await open(browser, bootWorld, null, blockedGetter);
+      await bootPage.go(`${SITE}/app/?v2=on`);
+      await bootPage.until(`[...document.querySelectorAll('a')].some(a => a.textContent.trim() === 'Sign in with GitHub')`, 'signed-out screen with blocked localStorage');
+      checkRequestLog(bootWorld);
+      await bootPage.close();
+
+      const blockedWrite = `Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); };`;
+      const signInWorld = new World();
+      const signInPage = await open(browser, signInWorld, null, blockedWrite);
+      await signInPage.go(`${SITE}/app/?code=c0de&state=${STATE}`);
+      await signInPage.until(`document.querySelector('.notice.bad')`, 'the storage_blocked alert');
+      const alert = await signInPage.run(`document.querySelector('.notice.bad').textContent`);
+      assert(/storage_blocked/.test(alert) && /local storage/i.test(alert), `unexpected storage error alert: ${JSON.stringify(alert)}`);
+      assert((await signInPage.text()).includes('Sign in with GitHub'), 'no Sign in with GitHub link after storage_blocked');
+      checkRequestLog(signInWorld);
+      await signInPage.close();
+
+      const lateBlockWorld = new World();
+      lateBlockWorld.graphql.Specs = ok('specs.json');
+      lateBlockWorld.graphql.Agents = ok('agents.json');
+      const latePage = await open(browser, lateBlockWorld);
+      await signIn(latePage, lateBlockWorld);
+      await latePage.run(`Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); };`);
+      await latePage.click('acme/factory');
+      await latePage.until(`document.querySelector('nav a[aria-current="page"]')`, 'the shell using in-memory fallback');
+      assert((await latePage.text()).includes('acme/factory'), 'in-memory fallback did not keep the picked repository');
+      checkRequestLog(lateBlockWorld);
+      await latePage.close();
+    });
+
     const CREAM = '#cfc6b8';
     const CHARCOAL = '#1b1916';
     const LAYOUT = {

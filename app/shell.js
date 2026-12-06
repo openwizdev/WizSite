@@ -61,6 +61,58 @@
   const reading = text => OW.ui.loading(text) || h('p', {}, text);
   const signOutButton = () => h('button', { class: 'btn', type: 'button', onclick: () => { data.auth.signOut(); signedOut(); } }, 'Sign out');
 
+  const OAUTH_ERRORS = {
+    access_denied: 'GitHub sign-in was cancelled or denied. Try signing in again when you\'re ready.',
+    application_suspended: 'OpenWiz Viewer is temporarily unavailable on GitHub (application_suspended). Please try again later.',
+    redirect_uri_mismatch: 'GitHub refused the sign-in callback URL (redirect_uri_mismatch). This is a site configuration issue on openwiz.dev, not your account.',
+    incorrect_client_credentials: 'GitHub refused the app credentials (incorrect_client_credentials). This is a site configuration issue on openwiz.dev, not your account.',
+  };
+  const GITHUB_REFUSALS = {
+    bad_verification_code: 'GitHub rejected the sign-in code because it expired or was already used (bad_verification_code). Try signing in again.',
+    redirect_uri_mismatch: 'GitHub refused the sign-in callback URL (redirect_uri_mismatch). This is a site configuration issue on openwiz.dev, not your account.',
+    incorrect_client_credentials: 'GitHub refused the app credentials (incorrect_client_credentials). This is a site configuration issue on openwiz.dev, not your account.',
+    invalid_grant: 'GitHub rejected the sign-in verification (invalid_grant). Try signing in again.',
+    application_suspended: 'OpenWiz Viewer is temporarily unavailable on GitHub (application_suspended). Please try again later.',
+    access_denied: 'GitHub denied sign-in access (access_denied). Try signing in again.',
+    unverified_user_email: 'GitHub requires a verified email address on your account (unverified_user_email). Verify your email on GitHub and try again.',
+  };
+  const HELPER_ERRORS = {
+    bad_state: 'Your sign-in session expired or couldn\'t be verified (bad_state). This happens if login took too long, cookies are blocked, or you switched browsers. Try signing in again.',
+    storage_blocked: 'Your browser blocked local storage for openwiz.dev, so sign-in couldn\'t be saved (storage_blocked). Allow site storage for openwiz.dev and try again.',
+    not_configured: 'Sign-in isn\'t configured on this site right now (not_configured). Please try again later.',
+    bad_origin: 'Sign-in only works from https://openwiz.dev (bad_origin). Open openwiz.dev/app directly and try again.',
+    network_error: 'Couldn\'t reach openwiz.dev to finish sign-in (network_error). Check your connection and try again.',
+  };
+  function oauthErrorMessage(code) {
+    return Object.hasOwn(OAUTH_ERRORS, code) ? OAUTH_ERRORS[code] : 'GitHub returned a sign-in error. Try signing in again.';
+  }
+  function signInErrorMessage(error) {
+    if (error instanceof data.SignInError) {
+      if (error.code === 'github_refused') {
+        return error.reason && Object.hasOwn(GITHUB_REFUSALS, error.reason)
+          ? GITHUB_REFUSALS[error.reason]
+          : 'GitHub refused to complete sign-in (github_refused). Try again in a moment.';
+      }
+      if (Object.hasOwn(HELPER_ERRORS, error.code)) return HELPER_ERRORS[error.code];
+    }
+    return 'Sign-in didn\'t finish. Try again.';
+  }
+
+  function pendingApproval() {
+    data.stop();
+    screen(
+      h('h1', {}, 'Waiting for organization approval'),
+      wiz(),
+      h('div', { class: 'notices' }, h('div', { class: 'notice slow', role: 'status' }, icon('clock'),
+        h('span', {}, h('b', {}, 'Install request sent. '), 'An organization owner needs to approve OpenWiz Viewer on GitHub before its repositories appear here.'))),
+      h('p', {}, 'Ask an organization owner to approve the request, then check again. You can also install OpenWiz Viewer on a personal account or another organization you own.'),
+      h('p', { class: 'actions' },
+        h('button', { class: 'btn primary', type: 'button', onclick: picker }, icon('refresh'), 'Check again'),
+        h('a', { class: 'btn', href: INSTALL, rel: 'noreferrer' }, 'Choose another account'),
+        signOutButton()),
+    );
+  }
+
   async function picker() {
     data.stop();
     const session = data.auth.session();
@@ -298,14 +350,24 @@
     const params = new URLSearchParams(location.search);
     const code = params.get('code');
     const state = params.get('state');
+    const oauthError = params.get('error');
+    const setupAction = params.get('setup_action');
     if (location.search) history.replaceState(null, '', `${location.pathname}${location.hash}`);
     if (code && state) {
       waitScreen('Signing in…');
       try {
         await data.finishSignIn(code, state);
-      } catch {
-        return signedOut('Sign-in didn\'t finish. Try again.');
+      } catch (error) {
+        return signedOut(signInErrorMessage(error));
       }
+    } else if (oauthError) {
+      return signedOut(oauthErrorMessage(oauthError));
+    }
+    if (setupAction === 'request') {
+      if (!data.auth.signedIn()) {
+        return signedOut('Your request to install OpenWiz Viewer was sent to an organization owner for approval. Once it is approved, sign in with GitHub to pick your repository.');
+      }
+      return pendingApproval();
     }
     draw();
   }
