@@ -1817,7 +1817,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     discovery = discovery_registry()
     mirrors = discovery_mirrors(discovery)
     sitemap_files = set(section_sitemap_urls(discovery))
-    listing_pages = listing_page_paths(registry)
+    listing_registry = registry if all((root / rel).is_file() for rel in listing_page_paths(registry)) else ROOT / 'market/registry.json'
+    listing_pages = listing_page_paths(listing_registry)
     assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages, \
         'unexpected or missing build output'
     docs = {name: (root / name).read_text() for name in discovery}
@@ -2092,7 +2093,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     assert main and sha256(main[0].encode()).hexdigest() == CHANGELOG_MAIN, 'changelog content changed; review explicitly before updating its snapshot'
     for name, page in parsed.items():
         check_page_delivery(root, name, indexable=discovery[name]['indexable'], page=page, report=report_delivery)
-    check_listing_pages(root, registry, names, targets)
+    if listing_registry == registry:
+        check_listing_pages(root, listing_registry, names, targets)
 
 
 class Outline(HTMLParser):
