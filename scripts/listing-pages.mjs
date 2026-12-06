@@ -10,9 +10,6 @@ const LINK_ONLY_CATEGORIES = new Set(['agent-cloud', 'compute', 'ci', 'model-pro
 const INSTALLABLE_CATEGORIES = new Set(['driver', 'harness', 'skill', 'loop', 'plugin', 'tool', 'factory', 'persona']);
 
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// Escapes listing text and adds a <wbr> break point every 12 characters of any run longer than 14 with no space
-// or hyphen (the only places a browser breaks on its own), so a long unbroken name, path or command wraps inside
-// a 390px phone instead of widening the page. Ordinary words are left whole.
 const RUN = /[^\s-]{15,}/g;
 const wrap = text => {
   const value = String(text);
@@ -135,8 +132,6 @@ function renderMetrics(listing) {
   } else {
     items.push('Success rate unavailable');
   }
-  // A plain list, not the Market's market-stats row: that row never wraps on phones and set the grid's minimum
-  // width, so the page grew past 390px.
   return '<section class="market-all" aria-labelledby="metrics-heading">'
     + '<h2 id="metrics-heading">Counts and reliability</h2>'
     + `<ul aria-label="Listing metrics">${items.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
@@ -161,7 +156,6 @@ function renderAction(listing) {
       + `<p class="market-links">${links}</p>`
       + '</aside>';
   }
-  // Sign up always opens the listing's own URL; a referral appears once, next to its Referral badge.
   const links = [extLink(listing.url, 'Sign up'), ...extra.map(l => extLink(l.url, l.label))].join('');
   return '<aside class="market-card" aria-labelledby="action-heading">'
     + '<h2 id="action-heading">Get started</h2>'
