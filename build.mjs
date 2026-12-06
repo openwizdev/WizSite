@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { installSwitch, readReleases, render, summary, withReleases } from './scripts/changelog.mjs';
 import { FEED_PATH, renderFeed } from './scripts/changelog-feed.mjs';
 import { readRegistry, render as renderMarket, summary as marketSummary, withMarket } from './scripts/market.mjs';
+import { listingPath, renderListingPage } from './scripts/listing-pages.mjs';
 import { readReach, render as renderReach, summary as reachSummary, withReach } from './scripts/reach.mjs';
 import { readDrivers, withDrivers } from './scripts/drivers.mjs';
 import { aboutPage, crawlerFiles, faqPage, guidePage, helpPage, withMetadata } from './scripts/discovery.mjs';
@@ -51,7 +52,7 @@ const npmHashed = { 'vendor/gsap-3.15.1.min.js': 'node_modules/gsap/dist/gsap.mi
 const npmVendor = { 'app/vendor/dagre-3.1.3.min.js': 'node_modules/@dagrejs/dagre/dist/dagre.min.js', 'app/vendor/dagre-LICENSE.txt': 'node_modules/@dagrejs/dagre/LICENSE' };
 const fonts = ['fonts/Geist-var.woff2', 'fonts/GeistMono-var.woff2'];
 const loader = ['wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'];
-const hashed = ['tokens.css', 'site.css', 'landing/landing.css', 'drivers/drivers.css', 'changelog/changelog.css', 'market/market.css', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
+const hashed = ['tokens.css', 'site.css', 'landing/landing.css', 'drivers/drivers.css', 'changelog/changelog.css', 'market/market.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
 const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/openwiz-lockup.svg', 'brand/og.png'];
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const files = ['_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt'];
@@ -130,6 +131,14 @@ for (const entry of pages) {
   }
 }
 for (const { file, bytes } of shareImages.values()) await put(file, bytes);
+const listingTemplate = await readFile(new URL('market/listing.template.html', root), 'utf8');
+for (const listing of registry.listings) {
+  let html = renderListingPage(listingTemplate, listing, registry.commit, site)
+    .replace('<template data-slot="top-bar"></template>', () => topBar);
+  for (const [file, name] of Object.entries(names)) html = html.replaceAll(`"/${file}"`, `"/${name}"`);
+  html = withFooter(withCta(html));
+  await put(listingPath(listing.id), html);
+}
 const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry), [FEED_PATH]: feed };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));

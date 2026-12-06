@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { devNull, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PRIVATE_SOURCE, REGISTRY, WIZMARKET, decode, parse } from './market.mjs';
 
 const ISOLATED = {
@@ -36,12 +36,20 @@ export async function sync(checkout, target = REGISTRY) {
     let out;
     try {
       out = python('check/check.py', 'index');
-    } catch (error) {
-      refuse(`check/check.py index exited ${error.status}: ${String(error.stderr).trim().split('\n').slice(-3).join(' / ')}`);
+    } catch {
+      refuse('check/check.py index failed');
     }
     const index = parse(decode(out));
     if (index.commit !== head) refuse('the index names another commit than the checkout\'s HEAD');
-    await writeFile(target, out);
+    const destination = target instanceof URL ? fileURLToPath(target) : resolve(target);
+    const staging = await mkdtemp(join(dirname(destination), '.registry-'));
+    const staged = join(staging, 'registry.json');
+    try {
+      await writeFile(staged, out, { flag: 'wx' });
+      await rename(staged, destination);
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
     return index;
   } finally {
     rmSync(temp, { recursive: true, force: true });
