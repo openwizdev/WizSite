@@ -276,6 +276,14 @@ test('every listing page, and one with long unbroken text, fits the configured 3
     summary: `${long}${long}`,
     publisher: long,
     plugs_into: long,
+    proof: {
+      ...driver.proof,
+      skill: {
+        check: 'python3 -I skills/example/test/test_synthetic_snapshot_commands.py',
+        source: `example-owner/skills@${'c'.repeat(40)}`,
+        url: `https://github.com/example-owner/skills/tree/${'c'.repeat(40)}`,
+      },
+    },
   };
   const pages = new Map(index.listings.map(listing => [listing.id, renderListingPage(template, listing, index.commit)]));
   pages.set(stretched.id, renderListingPage(template, stretched, index.commit));

@@ -10,6 +10,21 @@ const LINK_ONLY_CATEGORIES = new Set(['agent-cloud', 'compute', 'ci', 'model-pro
 const INSTALLABLE_CATEGORIES = new Set(['driver', 'harness', 'skill', 'loop', 'plugin', 'tool', 'factory', 'persona']);
 
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Escapes listing text and adds a <wbr> break point every 12 characters of any run longer than 14 with no space
+// or hyphen (the only places a browser breaks on its own), so a long unbroken name, path or command wraps inside
+// a 390px phone instead of widening the page. Ordinary words are left whole.
+const RUN = /[^\s-]{15,}/g;
+const wrap = text => {
+  const value = String(text);
+  let out = '';
+  let last = 0;
+  for (const match of value.matchAll(RUN)) {
+    out += esc(value.slice(last, match.index));
+    out += match[0].match(/.{1,12}/gsu).map(esc).join('<wbr>');
+    last = match.index + match[0].length;
+  }
+  return out + esc(value.slice(last));
+};
 const extLink = (href, text) => `<a href="${esc(href)}"${clickLinkAttribute(href)} rel="noreferrer">${esc(text)}</a>`;
 
 export function listingPath(id) {
@@ -48,10 +63,10 @@ function renderStatus(listing) {
     return `<p class="market-status" data-status="verified"><span class="market-badge">${label}</span> ${esc(parts.join(' '))}</p>`;
   }
   if (listing.status === 'unverified') {
-    return `<p class="market-status" data-status="unverified"><span class="market-badge">${label}</span> ${esc(listing.reason)} · Since <time datetime="${esc(listing.since)}">${esc(listing.since)}</time></p>`;
+    return `<p class="market-status" data-status="unverified"><span class="market-badge">${label}</span> ${wrap(listing.reason)} · Since <time datetime="${esc(listing.since)}">${esc(listing.since)}</time></p>`;
   }
   if (listing.status === 'experimental') {
-    return `<p class="market-status" data-status="experimental"><span class="market-badge">${label}</span> ${esc(listing.gate_result)}</p>`;
+    return `<p class="market-status" data-status="experimental"><span class="market-badge">${label}</span> ${wrap(listing.gate_result)}</p>`;
   }
   return `<p class="market-status" data-status="listed"><span class="market-badge">${label}</span> A link, not proven.</p>`;
 }
@@ -70,7 +85,7 @@ function renderPackage(listing) {
   const repoUrl = `https://github.com/${pin.repository}`;
   const releaseUrl = `${repoUrl}/releases/tag/v${pin.version}`;
   const keyRow = listing.key_host
-    ? `<dt>Key host</dt><dd>${esc(listing.key_host.origin)} (<code>${esc(listing.key_host.variable)}</code>)</dd>`
+    ? `<dt>Key host</dt><dd>${wrap(listing.key_host.origin)} (<code>${wrap(listing.key_host.variable)}</code>)</dd>`
     : '';
   return '<section class="market-all" aria-labelledby="package-heading">'
     + '<h2 id="package-heading">Package</h2>'
@@ -94,7 +109,7 @@ function renderReceipts(listing, commit) {
   }
   const skill = listing.proof?.skill;
   if (skill) {
-    rows.push(`<li>${extLink(skill.url, skill.source)} · ${esc(skill.check)}</li>`);
+    rows.push(`<li>${extLink(skill.url, skill.source)} · ${wrap(skill.check)}</li>`);
   }
   const body = rows.length
     ? `<ul>${rows.join('')}</ul>`
@@ -120,9 +135,11 @@ function renderMetrics(listing) {
   } else {
     items.push('Success rate unavailable');
   }
+  // A plain list, not the Market's market-stats row: that row never wraps on phones and set the grid's minimum
+  // width, so the page grew past 390px.
   return '<section class="market-all" aria-labelledby="metrics-heading">'
     + '<h2 id="metrics-heading">Counts and reliability</h2>'
-    + `<ul class="market-stats" aria-label="Listing metrics">${items.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
+    + `<ul aria-label="Listing metrics">${items.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
     + '</section>';
 }
 
@@ -144,8 +161,8 @@ function renderAction(listing) {
       + `<p class="market-links">${links}</p>`
       + '</aside>';
   }
-  const primaryUrl = listing.referral ? listing.referral.url : listing.url;
-  const links = [extLink(primaryUrl, 'Sign up'), ...(listing.referral && listing.referral.url !== listing.url ? [extLink(listing.url, 'Project page')] : []), ...extra.map(l => extLink(l.url, l.label))].join('');
+  // Sign up always opens the listing's own URL; a referral appears once, next to its Referral badge.
+  const links = [extLink(listing.url, 'Sign up'), ...extra.map(l => extLink(l.url, l.label))].join('');
   return '<aside class="market-card" aria-labelledby="action-heading">'
     + '<h2 id="action-heading">Get started</h2>'
     + referral
@@ -172,15 +189,15 @@ export function renderListingPage(template, listing, commit, siteUrl = 'https://
   const scripts = isInstallable(listing) ? '<script src="/market/copy.js" defer></script>' : '';
   const tags = (listing.tags ?? []).map(tag => `<li><a href="/market/#tag-${esc(tag)}">${esc(tag)}</a></li>`).join('');
   const details = '<dl>'
-    + `<dt>Category</dt><dd>${esc(label)}</dd>`
-    + `<dt>Plugs into</dt><dd>${esc(listing.plugs_into)}</dd>`
-    + `<dt>Publisher</dt><dd>${esc(listing.publisher)}</dd>`
-    + (listing.login ? `<dt>Login</dt><dd>${esc(listing.login)}</dd>` : '')
-    + (listing.preset ? `<dt>Preset</dt><dd><code>${esc(listing.preset)}</code></dd>` : '')
+    + `<dt>Category</dt><dd>${wrap(label)}</dd>`
+    + `<dt>Plugs into</dt><dd>${wrap(listing.plugs_into)}</dd>`
+    + `<dt>Publisher</dt><dd>${wrap(listing.publisher)}</dd>`
+    + (listing.login ? `<dt>Login</dt><dd>${wrap(listing.login)}</dd>` : '')
+    + (listing.preset ? `<dt>Preset</dt><dd><code>${wrap(listing.preset)}</code></dd>` : '')
     + '</dl>';
-  const content = `<nav aria-label="Breadcrumb"><p class="market-kicker"><a href="/market/">Market</a> / <span>${esc(label)}</span></p></nav>`
-    + `<div class="market-title"><h1>${esc(listing.name)}</h1></div>`
-    + `<p class="lead">${esc(listing.summary)}</p>`
+  const content = `<nav aria-label="Breadcrumb"><p class="market-kicker"><a href="/market/">Market</a> / <span>${wrap(label)}</span></p></nav>`
+    + `<div class="market-title"><h1>${wrap(listing.name)}</h1></div>`
+    + `<p class="lead">${wrap(listing.summary)}</p>`
     + `<div class="market-flags">${renderStatus(listing)}${renderStage(listing)}</div>`
     + '<div class="market-publish">'
     + '<div class="market-publish-copy">'
