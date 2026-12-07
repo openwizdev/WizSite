@@ -361,7 +361,7 @@ TEAM_STEPS = (('Connect', 'We connect OpenWiz to your repository and the coding 
               ('Ship', 'Your agents build it, a second agent reviews it, and the pull request opens on your repository. '
                        'Merging is your call.'))
 TEAM_PARTS = ('On the call', 'What you’re setting up', 'One small change. One call.')
-TEAM_FACTS = ('OpenWiz 0.01 is out: open source, Apache-2.0.',
+TEAM_FACTS = ('OpenWiz 0.02 is out: open source, Apache-2.0.',
               'It never touches a login and runs no server of ours.',
               'Which drivers passed their live check: the Drivers page.',
               'One person built it, with fleets of agents.')
@@ -559,11 +559,11 @@ MARKET_SLOT = '<template data-slot="market"></template>'
 MARKET_REPO = 'https://github.com/openwizdev/WizMarket'
 DRIVERS_LINKS = ('/drivers/', '/drivers')
 DRIVERS_DATA = 'drivers/drivers.json'
-DRIVER_RELEASE = ('0.01', 'v0.1.0')
+DRIVER_RELEASE = ('0.02', 'v0.1.1')
 DRIVER_KINDS = {'host': ('Hosts', 'Where your agents run. Each host has its own driver.'),
                 'harness': ('Harnesses', 'Which agent you already use. Each runs on the local driver, on your computer or a VPS.')}
 DRIVER_LADDER = {
-    'shipped': ('Shipped in 0.01', 'In the release. Its driver passed the five-check test on its real host.'),
+    'shipped': ('Shipped in 0.02', 'In the release. Its driver passed the five-check test on its real host.'),
     'live': ('Live-checked', 'Passed the five-check test on its real host. Merged, not in a release yet.'),
     'merged': ('Merged', 'On OpenWiz main, waiting on its live check. Not in a release yet.'),
     'review': ('In review', 'An open pull request.'),
@@ -574,9 +574,9 @@ DRIVER_LADDER = {
 DRIVER_FILTERS = (('shipped',), ('live',), ('merged',), ('review',), ('planned',), ('held', 'parked'))
 DRIVER_ENTRY_KEYS = {'id', 'name', 'kind', 'state', 'logo', 'mark', 'login', 'note', 'reason', 'kit', 'evidence', 'docs'}
 DRIVER_SHIPPED = {
-    'boat-dev': ('host', 'boat.dev', 'In 0.01 you start builders by hand here.', 'boat'),
-    'vps': ('host', 'Your own computer or VPS', "In 0.01 you start builders by hand here, with the Claude Code or Codex you're signed in to.", 'local'),
-    'cloudroom': ('host', 'Cloudroom', 'In 0.01 the automatic fleet runs here.', 'cloudroom'),
+    'boat-dev': ('host', 'boat.dev', 'In 0.02 you start builders by hand here.', 'boat'),
+    'vps': ('host', 'Your own computer or VPS', "In 0.02 your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.", 'local'),
+    'cloudroom': ('host', 'Cloudroom', 'In 0.02 the automatic fleet runs here if you pick it; Cloudroom is optional.', 'cloudroom'),
     'claude-code': ('harness', 'Claude Code', 'Built into the local driver, on your computer or a VPS.', 'local'),
     'codex': ('harness', 'Codex', 'Built into the local driver, on your computer or a VPS.', 'local'),
 }
@@ -603,7 +603,7 @@ HOST_PILLS = (
     ('cloudroom', 'Cloudroom', 'passed 5 of 5', 'passed'),
     ('boat-dev', 'boat.dev', 'passed 5 of 5', 'passed'),
 )
-DRIVER_NUMBERS = {'0', '01', '1', '5'}
+DRIVER_NUMBERS = {'0', '02', '1', '5'}
 DRIVER_JARGON = re.compile(r'\b\d+\s+(?:drivers?|words?|checks?|commands?|passed)\b|\b(?!5 of 5\b)\d+\s+of\s+\d+\b', re.I)
 DRIVER_RESULT = re.compile(r'\ball five checks\b|\bfive passed checks\b|\bfive of five\b', re.I)
 DRIVER_RESULT_MAX = 2
@@ -646,8 +646,8 @@ DRIVER_REASONS = {
 }
 DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
 DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
-DRIVER_START_NOTE = ("In OpenWiz 0.01 you start builders by hand on your own computer, with the Claude Code or Codex you're signed in to, "
-                     'or on boat.dev. The automatic fleet runs in Cloudroom.')
+DRIVER_START_NOTE = ("In OpenWiz 0.02, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
+                     'no Cloudroom needed. Cloudroom is optional; on boat.dev you start builders by hand.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
                     'not a partnership, and not what runs today: each row says its state.')
 DRIVER_UNSHIPPED_CLAIM = re.compile(r'\b(?:supported|supports?|released|passed|passes|available|ready|works|ships?|shipped|soon|today|live)\b', re.I)
@@ -2556,7 +2556,7 @@ def check_driver_start(main):
         and re.search(r'<button class="btn install" type="button" disabled data-count="install-copy">Copy</button>', start[0]), \
         'the start part has the install box, its Copy button shipped disabled until site.js runs'
     notes = [plain(n) for n in re.findall(r'<p class="start-note">([\s\S]*?)</p>', start[0])]
-    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.01 runs agents, and how: {DRIVER_START_NOTE!r}'
+    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.02 runs agents, and how: {DRIVER_START_NOTE!r}'
     assert main.index('class="host-marks"') < main.index('class="start"'), 'what runs today comes before how to start it'
     assert re.findall(r'<a href="([^"]+)">', re.search(r'<p class="voyage-jump">([\s\S]*?)</p>', hero)[1]) == ['#all', '#kit'], \
         'the hero jumps to every host and harness, and to what the five checks prove'

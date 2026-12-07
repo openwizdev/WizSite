@@ -245,7 +245,7 @@ test('at 390 px the directory fits, reads in full without scripts, and filters b
     assert.deepEqual(await still.visible(), all, 'without scripts every row shows');
     assert.ok(await still.evaluate('document.scrollingElement.scrollWidth <= innerWidth'), 'no sideways scroll at 390 px without scripts');
     assert.deepEqual(await still.evaluate('[...document.querySelectorAll(".dir-states button")].filter(b => b.getClientRects().length).map(b => b.textContent.trim())'),
-      ['Shipped in 0.01 5', 'Live-checked 1', 'Merged 15', 'In review 14', 'Planned 2', 'Held or parked 3'], 'the state counts read without scripts');
+      ['Shipped in 0.02 5', 'Live-checked 1', 'Merged 15', 'In review 14', 'Planned 2', 'Held or parked 3'], 'the state counts read without scripts');
     await still.close();
 
     const live = await openDrivers(browser, origin);

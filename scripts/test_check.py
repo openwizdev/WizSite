@@ -1791,7 +1791,7 @@ echo <name>
                 (lambda d: by_id(d, 'ona').update(released=True), 'unexpected or missing'),
                 (lambda d: by_id(d, 'ona').update(state='shipping'), 'a state from the ladder'),
                 (lambda d: d['read'].update(openwiz='main'), 'names the day'),
-                (lambda d: d.update(release='0.02'), 'latest release'),
+                (lambda d: d.update(release='0.01'), 'latest release'),
                 (duplicate, 'one Drivers entry per id')):
             with self.subTest(error=error):
                 broken = copy.deepcopy(data)
@@ -1813,7 +1813,7 @@ echo <name>
                 ('drivers/index.html', '</main>', '<p hidden>Later.</p></main>', 'without a script|waits for a script'),
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
-                ('drivers/index.html', 'In OpenWiz 0.01 you start builders by hand', 'In OpenWiz 0.01 the automatic fleet runs', 'where 0.01 runs agents'),
+                ('drivers/index.html', 'In OpenWiz 0.02, your first fleet runs on your own computer', 'In OpenWiz 0.01 you start builders by hand on your own computer', 'where 0.02 runs agents'),
                 ('drivers/index.html', '<code class="install-line">Install OpenWiz from github.com/openwizdev/OpenWiz</code>', '<code class="install-line">Install OpenWiz</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
@@ -1838,7 +1838,7 @@ echo <name>
         vibe = '<h4 class="row-name">Mistral Vibe</h4>'
         for old, new, error in (
                 (devin, devin.replace('>Merged<', '>Live-checked<'), 'its badge reads exactly'),
-                (devin, devin.replace('>Merged<', '>Shipped in 0.01<'), 'its badge reads exactly'),
+                (devin, devin.replace('>Merged<', '>Shipped in 0.02<'), 'its badge reads exactly'),
                 ('id="devin" data-kind="host" data-state="merged"', 'id="devin" data-kind="host" data-state="live"', 'carries its kind and state'),
                 ('id="amp" data-kind="harness"', 'id="amp" data-kind="host"', 'carries its kind and state'),
                 (devin, devin + '<p>Available now.</p>', 'shows exactly'),
