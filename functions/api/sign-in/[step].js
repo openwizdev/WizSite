@@ -4,19 +4,31 @@ const AUTHORIZE = 'https://github.com/login/oauth/authorize';
 const TOKEN = 'https://github.com/login/oauth/access_token';
 const COOKIE_PREFIX = '__Host-openwiz-sign-in-';
 const ATTEMPTS = 4;
+const STATE_TTL = 1800;
 const COOKIE_RULES = 'Path=/; Max-Age=%s; Secure; HttpOnly; SameSite=Lax';
 const STATE = /^[A-Za-z0-9_-]{43}$/;
 const VERIFIER = /^[A-Za-z0-9_-]{43}$/;
 const VALUE = /^[A-Za-z0-9_.-]{1,512}$/;
 const MAX_BODY = 4096;
 const GRANT = { access_token: 'string', token_type: 'string', expires_in: 'number', refresh_token: 'string', refresh_token_expires_in: 'number' };
+const GITHUB_ERRORS = new Set([
+  'bad_verification_code',
+  'incorrect_client_credentials',
+  'redirect_uri_mismatch',
+  'invalid_grant',
+  'application_suspended',
+  'access_denied',
+  'unverified_user_email',
+  'bad_refresh_token',
+  'expired_token',
+]);
 
 function answer(status, body, headers = {}, cookies = []) {
   const all = new Headers({ 'Cache-Control': 'no-store', ...(body === null ? {} : { 'Content-Type': 'application/json' }), ...headers });
   for (const line of cookies) all.append('Set-Cookie', line);
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: all });
 }
-const refuse = (status, error, headers) => answer(status, { error }, headers);
+const refuse = (status, error, headers, reason) => answer(status, reason ? { error, reason } : { error }, headers);
 const cookie = (state, maxAge, verifier = '') => `${COOKIE_PREFIX}${state}=${maxAge ? verifier : ''}; ${COOKIE_RULES.replace('%s', maxAge)}`;
 
 function base64url(bytes) {
@@ -62,7 +74,8 @@ function attempts(request) {
 }
 
 async function exchange(fields, headers) {
-  let grant;
+  let grant = null;
+  let ok = false;
   try {
     const response = await fetch(TOKEN, {
       method: 'POST',
@@ -71,12 +84,18 @@ async function exchange(fields, headers) {
       redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
     });
-    grant = response.ok ? await response.json() : null;
+    ok = response.ok;
+    if (ok || (response.status >= 400 && response.status < 500)) {
+      grant = await response.json().catch(() => null);
+    }
   } catch {
     grant = null;
   }
-  if (!grant || typeof grant !== 'object' || typeof grant.access_token !== 'string' || !grant.access_token) {
-    return refuse(502, 'github_refused', headers);
+  const reason = grant && typeof grant === 'object' && typeof grant.error === 'string' && GITHUB_ERRORS.has(grant.error)
+    ? grant.error
+    : null;
+  if (!ok || !grant || typeof grant !== 'object' || typeof grant.access_token !== 'string' || !grant.access_token) {
+    return refuse(502, 'github_refused', headers, reason);
   }
   const out = {};
   for (const [key, kind] of Object.entries(GRANT)) {
@@ -100,7 +119,7 @@ async function start(request, app) {
     code_challenge_method: 'S256',
   }).toString();
   const dropped = attempts(request).slice(0, -(ATTEMPTS - 1)).map(old => cookie(old.state, 0));
-  return answer(302, null, { Location: to.toString() }, [...dropped, cookie(state, 600, verifier)]);
+  return answer(302, null, { Location: to.toString() }, [...dropped, cookie(state, STATE_TTL, verifier)]);
 }
 
 async function token(request, app) {

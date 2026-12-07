@@ -18,12 +18,31 @@
   const positive = n => Number.isSafeInteger(n) && n > 0;
   const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+  const memory = new Map();
   const store = {
     get(key) {
-      try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw !== null) return JSON.parse(raw);
+      } catch {
+        return memory.has(key) ? memory.get(key) : null;
+      }
+      return memory.has(key) ? memory.get(key) : null;
     },
-    set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
-    drop(key) { localStorage.removeItem(key); },
+    set(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        memory.delete(key);
+        return true;
+      } catch {
+        memory.set(key, value);
+        return false;
+      }
+    },
+    drop(key) {
+      memory.delete(key);
+      try { localStorage.removeItem(key); } catch {}
+    },
   };
   const auth = {
     get: () => store.get(AUTH_KEY),
@@ -36,7 +55,7 @@
     keep(grant, session) {
       const now = Date.now();
       const prior = store.get(AUTH_KEY);
-      store.set(AUTH_KEY, {
+      return store.set(AUTH_KEY, {
         session,
         account: prior?.session === session && positive(prior.account) ? prior.account : null,
         token: grant.access_token,
@@ -119,11 +138,32 @@
   }
 
 
+  class SignInError extends Error {
+    constructor(code, reason = null) {
+      super(code);
+      this.code = code;
+      this.reason = reason;
+    }
+  }
+
   async function finishSignIn(code, state) {
-    const response = await ask('POST', '/api/sign-in/token', { code, state });
-    const grant = response.ok ? await response.json() : null;
-    if (!grant?.access_token) throw new Error('the sign-in did not finish');
-    auth.keep(grant, crypto.randomUUID());
+    let response;
+    try {
+      response = await ask('POST', '/api/sign-in/token', { code, state });
+    } catch {
+      throw new SignInError('network_error');
+    }
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const codeName = typeof body?.error === 'string' ? body.error : 'sign_in_failed';
+      const reason = typeof body?.reason === 'string' ? body.reason : null;
+      throw new SignInError(codeName, reason);
+    }
+    if (!body?.access_token) throw new SignInError('github_refused');
+    if (!auth.keep(body, crypto.randomUUID())) {
+      auth.signOut();
+      throw new SignInError('storage_blocked');
+    }
     await resolveAccount();
   }
   let refreshing = null;
@@ -741,7 +781,7 @@
   }
 
   OW.data = Object.freeze({
-    auth, repo, v2, feeds, limit, paused, finishSignIn, repositories, start, stop, refreshAll, SignedOut, Ended, Refused, noteLimit, claim,
+    auth, repo, v2, feeds, limit, paused, finishSignIn, repositories, start, stop, refreshAll, SignedOut, Ended, Refused, SignInError, noteLimit, claim,
     github: (method, path, body) => github(method, path, body),
     onChange: listener => listeners.add(listener),
   });
