@@ -88,6 +88,22 @@ console.log(`Reach: ${reachSummary(reach)}`);
 const counters = await readDaily();
 console.log(countersSummary(counters));
 const shareImages = await loadShareImages(pageRegistry);
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
+const readDeployCommit = () => {
+  const envSha = (process.env.CF_PAGES_COMMIT_SHA ?? '').trim().toLowerCase();
+  if (envSha) {
+    if (!COMMIT_SHA.test(envSha)) throw new Error('CF_PAGES_COMMIT_SHA: expected a 40-character hex commit SHA');
+    return envSha;
+  }
+  try {
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().toLowerCase();
+    if (COMMIT_SHA.test(head)) return head;
+  } catch {}
+  const ghSha = (process.env.GITHUB_SHA ?? '').trim().toLowerCase();
+  if (COMMIT_SHA.test(ghSha)) return ghSha;
+  return '0'.repeat(40);
+};
+const deployCommit = readDeployCommit();
 await rm(output, { recursive: true, force: true });
 let publicFiles = files.length;
 const put = async (name, data) => {
@@ -164,6 +180,7 @@ for (const listing of registry.listings) {
 const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry), [FEED_PATH]: feed };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));
+await put('deploy-commit.txt', `${deployCommit}\n`);
 for (const [file, source] of Object.entries(npmVendor)) await put(file, await readFile(new URL(source, root)));
 for (const file of files) {
   await mkdir(new URL('./', new URL(file, output)), { recursive: true });

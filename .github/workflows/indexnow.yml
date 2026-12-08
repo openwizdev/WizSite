@@ -1,0 +1,77 @@
+name: IndexNow
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: indexnow-main
+  cancel-in-progress: true
+jobs:
+  indexnow:
+    name: Submit changed URLs to IndexNow
+    runs-on: ${{ vars.OPENWIZ_RUNS_ON || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the pinned npm dependencies
+        run: npm ci
+      - name: Build static site
+        run: npm run build
+      - name: Wait for Cloudflare Pages deploy
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          MARKER_URL: https://openwiz.dev/deploy-commit.txt
+          MAX_WAIT_SECONDS: '900'
+          POLL_SECONDS: '15'
+        run: |
+          set -euo pipefail
+          expected=$(printf '%s' "$EXPECTED_SHA" | tr 'A-F' 'a-f')
+          if [[ ! "$expected" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid EXPECTED_SHA: $EXPECTED_SHA" >&2
+            exit 1
+          fi
+          deadline=$(( $(date +%s) + MAX_WAIT_SECONDS ))
+          last=""
+          while :; do
+            now=$(date +%s)
+            remaining=$(( deadline - now ))
+            if [ "$remaining" -le 0 ]; then
+              echo "Timed out after ${MAX_WAIT_SECONDS}s waiting for $MARKER_URL to serve $expected (last seen: ${last:-none})" >&2
+              exit 1
+            fi
+            call_max=$remaining
+            if [ "$call_max" -gt 15 ]; then
+              call_max=15
+            fi
+            connect_max=$call_max
+            if [ "$connect_max" -gt 10 ]; then
+              connect_max=10
+            fi
+            if served=$(curl --silent --show-error --fail --location --max-time "$call_max" --connect-timeout "$connect_max" \
+              --header 'Cache-Control: no-cache' --header 'Pragma: no-cache' \
+              "${MARKER_URL}?t=${now}" 2>/dev/null); then
+              served=$(printf '%s' "$served" | tr -d '\r\n' | tr 'A-F' 'a-f')
+              last="$served"
+              if [ "$served" = "$expected" ]; then
+                echo "Deploy verified: $MARKER_URL serves $expected"
+                break
+              fi
+            fi
+            now=$(date +%s)
+            remaining=$(( deadline - now ))
+            if [ "$remaining" -le 0 ]; then
+              echo "Timed out after ${MAX_WAIT_SECONDS}s waiting for $MARKER_URL to serve $expected (last seen: ${last:-none})" >&2
+              exit 1
+            fi
+            wait_s=$POLL_SECONDS
+            if [ "$remaining" -lt "$wait_s" ]; then
+              wait_s=$remaining
+            fi
+            sleep "$wait_s"
+          done
+      - name: Submit URLs to IndexNow
+        run: node scripts/indexnow.mjs

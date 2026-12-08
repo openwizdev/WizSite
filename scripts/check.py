@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import gzip
 import json
+import os
 import re
 import subprocess
 import sys
@@ -467,7 +468,9 @@ STATIC = {
     'index.html', 'changelog/index.html', 'drivers/index.html', 'team/index.html', 'faq/index.html', 'market/index.html', 'pricing/index.html', '_headers', SECURITY_TXT, APP_PAGE, 'app/manifest.webmanifest',
     'SKILL.md', 'fonts/OFL.txt',
     'c76a1a01e62d088edd3789d30d6a4d29.txt',
+    'deploy-commit.txt',
 } | ART | set(ICON_HASHES) | set(VECTORS) | (set(VENDOR_HASHES) - {GSAP}) | set(APP_VENDOR) | set(DRIVER_LOGOS) | {ASK_INDEX, ABOUT_PAGE, GUIDE_PAGE, NOT_FOUND, COUNTERS_PAGE} | DISCOVERY_FILES
+DEPLOY_COMMIT = 'deploy-commit.txt'
 RUNTIME = STATIC | {SHOWCASE_PAGE} | set(FINGERPRINTS.values())
 
 
@@ -1830,6 +1833,22 @@ def check_security_txt(text, now=None):
     )
 
 
+def expected_deploy_commit():
+    env_sha = (os.environ.get('CF_PAGES_COMMIT_SHA') or '').strip().lower()
+    if env_sha:
+        assert re.fullmatch(r'[0-9a-f]{40}', env_sha), 'CF_PAGES_COMMIT_SHA must be a 40-character hex SHA'
+        return env_sha
+    git = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
+    if git.returncode == 0:
+        head = git.stdout.strip().lower()
+        if re.fullmatch(r'[0-9a-f]{40}', head):
+            return head
+    gh_sha = (os.environ.get('GITHUB_SHA') or '').strip().lower()
+    if re.fullmatch(r'[0-9a-f]{40}', gh_sha):
+        return gh_sha
+    return '0' * 40
+
+
 def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report_delivery=False):
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
@@ -1840,6 +1859,9 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     listing_pages = listing_page_paths(listing_registry)
     assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages, \
         'unexpected or missing build output'
+    deploy_commit = (root / 'deploy-commit.txt').read_text(encoding='utf-8')
+    assert re.fullmatch(r'[0-9a-f]{40}\n', deploy_commit), 'invalid deploy-commit.txt'
+    assert deploy_commit == expected_deploy_commit() + '\n', 'deploy-commit.txt does not match built commit'
     docs = {name: (root / name).read_text() for name in discovery}
     parsed = {name: Page(html) for name, html in docs.items()}
     check_discovery(root, parsed)
@@ -3241,7 +3263,7 @@ def main():
     subprocess.run(['node', '--test', 'showcase/tests/render.test.mjs'], cwd=ROOT, check=True)
     output = ROOT / 'dist'
     check_site(output, report_delivery=True)
-    for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, SHOWCASE_PAGE} - DISCOVERY_FILES:
+    for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, DEPLOY_COMMIT, SHOWCASE_PAGE} - DISCOVERY_FILES:
         source = APP_VENDOR[name][0] if name in APP_VENDOR else name
         assert (ROOT / source).read_bytes() == (output / name).read_bytes(), f'export differs: {name}'
     showcase = (ROOT / SHOWCASE_PAGE).read_text()
