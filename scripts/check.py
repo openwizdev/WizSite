@@ -519,6 +519,10 @@ def blank_strings(value):
     return value
 
 
+def banned_listing_text(registry):
+    return tuple(string for string in font_chars.listing_text(registry) if any(word in string.lower() for word in BANNED_COPY))
+
+
 def without_listing_copy(path, text, registry):
     if path == font_chars.MARKET_REGISTRY:
         try:
@@ -528,7 +532,7 @@ def without_listing_copy(path, text, registry):
             return text
         return path + '\n' + json.dumps(data, ensure_ascii=False)
     if path in LISTING_MIRRORS or LISTING_PAGE.fullmatch(path):
-        forms = {form for string in font_chars.listing_text(registry)
+        forms = {form for string in banned_listing_text(registry)
                  for form in (string, listing_html(string), listing_wrapped(string), listing_markdown(string),
                               json.dumps(string)[1:-1], json.dumps(string, ensure_ascii=False)[1:-1])}
         return font_chars.without_listing_text(text, sorted(forms, key=lambda form: (-len(form), form)))
@@ -2090,7 +2094,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         reader = Text(html)
         assert not any(re.search(r'\b(?:Openwiz|openWiz|Open Wiz|OPENWIZ)\b', text)
                        for text in [reader.joined(), reader.spaced(), *reader.shown]), f'OpenWiz spelling in {name}'
-    listing_copy = font_chars.listing_text(listing_registry)
+    listing_copy = banned_listing_text(listing_registry)
     for path in pages:
         rel = path.relative_to(root).as_posix()
         reader = Text(docs[rel])

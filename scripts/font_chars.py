@@ -128,6 +128,10 @@ def listing_text(registry):
     return tuple(sorted({s for s in extract_json_strings(listings) if s}, key=lambda s: (-len(s), s)))
 
 
+def unsubset_listing_text(registry):
+    return tuple(s for s in listing_text(registry) if any(ord(ch) not in SUBSET_CODEPOINTS for ch in s))
+
+
 def without_listing_text(text, strings):
     for string in strings:
         text = text.replace(string, '\n')
@@ -190,7 +194,7 @@ def scan_built(dist_root, src_root=ROOT):
         path = dist_root / rel
         if path.exists():
             html = path.read_text('utf-8')
-            text = market_page_text(html, listing_text(src_root / MARKET_REGISTRY)) if rel == MARKET_PAGE else extract_html_text(html)
+            text = market_page_text(html, unsubset_listing_text(src_root / MARKET_REGISTRY)) if rel == MARKET_PAGE else extract_html_text(html)
             _collect_chars(chars, text, f'dist/{rel}')
     for path in sorted(dist_root.rglob('*.css')):
         rel = path.relative_to(dist_root).as_posix()
