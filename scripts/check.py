@@ -1357,21 +1357,53 @@ def check_market_refs(root, path, page, pages, market):
         check_ref(root, path, ref, pages, page.favicons)
 
 
-MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a'}
-MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-kind', 'data-status', 'data-stage'}
+MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a', 'button', 'time', 'wbr'}
+MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 'data-kind', 'data-status', 'data-stage', 'data-category', 'data-rank', 'data-contract', 'data-order'}
+MARKET_TAG_ATTRS = {
+    'a': {'href', 'rel', 'data-count'},
+    'button': {'type', 'data-wiz-copy', 'aria-describedby'},
+    'p': {'role', 'aria-live'},
+    'time': {'datetime'},
+}
+INSTALL_LINE_ID = re.compile(r'^install-line-[a-z0-9-]{2,40}$')
+INSTALL_STATUS_ID = re.compile(r'^install-status-[a-z0-9-]{2,40}$')
 
 
 class MarketMarkup(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.code_ids = set()
+        self.status_ids = set()
+        self.copy_buttons = []
+
     def handle_starttag(self, tag, attrs):
-        allowed = MARKET_ATTRS | ({'href', 'rel', 'data-count'} if tag == 'a' else set())
+        allowed = MARKET_ATTRS | MARKET_TAG_ATTRS.get(tag, set())
         assert tag in MARKET_TAGS and all(name in allowed for name, _ in attrs), 'unexpected markup in the generated Market section'
         fields = dict(attrs)
         assert fields.get('rel', 'noreferrer') == 'noreferrer', 'unexpected markup in the generated Market section'
         assert 'data-count' not in fields or fields['data-count'] in ('github', 'x'), 'unexpected markup in the generated Market section'
+        if tag == 'time':
+            assert re.fullmatch(r'\d{4}-\d{2}-\d{2}', fields.get('datetime', '')), 'unexpected markup in the generated Market section'
+        if tag == 'p' and ('role' in fields or 'aria-live' in fields):
+            assert fields.get('role') == 'status' and fields.get('aria-live') == 'polite', 'unexpected markup in the generated Market section'
+            if fields.get('id'):
+                self.status_ids.add(fields['id'])
+        if tag == 'code' and fields.get('id'):
+            self.code_ids.add(fields['id'])
+        if tag == 'button':
+            target = fields.get('data-wiz-copy', '')
+            described = fields.get('aria-describedby', '')
+            assert fields.get('type') == 'button' and INSTALL_LINE_ID.fullmatch(target) and INSTALL_STATUS_ID.fullmatch(described), \
+                'unexpected markup in the generated Market section'
+            self.copy_buttons.append((target, described))
 
 
 def check_market_markup(section):
-    MarketMarkup(convert_charrefs=True).feed(section)
+    parser = MarketMarkup()
+    parser.feed(section)
+    parser.close()
+    for target, described in parser.copy_buttons:
+        assert target in parser.code_ids and described in parser.status_ids, 'broken clipboard button association in the generated Market section'
 
 
 def split_market(built):
@@ -1921,6 +1953,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     for path, page in pages.items():
         if path == root / MARKET_PAGE:
             fixed, section = (Page(part) for part in split_market(path.read_text()))
+            assert fixed.scripts == [f'/{names["site.js"]}', f'/{names["market/copy.js"]}'], \
+                'market/index.html must load only site.js and market/copy.js'
             market = market_urls(registry)
             assert not section.books, f'a booking link outside the team page: {path.name}'
             for count, href in ((section.x_links, X_ACCOUNT), (section.cloudroom_links, CLOUDROOM_LINK), (section.report_links, REPORT_LINK), *[(n, u) for u, n in section.install_links.items()]):

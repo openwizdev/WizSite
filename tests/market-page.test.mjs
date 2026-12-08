@@ -140,6 +140,7 @@ test('browser renders v3 cards in WizMarket rank order with honest statuses, met
     const categoriesPresent = ['verified-pinned', 'experimental-skill', 'quiet-queue'].map(id => byId[id]?.dataset.category ?? null);
     const cardData = id => {
       const el = byId[id];
+      el.scrollIntoView({ block: 'center' });
       const copyBtn = el.querySelector('button[data-wiz-copy]');
       const line = copyBtn ? document.getElementById(copyBtn.dataset.wizCopy)?.textContent : null;
       const primaryLink = el.querySelector('.market-links a');

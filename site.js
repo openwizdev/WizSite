@@ -895,6 +895,9 @@ function browseMarket() {
   const container = root.querySelector('.market-cards');
   if (!container) return;
   const cards = [...container.children];
+  const orderOf = new Map(cards.map((card, index) => [card, index]));
+  const preserveRank = container.dataset.order === 'rank';
+  let userSorted = false;
   const search = tools.querySelector('#market-q');
   const live = tools.querySelector('.market-live');
   const clear = tools.querySelector('#market-clear-tag');
@@ -903,6 +906,7 @@ function browseMarket() {
   const sortMode = () => tools.querySelector('input[name="market-sort"]:checked')?.id ?? 'market-sort-name';
   const nameOf = card => card.querySelector('h3')?.textContent ?? '';
   const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' });
+  const byOrder = (a, b) => orderOf.get(a) - orderOf.get(b);
 
   const apply = () => {
     const query = search.value.trim().toLowerCase();
@@ -924,11 +928,13 @@ function browseMarket() {
       if (mode === 'market-sort-verified') {
         const delta = Number(Boolean(b.querySelector('[data-status="verified"]'))) - Number(Boolean(a.querySelector('[data-status="verified"]')));
         if (delta) return delta;
+        return preserveRank ? byOrder(a, b) : byName(a, b);
       } else if (mode === 'market-sort-kind') {
         const delta = (rank[a.dataset.kind] ?? 9) - (rank[b.dataset.kind] ?? 9);
         if (delta) return delta;
+        return preserveRank ? byOrder(a, b) : byName(a, b);
       }
-      return byName(a, b);
+      return preserveRank && !userSorted ? byOrder(a, b) : byName(a, b);
     });
     if (sorted.some((card, index) => card !== container.children[index])) container.append(...sorted);
     const filtering = Boolean(query || tag || selected !== 'all' || onlyVerified);
@@ -940,7 +946,10 @@ function browseMarket() {
   };
 
   search.addEventListener('input', apply);
-  tools.addEventListener('change', apply);
+  tools.addEventListener('change', event => {
+    if (event.target?.name === 'market-sort') userSorted = true;
+    apply();
+  });
   clear.addEventListener('click', () => {
     tag = '';
     if (location.hash.startsWith('#tag-')) history.replaceState(null, '', location.pathname + location.search);
