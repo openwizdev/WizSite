@@ -488,6 +488,10 @@ BANNED_COPY = ('play' 'book',)
 LISTING_PAGE = re.compile(r'dist/market/[^/]+/index\.html')
 LISTING_MIRRORS = ('dist/market/index.html', 'dist/market.md', 'dist/llms-full.txt', 'dist/ask-index.json')
 LISTING_RUN = re.compile(r'[^\s-]+')
+LISTING_SPACE = re.compile('[\t\n\v\f\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+')
+LISTING_TAG = re.compile(r'[a-z0-9-]+')
+LISTING_SOURCE = re.compile(r'([^@]+@[0-9a-f]{12})[0-9a-f]{28}')
+LISTING_URL = re.compile(r'(https://[^/?#]+)(.*)')
 
 
 def listing_html(text):
@@ -506,7 +510,24 @@ def listing_wrapped(text):
 
 
 def listing_markdown(text):
-    return re.sub(r'[\\`*_\[\]<>]', lambda m: '\\' + m[0], re.sub(r'\s+', ' ', text))
+    return re.sub(r'[\\`*_\[\]<>]', lambda m: '\\' + m[0], text)
+
+
+def listing_renders(string):
+    # Each text a renderer derives from one listing string before escaping it: JavaScript's squash and trim
+    # (ask-index.mjs, mirrors.mjs), a tag as a label (market.mjs kindWord, listing-pages.mjs categoryLabel),
+    # a skill source at 12 hex (market.mjs status) and a link target as mirrors.mjs writes it.
+    renders = {string, LISTING_SPACE.sub(' ', string).strip(' ')}
+    if LISTING_TAG.fullmatch(string):
+        spaced = string.replace('-', ' ')
+        renders |= {string[:1].upper() + string[1:], spaced[:1].upper() + spaced[1:]}
+    source = LISTING_SOURCE.fullmatch(string)
+    if source:
+        renders.add(source[1])
+    url = LISTING_URL.fullmatch(string)
+    if url:
+        renders.add(url[1].lower() + url[2].replace('(', '%28').replace(')', '%29'))
+    return {render for render in renders if any(word in render.lower() for word in BANNED_COPY)}
 
 
 def blank_strings(value):
@@ -523,18 +544,32 @@ def banned_listing_text(registry):
     return tuple(string for string in font_chars.listing_text(registry) if any(word in string.lower() for word in BANNED_COPY))
 
 
+def rendered_listing_text(registry):
+    renders = {render for string in banned_listing_text(registry) for render in listing_renders(string)}
+    return tuple(sorted(renders, key=lambda render: (-len(render), render)))
+
+
+def rendered_copy_banned(reader, listing_copy=()):
+    readings = [reader.joined(), reader.spaced()] + reader.attrs
+    return any(word in re.sub(r'\s+', ' ', font_chars.without_listing_text(reading, listing_copy)).lower()
+               for reading in readings for word in BANNED_COPY)
+
+
 def without_listing_copy(path, text, registry):
     if path == font_chars.MARKET_REGISTRY:
         try:
             data = json.loads(text.partition('\n')[2])
-            data['listings'] = blank_strings(data['listings'])
+            listings = data['listings']
         except (ValueError, KeyError, TypeError):
             return text
+        if not isinstance(listings, list):
+            return text
+        data['listings'] = blank_strings(listings)
         return path + '\n' + json.dumps(data, ensure_ascii=False)
     if path in LISTING_MIRRORS or LISTING_PAGE.fullmatch(path):
-        forms = {form for string in banned_listing_text(registry)
-                 for form in (string, listing_html(string), listing_wrapped(string), listing_markdown(string),
-                              json.dumps(string)[1:-1], json.dumps(string, ensure_ascii=False)[1:-1])}
+        forms = {form for render in rendered_listing_text(registry)
+                 for form in (render, listing_html(render), listing_wrapped(render), listing_markdown(render),
+                              json.dumps(render)[1:-1], json.dumps(render, ensure_ascii=False)[1:-1])}
         return font_chars.without_listing_text(text, sorted(forms, key=lambda form: (-len(form), form)))
     return text
 
@@ -2094,15 +2129,14 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         reader = Text(html)
         assert not any(re.search(r'\b(?:Openwiz|openWiz|Open Wiz|OPENWIZ)\b', text)
                        for text in [reader.joined(), reader.spaced(), *reader.shown]), f'OpenWiz spelling in {name}'
-    listing_copy = banned_listing_text(listing_registry)
+    listing_copy = rendered_listing_text(listing_registry)
     for path in pages:
         rel = path.relative_to(root).as_posix()
         reader = Text(docs[rel])
+        assert not rendered_copy_banned(reader, listing_copy if rel == MARKET_PAGE else ()), f'banned word rendered in {path.name}'
         readings = [reader.joined(), reader.spaced()] + reader.attrs
         for reading in readings:
             low = re.sub(r'\s+', ' ', reading).lower()
-            copy = font_chars.without_listing_text(reading, listing_copy) if rel == MARKET_PAGE else reading
-            assert not any(word in re.sub(r'\s+', ' ', copy).lower() for word in BANNED_COPY), f'banned word rendered in {path.name}'
             for text in ('illustration, not live data', 'building in public'):
                 assert text not in low, f'cut copy is back in {path.name}: {text}'
     hero = re.search(r'<section class="product-hero[\s\S]*?(?=<section class="agent-row)', landing)
