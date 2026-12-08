@@ -1,0 +1,134 @@
+{
+  "fixture": "openwiz.hero-feed.v1",
+  "case": "live",
+  "now": "2000-02-29T13:00:00Z",
+  "note": "Both searches answer in full; two requests qualify, newest merge first. A request closed by two merged pull requests uses the newest merge, a repeated result counts once, and the title is text, never markup.",
+  "cache": null,
+  "showcase": {
+    "schema": "openwiz.showcase.v1",
+    "read_at": "2000-02-29T12:34:56Z",
+    "prs_merged_total": 21,
+    "prs_merged_7d": 3,
+    "drivers_verified": 5,
+    "agents_running": 0
+  },
+  "requests": {
+    "status": 200,
+    "headers": {
+      "x-ratelimit-remaining": "8"
+    },
+    "body": {
+      "total_count": 2,
+      "incomplete_results": false,
+      "items": [
+        {
+          "number": 9001,
+          "title": "Show the sample configuration",
+          "html_url": "https://github.com/openwizdev/OpenWiz/issues/9001",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        },
+        {
+          "number": 9002,
+          "title": "Explain the <b>retry</b> flag",
+          "html_url": "https://github.com/openwizdev/WizSkills/issues/9002",
+          "repository_url": "https://api.github.com/repos/openwizdev/WizSkills",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "pulls": {
+    "status": 200,
+    "headers": {
+      "x-ratelimit-remaining": "8"
+    },
+    "body": {
+      "total_count": 4,
+      "incomplete_results": false,
+      "items": [
+        {
+          "number": 9101,
+          "title": "Synthetic pull request 9101",
+          "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
+          "repository_url": "https://api.github.com/repos/openwizdev/WizSite",
+          "body": "Closes openwizdev/OpenWiz#9001\n\nRequested by @example-requester",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
+            "merged_at": "2000-02-29T12:00:00Z"
+          }
+        },
+        {
+          "number": 9100,
+          "title": "Synthetic pull request 9100",
+          "html_url": "https://github.com/openwizdev/OpenWiz/pull/9100",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "body": "Fixes #9001\n\nRequested by @older-example",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/OpenWiz/pull/9100",
+            "merged_at": "2000-02-29T11:00:00Z"
+          }
+        },
+        {
+          "number": 9102,
+          "title": "Synthetic pull request 9102",
+          "html_url": "https://github.com/openwizdev/WizSkills/pull/9102",
+          "repository_url": "https://api.github.com/repos/openwizdev/WizSkills",
+          "body": "Closes #9002\r\nRequested by @another-example",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/WizSkills/pull/9102",
+            "merged_at": "2000-02-29T12:30:00Z"
+          }
+        },
+        {
+          "number": 9102,
+          "title": "Synthetic pull request 9102",
+          "html_url": "https://github.com/openwizdev/WizSkills/pull/9102",
+          "repository_url": "https://api.github.com/repos/openwizdev/WizSkills",
+          "body": "Closes #9002\r\nRequested by @another-example",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/WizSkills/pull/9102",
+            "merged_at": "2000-02-29T12:30:00Z"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "state": "live",
+    "items": [
+      {
+        "request_url": "https://github.com/openwizdev/WizSkills/issues/9002",
+        "request_title": "Explain the <b>retry</b> flag",
+        "requested_by": "another-example",
+        "pull_request_url": "https://github.com/openwizdev/WizSkills/pull/9102",
+        "merged_at": "2000-02-29T12:30:00Z"
+      },
+      {
+        "request_url": "https://github.com/openwizdev/OpenWiz/issues/9001",
+        "request_title": "Show the sample configuration",
+        "requested_by": "example-requester",
+        "pull_request_url": "https://github.com/openwizdev/WizSite/pull/9101",
+        "merged_at": "2000-02-29T12:00:00Z"
+      }
+    ],
+    "counters": {
+      "prs_merged_total": 21,
+      "prs_merged_7d": 3,
+      "requests_merged": "unavailable"
+    },
+    "cache": "written"
+  }
+}

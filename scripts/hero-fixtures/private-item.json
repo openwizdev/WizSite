@@ -1,0 +1,201 @@
+{
+  "fixture": "openwiz.hero-feed.v1",
+  "case": "private-item",
+  "now": "2000-02-29T13:00:00Z",
+  "note": "Only the public request qualifies: a private intake repository, a pull request with no credit line, an unmerged pull request, a request closed as not planned and an unlabelled issue are all dropped.",
+  "cache": null,
+  "showcase": {
+    "schema": "openwiz.showcase.v1",
+    "read_at": "2000-02-29T12:34:56Z",
+    "prs_merged_total": 21,
+    "prs_merged_7d": 3,
+    "drivers_verified": 5,
+    "agents_running": 0
+  },
+  "requests": {
+    "status": 200,
+    "headers": {
+      "x-ratelimit-remaining": "8"
+    },
+    "body": {
+      "total_count": 6,
+      "incomplete_results": false,
+      "items": [
+        {
+          "number": 9001,
+          "title": "Show the sample configuration",
+          "html_url": "https://github.com/openwizdev/OpenWiz/issues/9001",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        },
+        {
+          "number": 7,
+          "title": "Private request title (synthetic)",
+          "html_url": "https://github.com/openwizdev/example-private-intake/issues/7",
+          "repository_url": "https://api.github.com/repos/openwizdev/example-private-intake",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        },
+        {
+          "number": 9003,
+          "title": "No credit line",
+          "html_url": "https://github.com/openwizdev/OpenWiz/issues/9003",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        },
+        {
+          "number": 9004,
+          "title": "Not merged",
+          "html_url": "https://github.com/openwizdev/OpenWiz/issues/9004",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        },
+        {
+          "number": 9005,
+          "title": "Closed as not planned",
+          "html_url": "https://github.com/openwizdev/OpenWiz/issues/9005",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "state": "closed",
+          "state_reason": "not_planned",
+          "labels": [
+            {
+              "name": "subscriber-request"
+            }
+          ]
+        },
+        {
+          "number": 9006,
+          "title": "No label",
+          "html_url": "https://github.com/openwizdev/OpenWiz/issues/9006",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "state": "closed",
+          "state_reason": "completed",
+          "labels": [
+            {
+              "name": "bug"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "pulls": {
+    "status": 200,
+    "headers": {
+      "x-ratelimit-remaining": "8"
+    },
+    "body": {
+      "total_count": 6,
+      "incomplete_results": false,
+      "items": [
+        {
+          "number": 9101,
+          "title": "Synthetic pull request 9101",
+          "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
+          "repository_url": "https://api.github.com/repos/openwizdev/WizSite",
+          "body": "Closes openwizdev/OpenWiz#9001\n\nRequested by @example-requester",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
+            "merged_at": "2000-02-29T12:00:00Z"
+          }
+        },
+        {
+          "number": 8,
+          "title": "Synthetic pull request 8",
+          "html_url": "https://github.com/openwizdev/example-private-intake/pull/8",
+          "repository_url": "https://api.github.com/repos/openwizdev/example-private-intake",
+          "body": "Closes #7\n\nRequested by @private-example",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/example-private-intake/pull/8",
+            "merged_at": "2000-02-29T12:40:00Z"
+          }
+        },
+        {
+          "number": 9103,
+          "title": "Synthetic pull request 9103",
+          "html_url": "https://github.com/openwizdev/OpenWiz/pull/9103",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "body": "Closes #9003",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/OpenWiz/pull/9103",
+            "merged_at": "2000-02-29T12:41:00Z"
+          }
+        },
+        {
+          "number": 9104,
+          "title": "Synthetic pull request 9104",
+          "html_url": "https://github.com/openwizdev/OpenWiz/pull/9104",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "body": "Closes #9004\n\nRequested by @example-requester",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/OpenWiz/pull/9104",
+            "merged_at": null
+          }
+        },
+        {
+          "number": 9105,
+          "title": "Synthetic pull request 9105",
+          "html_url": "https://github.com/openwizdev/OpenWiz/pull/9105",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "body": "Closes #9005\n\nRequested by @example-requester",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/OpenWiz/pull/9105",
+            "merged_at": "2000-02-29T12:42:00Z"
+          }
+        },
+        {
+          "number": 9106,
+          "title": "Synthetic pull request 9106",
+          "html_url": "https://github.com/openwizdev/OpenWiz/pull/9106",
+          "repository_url": "https://api.github.com/repos/openwizdev/OpenWiz",
+          "body": "Closes #9006\n\nRequested by @example-requester",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/OpenWiz/pull/9106",
+            "merged_at": "2000-02-29T12:43:00Z"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "state": "live",
+    "items": [
+      {
+        "request_url": "https://github.com/openwizdev/OpenWiz/issues/9001",
+        "request_title": "Show the sample configuration",
+        "requested_by": "example-requester",
+        "pull_request_url": "https://github.com/openwizdev/WizSite/pull/9101",
+        "merged_at": "2000-02-29T12:00:00Z"
+      }
+    ],
+    "counters": {
+      "prs_merged_total": 21,
+      "prs_merged_7d": 3,
+      "requests_merged": "unavailable"
+    },
+    "cache": "written"
+  }
+}
