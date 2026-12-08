@@ -1735,6 +1735,22 @@ def check_discovery(root, pages):
     ) and f'{SITE_URL}SKILL.md' in brief and f'[{GUIDE_H1}]({SITE_URL}guides/run-many-coding-agents/)' in brief.split('\n## Docs\n')[-1].split('\n## ')[0], \
         'invalid llms.txt'
     assert skill.startswith('---\nname: install-openwiz\n'), 'invalid SKILL.md'
+    install_skill = re.search(
+        r'^- \[Install skill\]\(https://github\.com/openwizdev/WizSkills/blob/([^/)\s]+)/skills/install/SKILL\.md\)',
+        brief, re.M)
+    assert install_skill, 'llms.txt must link the install skill'
+    handoffs = re.findall(
+        r'https://(?:github\.com/openwizdev/WizSkills/blob|raw\.githubusercontent\.com/openwizdev/WizSkills)'
+        r'/([^/)\s]+)/skills/install/SKILL\.md', skill)
+    assert len(handoffs) == 2 and set(handoffs) == {install_skill[1]} and f'WizSkills {install_skill[1]}:' in skill, \
+        f'SKILL.md must hand off to the install skill llms.txt links (WizSkills {install_skill[1]})'
+    install_guide = re.search(
+        r'^- \[Install guide\]\((https://github\.com/openwizdev/OpenWiz/blob/[^/)\s]+/docs/install\.md)\)', brief, re.M)
+    release = re.search(r'^- \[Release ([0-9]+\.[0-9]+\.[0-9]+)\]', brief, re.M)
+    assert install_guide and release, 'llms.txt must link the install guide and the release'
+    assert re.findall(r'https://github\.com/openwizdev/OpenWiz/blob/\S+', skill) == [install_guide[1]] \
+        and re.findall(r'\bOpenWiz ([0-9]+\.[0-9]+\.[0-9]+)', skill) == [release[1]], \
+        f'SKILL.md must name the release and install guide llms.txt links (OpenWiz {release[1]})'
     urls = [urljoin(SITE_URL, entry['path']) for entry in registry.values() if entry['indexable']]
     check_mirrors(root, pages, urls, brief, full)
     check_changelog_feed(root, pages['changelog/index.html'])
