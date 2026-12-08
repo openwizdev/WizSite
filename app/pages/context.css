@@ -1,0 +1,33 @@
+.context { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--em-gap); max-width: 1100px; }
+.context-in { display: grid; gap: 10px; }
+.context-paste { width: 100%; box-sizing: border-box; min-height: 96px; resize: vertical; padding: 12px 14px; border: 1px solid var(--em-line);
+  border-radius: var(--em-radius-sm); background: var(--em-card); color: var(--em-text); font: 400 14px var(--em-mono); }
+.context-in .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
+.context-file { position: relative; overflow: hidden; }
+.context-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.context-out { display: grid; gap: var(--em-gap); min-width: 0; }
+.context-out h2 { margin: 8px 0 0; font-size: 20px; }
+.context-read { margin: 0; color: var(--em-text-2); }
+.context-agents, .context-recs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.context-agent, .context-rec { min-width: 0; overflow-wrap: anywhere; }
+.context-total { color: var(--em-text); font-weight: 600; }
+.context-bar { margin: 12px 0 8px; height: 12px; }
+.context-bar .k-skill, .context-key .k-skill .swatch { background: var(--em-building); }
+.context-bar .k-instruction-file, .context-key .k-instruction-file .swatch { background: var(--em-review); }
+.context-bar .k-tool-server, .context-key .k-tool-server .swatch { background: var(--em-ready); }
+.context-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--em-muted); }
+.context-key .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.context-items { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.context-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 6px 0; border-top: 1px solid var(--em-line); font-size: 15px; }
+.context-item .what { color: var(--em-text-2); }
+.context-item .what b { color: var(--em-text); font-weight: 600; }
+.context-item .tokens { font: 400 14px var(--em-mono); color: var(--em-text); text-align: right; }
+.context-item .uses { grid-column: 1 / -1; font-size: 14px; color: var(--em-muted); }
+.context-item .is-unknown { color: var(--em-unknown); }
+.context-item.on-demand { opacity: .8; }
+.context-line { font: 400 14px var(--em-mono); overflow-wrap: anywhere; }
+.context-rec .handoff, .context-rec .context-cant { margin-top: 10px; }
+@media (max-width: 560px) {
+  .context-item { grid-template-columns: minmax(0, 1fr); }
+  .context-item .tokens { text-align: left; }
+}

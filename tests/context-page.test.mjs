@@ -132,7 +132,7 @@ async function launch() {
 
 // The panel at its seam: the app's own ui.js and ember.css with context.js and context.css, served from the tree,
 // every request logged and anything else refused.
-const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="/app/ember.css"><link rel="stylesheet" href="/app/pages/context.css">
 <script src="/app/ui.js" defer></script><script src="/app/pages/context.js" defer></script><script src="/__context-panel/start.js" defer></script>
 </head><body><main><h1>Context</h1><div class="page-body"></div></main></body></html>`;
@@ -226,6 +226,7 @@ describe('the Context panel in a browser', () => {
         if (a.status === 'not-installed') { assert.match(card, /Not installed on this computer\./); continue; }
         const plus = a.totals.unknown_items ? `, plus ${a.totals.unknown_items} item${a.totals.unknown_items === 1 ? '' : 's'} of unknown size` : '';
         assert.ok(card.includes(`about ${a.totals.known_tokens} tokens load before you type${plus}`), `${a.agent} total: ${card}`);
+        assert.ok(!/: about 0\b/.test(card), `a kind of unknown size reads as about 0: ${card}`);
         const rows = await page.run(`[...document.querySelectorAll('.context-agent.${a.agent} .context-item')].map(r => r.innerText.replace(/\\s+/g, ' '))`);
         assert.equal(rows.length, a.items.length);
         a.items.forEach((item, i) => {
