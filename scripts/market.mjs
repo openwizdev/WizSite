@@ -25,8 +25,9 @@ const PIN_FIELDS = ['driver', 'version', 'repository', 'commit', 'asset_url', 's
 const KEY_HOST_FIELDS = ['origin', 'variable', 'keychain'];
 const COUNT_FIELDS = ['installs', 'checks_passed', 'checks_failed', 'factories', 'updated'];
 const REFERRAL_FIELDS = ['label', 'url', 'vendor'];
+const FEATURED = 'featured';
 const SCHEMA_KEYS = new Set(['commit', 'contract', 'listings', 'id', ...Object.keys(FIELDS), 'label', 'receipt', 'skill', 'path', 'date', 'source', 'check',
-  ...PACKAGE_FIELDS, ...V3_FIELDS, ...PIN_FIELDS, ...KEY_HOST_FIELDS, ...COUNT_FIELDS, ...REFERRAL_FIELDS]);
+  ...PACKAGE_FIELDS, ...V3_FIELDS, ...PIN_FIELDS, ...KEY_HOST_FIELDS, ...COUNT_FIELDS, ...REFERRAL_FIELDS, FEATURED]);
 export const PRIVATE_SOURCE = [
   ['a token', String.raw`\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|npm_[A-Za-z0-9]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.)`],
   ['a token', String.raw`-----BEGIN [A-Z ]*PRIVATE KEY-----|[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@`],
@@ -246,7 +247,7 @@ function checkListing(listing, commit, where) {
   const versioned = 'contract' in listing;
   const v3 = listing.contract === 'listing.v3';
   if (versioned && !v3 && listing.contract !== 'listing.v2') fail(where, 'contract is not a supported listing version');
-  exactKeys(listing, ['id', ...Object.keys(FIELDS), ...(versioned ? ['contract', ...PACKAGE_FIELDS] : []), ...(v3 ? V3_FIELDS : [])], where);
+  exactKeys(listing, ['id', FEATURED, ...Object.keys(FIELDS), ...(versioned ? ['contract', ...PACKAGE_FIELDS] : []), ...(v3 ? V3_FIELDS : [])], where);
   for (const [field, required] of Object.entries(FIELDS)) if (required && !(field in listing)) fail(where, `missing ${field}`);
   if (typeof listing.id !== 'string' || !ID.test(listing.id)) fail(where, 'id is not 2 to 40 lowercase letters, digits or hyphens');
   where = `listing ${listing.id}`;
@@ -271,6 +272,7 @@ function checkListing(listing, commit, where) {
   if (listing.stage === 'being-built' && !listing.links) fail(where, 'being-built without its work link');
   const allowed = v3 ? Object.keys(STATUS_LABELS) : ['listed', 'verified'];
   if (!allowed.includes(listing.status)) fail(`${where}.status`, 'invalid status');
+  if (FEATURED in listing && !(Number.isInteger(listing.featured) && listing.featured >= 1)) fail(where, 'featured is not a positive integer');
   if (v3) checkV3(listing, where);
   if (versioned) checkPackage(listing, v3 ? [listing.category] : listing.tags, where);
   checkProof(listing, commit, where);
@@ -310,8 +312,13 @@ export function validate(index) {
   if (typeof index.commit !== 'string' || !HEX40.test(index.commit)) fail('the index', 'commit is not 40 lowercase hex');
   if (!Array.isArray(index.listings)) fail('the index', 'listings is not a list');
   const ranks = new Set();
+  const orders = new Map();
   index.listings.forEach((listing, i) => {
     checkListing(listing, index.commit, `listing ${i + 1}`);
+    if (FEATURED in listing) {
+      if (orders.has(listing.featured)) fail(`listing ${listing.id}`, `featured order ${listing.featured} is already used by ${orders.get(listing.featured)}`);
+      orders.set(listing.featured, listing.id);
+    }
     if (i && !(index.listings[i - 1].id < listing.id)) fail(`listing ${listing.id}`, 'listings are not sorted by id, each once');
     if (listing.rank !== undefined) {
       const position = `${listing.category}:${listing.rank}`;
@@ -371,13 +378,14 @@ function stage(listing) {
   return `<p class="market-stage" data-stage="being-built">Being built: ${link(work.url, work.label)}</p>`;
 }
 
-function card(listing) {
+function card(listing, prefix = 'listing') {
+  const name = prefix === 'listing' ? `name-${listing.id}` : `${prefix}name-${listing.id}`;
   const tags = listing.tags.map(tag => `<li>${link(`#tag-${tag}`, tag)}</li>`).join('');
   const extra = (listing.links ?? []).slice(listing.stage === 'being-built' ? 1 : 0);
-  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" aria-labelledby="name-${listing.id}">`
+  return `<article class="market-card" id="${prefix}-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" aria-labelledby="${name}">`
     + '<div class="market-card-top">'
     + `<p class="market-kicker">${esc(kindWord(listing))}</p>`
-    + `<h3 id="name-${listing.id}">${esc(listing.name)}</h3>`
+    + `<h3 id="${name}">${esc(listing.name)}</h3>`
     + '</div>'
     + `<p class="market-summary">${esc(listing.summary)}</p>`
     + `<div class="market-flags">${status(listing)}${stage(listing)}</div>`
@@ -399,6 +407,8 @@ export function inMarketRankOrder(listings) {
   const order = new Map([...ranked].map(([category, group]) => [category, group.sort((a, b) => a.rank - b.rank).values()]));
   return listings.map(listing => listing.rank === undefined ? listing : order.get(listing.category).next().value);
 }
+
+export const featuredOf = index => index.listings.filter(listing => FEATURED in listing).sort((a, b) => a.featured - b.featured);
 
 export function render(index) {
   if (!index.listings.length) {
@@ -428,11 +438,15 @@ export function render(index) {
   const all = `<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>`
     + stats
     + `<p class="market-count">From WizMarket at commit <code>${index.commit.slice(0, 12)}</code>.</p>`
-    + `<div class="market-cards">${listings.map(card).join('')}</div></section>`;
+    + `<div class="market-cards">${listings.map(listing => card(listing)).join('')}</div></section>`;
+  const partners = featuredOf(index);
+  const featured = partners.length
+    ? `<section class="market-featured" aria-labelledby="featured"><h2 id="featured">Featured</h2><div>${partners.map(listing => card(listing, 'featured')).join('')}</div></section>`
+    : '';
   const byTag = `<section class="market-by-tag" aria-labelledby="by-tag"><h2 id="by-tag">By tag</h2>${tags.map(tag => `<section class="market-tag" id="tag-${tag}" aria-labelledby="heading-tag-${tag}"><h3 id="heading-tag-${tag}">${esc(tag)}</h3><ul>`
     + listings.filter(listing => listing.tags.includes(tag)).map(listing => `<li>${link(`#listing-${listing.id}`, listing.name)} <span>${STATUS_LABELS[listing.status]}</span></li>`).join('')
     + '</ul></section>').join('')}</section>`;
-  return all + browse + byTag;
+  return featured + all + browse + byTag;
 }
 
 export function withMarket(page, section) {
