@@ -454,3 +454,49 @@ test('a failed canonical index read preserves the registry and the same sync can
   assert.equal(rendered.code, 0, rendered.stderr);
   assert.ok(hrefs(cards(rendered.html)['verified-pinned']).some(href => href.includes('/blob/' + head + '/receipts/verified-pinned/')));
 });
+
+const featuredGroup = html => main(html).match(/<section class="market-featured"[\s\S]*?<\/section>/)?.[0] ?? '';
+const featuredIds = html => [...featuredGroup(html).matchAll(/<article class="market-card" id="featured-([a-z0-9-]+)"/g)].map(m => m[1]);
+const withFeatured = order => {
+  const index = JSON.parse(fixture('contract-index.json'));
+  for (const listing of index.listings) if (listing.id in order) listing.featured = order[listing.id];
+  return JSON.stringify(index);
+};
+
+test('featured listings are the first group, in their data order, and a partner added to the data joins it', () => {
+  const plain = build(fixture('contract-index.json'));
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.equal(featuredGroup(plain.html), '', 'no featured data, no Featured group');
+
+  const { code, stderr, html, checked } = build(withFeatured({ 'example-tool': 1, 'example-driver': 2 }), checkSite);
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(featuredIds(html), ['example-tool', 'example-driver'], 'the group follows the featured order, not id order');
+  const group = featuredGroup(html);
+  assert.ok(main(html).indexOf(group) < main(html).indexOf('id="all-listings"'), 'Featured comes before every other listing');
+  assert.match(group, /<h2 id="featured">Featured<\/h2>/);
+  const [tool, driver] = group.match(/<article[\s\S]*?<\/article>/g);
+  assert.match(tool, /data-status="listed"/);
+  assert.ok(text(tool).includes('Listed A link, not proven.') && !text(tool).includes('Verified'), 'featuring never upgrades a listed status');
+  assert.match(driver, /data-status="verified"/);
+  assert.ok(hrefs(driver).includes(RECEIPT('example-driver')), 'a featured verified listing keeps its receipt link');
+  assert.deepEqual(Object.keys(cards(html)), Object.keys(CONTRACT_LISTINGS), 'every listing still has its one card in the full list');
+  const all = ids(html);
+  assert.equal(new Set(all).size, all.length, `duplicate ids: ${all.filter((id, i) => all.indexOf(id) !== i)}`);
+  assert.equal(checked.status, 0, `scripts/check.py check_site: ${checked.stderr.trim().split('\n').at(-1)}`);
+
+  const added = build(withFeatured({ 'example-tool': 1, 'example-driver': 2, 'example-harness': 3 }));
+  assert.equal(added.code, 0, added.stderr);
+  assert.deepEqual(featuredIds(added.html), ['example-tool', 'example-driver', 'example-harness'], 'a data-only change adds the partner');
+});
+
+test('a featured order that is not a positive integer, or is used twice, fails the build', async () => {
+  const { parse } = await import('../scripts/market.mjs');
+  for (const bad of [0, -1, 1.5, '1', true, null, [1]]) {
+    assert.throws(() => parse(withFeatured({ 'example-tool': bad })), /listing example-tool: featured is not a positive integer/, `featured: ${JSON.stringify(bad)}`);
+  }
+  assert.throws(() => parse(withFeatured({ 'example-tool': 2, 'example-driver': 2 })), /listing example-tool: featured order 2 is used twice/);
+  const twice = build(withFeatured({ 'example-tool': 2, 'example-driver': 2 }));
+  assert.notEqual(twice.code, 0, 'a repeated featured order fails the build');
+  assert.match(twice.stderr, /featured order 2 is used twice/);
+  assert.equal(parse(withFeatured({ 'example-tool': 7 })).listings.find(row => row.id === 'example-tool').featured, 7, 'a lone positive integer is kept');
+});
