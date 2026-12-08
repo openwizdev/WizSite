@@ -544,6 +544,8 @@ class Checks(unittest.TestCase):
             for path, content in fixture['sitemaps'].items():
                 (root / path).write_text(content)
             (root / 'docs/example.md').write_text('# Example\n')
+            with (root / '_redirects').open('a') as rules:
+                rules.write('/docs/example /docs/example/ 301\n')
             with (root / 'llms.txt').open('a') as brief:
                 brief.write('- [Example — OpenWiz](https://openwiz.dev/docs/example.md): A synthetic docs example.\n')
             with (root / 'llms-full.txt').open('a') as full:
