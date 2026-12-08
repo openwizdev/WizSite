@@ -514,19 +514,19 @@ def listing_markdown(text):
 
 
 def listing_renders(string):
-    # Each text a renderer derives from one listing string before escaping it: JavaScript's squash and trim
-    # (ask-index.mjs, mirrors.mjs), a tag as a label (market.mjs kindWord, listing-pages.mjs categoryLabel),
-    # a skill source at 12 hex (market.mjs status) and a link target as mirrors.mjs writes it.
-    renders = {string, LISTING_SPACE.sub(' ', string).strip(' ')}
+    squashed = LISTING_SPACE.sub(' ', string).strip(' ')
+    renders = {string, squashed}
     if LISTING_TAG.fullmatch(string):
-        spaced = string.replace('-', ' ')
-        renders |= {string[:1].upper() + string[1:], spaced[:1].upper() + spaced[1:]}
-    source = LISTING_SOURCE.fullmatch(string)
-    if source:
-        renders.add(source[1])
-    url = LISTING_URL.fullmatch(string)
-    if url:
-        renders.add(url[1].lower() + url[2].replace('(', '%28').replace(')', '%29'))
+        kind_word = string[:1].upper() + string[1:]
+        category_label = string.replace('-', ' ')[:1].upper() + string.replace('-', ' ')[1:]
+        renders |= {kind_word, category_label}
+    skill_source = LISTING_SOURCE.fullmatch(string)
+    if skill_source:
+        renders.add(skill_source[1])
+    link = LISTING_URL.fullmatch(string)
+    if link:
+        mirror_target = link[1].lower() + link[2].replace('(', '%28').replace(')', '%29')
+        renders.add(mirror_target)
     return {render for render in renders if any(word in render.lower() for word in BANNED_COPY)}
 
 
