@@ -485,6 +485,95 @@ def built_fingerprints(root):
         names[name] = found[0]
     return names
 BANNED_COPY = ('play' 'book',)
+LISTING_PAGE = re.compile(r'dist/market/[^/]+/index\.html')
+LISTING_MIRRORS = ('dist/market/index.html', 'dist/market.md', 'dist/llms-full.txt', 'dist/ask-index.json')
+LISTING_RUN = re.compile(r'[^\s-]+')
+LISTING_SPACE = re.compile('[\t\n\v\f\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+')
+LISTING_TAG = re.compile(r'[a-z0-9-]+')
+LISTING_SOURCE = re.compile(r'([^@]+@[0-9a-f]{12})[0-9a-f]{28}')
+LISTING_URL = re.compile(r'(https://[^/?#]+)(.*)')
+
+
+def listing_html(text):
+    return re.sub(r'[&<>"\']', lambda m: {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m[0]], text)
+
+
+def listing_wrapped(text):
+    out, last = '', 0
+    for match in LISTING_RUN.finditer(text):
+        if len(match[0].encode('utf-16-le')) // 2 < 15:
+            continue
+        chunks = [match[0][i:i + 12] for i in range(0, len(match[0]), 12)]
+        out += listing_html(text[last:match.start()]) + '<wbr>'.join(map(listing_html, chunks))
+        last = match.end()
+    return out + listing_html(text[last:])
+
+
+def listing_markdown(text):
+    return re.sub(r'[\\`*_\[\]<>]', lambda m: '\\' + m[0], text)
+
+
+def listing_renders(string):
+    squashed = LISTING_SPACE.sub(' ', string).strip(' ')
+    renders = {string, squashed}
+    if LISTING_TAG.fullmatch(string):
+        kind_word = string[:1].upper() + string[1:]
+        category_label = string.replace('-', ' ')[:1].upper() + string.replace('-', ' ')[1:]
+        renders |= {kind_word, category_label}
+    skill_source = LISTING_SOURCE.fullmatch(string)
+    if skill_source:
+        renders.add(skill_source[1])
+    link = LISTING_URL.fullmatch(string)
+    if link:
+        mirror_target = link[1].lower() + link[2].replace('(', '%28').replace(')', '%29')
+        renders.add(mirror_target)
+    return {render for render in renders if any(word in render.lower() for word in BANNED_COPY)}
+
+
+def blank_strings(value):
+    if isinstance(value, str):
+        return ''
+    if isinstance(value, list):
+        return [blank_strings(item) for item in value]
+    if isinstance(value, dict):
+        return {key: blank_strings(item) for key, item in value.items()}
+    return value
+
+
+def banned_listing_text(registry):
+    return tuple(string for string in font_chars.listing_text(registry) if any(word in string.lower() for word in BANNED_COPY))
+
+
+def rendered_listing_text(registry):
+    renders = {render for string in banned_listing_text(registry) for render in listing_renders(string)}
+    return tuple(sorted(renders, key=lambda render: (-len(render), render)))
+
+
+def rendered_copy_banned(reader, listing_copy=()):
+    readings = [reader.joined(), reader.spaced()] + reader.attrs
+    return any(word in re.sub(r'\s+', ' ', font_chars.without_listing_text(reading, listing_copy)).lower()
+               for reading in readings for word in BANNED_COPY)
+
+
+def without_listing_copy(path, text, registry):
+    if path == font_chars.MARKET_REGISTRY:
+        try:
+            data = json.loads(text.partition('\n')[2])
+            listings = data['listings']
+        except (ValueError, KeyError, TypeError):
+            return text
+        if not isinstance(listings, list):
+            return text
+        data['listings'] = blank_strings(listings)
+        return path + '\n' + json.dumps(data, ensure_ascii=False)
+    if path in LISTING_MIRRORS or LISTING_PAGE.fullmatch(path):
+        forms = {form for render in rendered_listing_text(registry)
+                 for form in (render, listing_html(render), listing_wrapped(render), listing_markdown(render),
+                              json.dumps(render)[1:-1], json.dumps(render, ensure_ascii=False)[1:-1])}
+        return font_chars.without_listing_text(text, sorted(forms, key=lambda form: (-len(form), form)))
+    return text
+
+
 # PRIVACY: generic private-context markers only; never copy personal literal lists here.
 DENYLIST = ('closedwiz', '/users/', '/home/', 'private/evidence/',
             'docs/grills/', 'thr_', 'cr_sub_')
@@ -1329,7 +1418,7 @@ def check_listing_pages(root, registry, names, targets):
         assert page.scripts == expected_scripts, f'{rel}: unexpected scripts {page.scripts}'
         assert page.gsap == [f'/{names[GSAP]}'] and page.refs.count(f'/{names[GSAP]}') == 1, f'{rel}: missing pinned GSAP data-gsap'
         check_market_refs(root, path, page, targets, market)
-        check_privacy('dist/' + rel, path.read_bytes())
+        check_privacy('dist/' + rel, path.read_bytes(), registry)
         hrefs = {a['href'] for a in page.links if a.get('href')}
         receipt = listing.get('proof', {}).get('receipt')
         if receipt:
@@ -2040,12 +2129,14 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         reader = Text(html)
         assert not any(re.search(r'\b(?:Openwiz|openWiz|Open Wiz|OPENWIZ)\b', text)
                        for text in [reader.joined(), reader.spaced(), *reader.shown]), f'OpenWiz spelling in {name}'
+    listing_copy = rendered_listing_text(listing_registry)
     for path in pages:
-        reader = Text(docs[path.relative_to(root).as_posix()])
+        rel = path.relative_to(root).as_posix()
+        reader = Text(docs[rel])
+        assert not rendered_copy_banned(reader, listing_copy if rel == MARKET_PAGE else ()), f'banned word rendered in {path.name}'
         readings = [reader.joined(), reader.spaced()] + reader.attrs
         for reading in readings:
             low = re.sub(r'\s+', ' ', reading).lower()
-            assert not any(word in low for word in BANNED_COPY), f'banned word rendered in {path.name}'
             for text in ('illustration, not live data', 'building in public'):
                 assert text not in low, f'cut copy is back in {path.name}: {text}'
     hero = re.search(r'<section class="product-hero[\s\S]*?(?=<section class="agent-row)', landing)
@@ -3180,7 +3271,7 @@ def check_art(name, data):
     assert not any(marker.encode() in data.lower() for marker in DENYLIST), f'private marker in {name}'
 
 
-def check_privacy(path, data):
+def check_privacy(path, data, registry=ROOT / font_chars.MARKET_REGISTRY):
     # PRIVACY: font binaries contain author metadata, so the fonts and legal attributions need review.
     # Every other tracked file must be UTF-8. Scan paths too; do not follow symlinks.
     font = path.removeprefix('dist/')
@@ -3204,7 +3295,9 @@ def check_privacy(path, data):
         assert sha256(data).hexdigest() == DRIVER_LOGOS[font][0], f'a drivers logo changed bytes: {path}'
     binary = path.endswith(('.webp', '.avif', '.mp4', '.png', '.ico')) or (font in FONT_HASHES and font.endswith('.woff2'))
     text = path + '\n' + ('' if binary else data.decode('utf-8'))
-    assert not any(word in text.lower() for word in BANNED_COPY), f'banned word in {path}'
+    # PRIVACY: only BANNED_COPY skips third-party market listing text; DENYLIST below still reads every byte.
+    copy = without_listing_copy(path, text, registry)
+    assert not any(word in copy.lower() for word in BANNED_COPY), f'banned word in {path}'
     # PRIVACY: this file may name its denylist. The Ask snapshot may quote the GitHub App
     # guide's one public placeholder home directory. Every other home path still fails.
     if path == 'scripts/check.py':

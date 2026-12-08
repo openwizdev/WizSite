@@ -41,6 +41,9 @@ CSS_FILES = (
     'app/ember.css',
 )
 JS_FILES = ('site.js', 'faq.js')
+MARKET_REGISTRY = 'market/registry.json'
+MARKET_PAGE = 'market/index.html'
+MARKET_SECTION = ('<!-- market:start -->', '<!-- market:end -->')
 
 
 class _TextExtractor(HTMLParser):
@@ -115,6 +118,35 @@ def extract_json_strings(obj):
     return out
 
 
+def listing_text(registry):
+    try:
+        listings = json.loads(Path(registry).read_text('utf-8'))['listings']
+    except (OSError, ValueError, KeyError, TypeError):
+        return ()
+    if not isinstance(listings, list):
+        return ()
+    return tuple(sorted({s for s in extract_json_strings(listings) if s}, key=lambda s: (-len(s), s)))
+
+
+def unsubset_listing_text(registry):
+    return tuple(s for s in listing_text(registry) if any(ord(ch) not in SUBSET_CODEPOINTS for ch in s))
+
+
+def without_listing_text(text, strings):
+    for string in strings:
+        text = text.replace(string, '\n')
+    return text
+
+
+def market_page_text(html, strings):
+    start, end = MARKET_SECTION
+    before, found_start, rest = html.partition(start)
+    section, found_end, after = rest.partition(end)
+    if not (found_start and found_end) or html.count(start) != 1 or html.count(end) != 1:
+        return extract_html_text(html)
+    return extract_html_text(before + after) + '\n' + without_listing_text(extract_html_text(section), strings)
+
+
 def _collect_chars(chars, text, source):
     for ch in text:
         cp = ord(ch)
@@ -151,10 +183,6 @@ def scan_sources(root=ROOT):
             rel = path.relative_to(root).as_posix()
             data = json.loads(path.read_text('utf-8'))
             _collect_chars(chars, ''.join(extract_json_strings(data)), rel)
-    registry = root / 'market/registry.json'
-    if registry.exists():
-        data = json.loads(registry.read_text('utf-8'))
-        _collect_chars(chars, ''.join(extract_json_strings(data)), 'market/registry.json')
     return chars
 
 
@@ -165,7 +193,9 @@ def scan_built(dist_root, src_root=ROOT):
     for rel in HTML_PAGES:
         path = dist_root / rel
         if path.exists():
-            _collect_chars(chars, extract_html_text(path.read_text('utf-8')), f'dist/{rel}')
+            html = path.read_text('utf-8')
+            text = market_page_text(html, unsubset_listing_text(src_root / MARKET_REGISTRY)) if rel == MARKET_PAGE else extract_html_text(html)
+            _collect_chars(chars, text, f'dist/{rel}')
     for path in sorted(dist_root.rglob('*.css')):
         rel = path.relative_to(dist_root).as_posix()
         _collect_chars(chars, extract_css_content(path.read_text('utf-8')), f'dist/{rel}')
@@ -180,10 +210,6 @@ def scan_built(dist_root, src_root=ROOT):
             rel = path.relative_to(src_root).as_posix()
             data = json.loads(path.read_text('utf-8'))
             _collect_chars(chars, ''.join(extract_json_strings(data)), rel)
-    registry = src_root / 'market/registry.json'
-    if registry.exists():
-        data = json.loads(registry.read_text('utf-8'))
-        _collect_chars(chars, ''.join(extract_json_strings(data)), 'market/registry.json')
     return chars
 
 
