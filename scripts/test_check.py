@@ -301,6 +301,14 @@ class Checks(unittest.TestCase):
                 ('faq/index.html', r'"mainEntity":', '?', 'invalid JSON-LD'),
                 ('faq/index.html', r'"text": "The open source kernel', '"text": "A kernel', 'FAQ JSON-LD'),
                 ('sitemaps/pages.xml', r'(<url><loc>https://openwiz\.dev/</loc>.*?</url>)', '', 'sitemap must list'),
+                ('SKILL.md', r'WizSkills/blob/v[0-9.]+/skills/install', 'WizSkills/blob/maint/0.2/skills/install',
+                 'SKILL.md must hand off'),
+                ('SKILL.md', r'openwizdev/WizSkills/v[0-9.]+/skills/install', 'openwizdev/WizSkills/maint/0.2/skills/install',
+                 'SKILL.md must hand off'),
+                ('SKILL.md', r'from WizSkills v[0-9.]+:', 'from WizSkills maint/0.2:', 'SKILL.md must hand off'),
+                ('SKILL.md', r'In OpenWiz [0-9]+\.[0-9]+\.[0-9]+,', 'In OpenWiz 0.1.0,', 'SKILL.md must name the release'),
+                ('SKILL.md', r'OpenWiz/blob/v[0-9.]+/docs/install\.md', 'OpenWiz/blob/main/docs/install.md#openwiz-010',
+                 'SKILL.md must name the release'),
             ]
             for name, pattern, replacement, error in failures:
                 with self.subTest(file=name, error=error):
