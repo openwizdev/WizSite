@@ -16,6 +16,7 @@ To install OpenWiz ([v0.1.1](https://github.com/openwizdev/OpenWiz/releases/tag/
 - [https://openwiz.dev/changelog/](https://openwiz.dev/changelog/) lists public releases.
 - [https://openwiz.dev/market/](https://openwiz.dev/market/) lists what plugs into OpenWiz.
 - [https://openwiz.dev/team/](https://openwiz.dev/team/) books a call.
+- [https://openwiz.dev/help/](https://openwiz.dev/help/) offers free setup help and team calls.
 - [https://openwiz.dev/pricing/](https://openwiz.dev/pricing/) lists Free and three monthly supporter tiers: Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99).
 - [https://openwiz.dev/app/](https://openwiz.dev/app/) is the app. Its pages are You, Queue, Specs, Agents, Canvas and Models. A spec's page draws its ticket graph.
 - [https://openwiz.dev/counters/](https://openwiz.dev/counters/) shows the site's total counts.

@@ -21,6 +21,8 @@ Paste this line into your coding agent:
 
 Your agent verifies the prebuilt release, connects GitHub and installs the skills. You choose whether to start a first fleet after its plan passes the checks. OpenWiz is free. Your model and host charges are your own. [Install guide](docs/install.md) · [Pinned install skill](https://github.com/openwizdev/WizSkills/blob/v0.4.2/skills/install/SKILL.md)
 
+Stuck installing? [Get free 15-minute setup help](https://openwiz.dev/help/). Want it for your team? [Book a call](https://openwiz.dev/help/#team).
+
 ## How it works
 
 <picture>

@@ -7,7 +7,7 @@ import { readRegistry, render as renderMarket, summary as marketSummary, withMar
 import { listingPath, renderListingPage } from './scripts/listing-pages.mjs';
 import { readReach, render as renderReach, summary as reachSummary, withReach } from './scripts/reach.mjs';
 import { readDrivers, withDrivers } from './scripts/drivers.mjs';
-import { aboutPage, crawlerFiles, faqPage, guidePage, withMetadata } from './scripts/discovery.mjs';
+import { aboutPage, crawlerFiles, faqPage, guidePage, helpPage, withMetadata } from './scripts/discovery.mjs';
 import { mirrorPath, toMarkdown } from './scripts/mirrors.mjs';
 import { withCheckout } from './scripts/pricing.mjs';
 import { PAGE as countersPage, readDaily, render as renderCounters, summary as countersSummary, withCounters } from './scripts/counters.mjs';
@@ -73,7 +73,7 @@ const npmHashed = { 'vendor/gsap-3.15.1.min.js': 'node_modules/gsap/dist/gsap.mi
 const npmVendor = { 'app/vendor/dagre-3.1.3.min.js': 'node_modules/@dagrejs/dagre/dist/dagre.min.js', 'app/vendor/dagre-LICENSE.txt': 'node_modules/@dagrejs/dagre/LICENSE' };
 const fonts = ['fonts/Geist-var.woff2', 'fonts/GeistMono-var.woff2'];
 const loader = ['wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'];
-const hashed = ['tokens.css', 'site.css', 'changelog/changelog.css', 'market/market.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
+const hashed = ['tokens.css', 'site.css', 'landing/landing.css', 'drivers/drivers.css', 'changelog/changelog.css', 'market/market.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
 const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/openwiz-lockup.svg', 'brand/og.png'];
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const files = ['_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt'];
@@ -126,7 +126,7 @@ for (const entry of pages) {
   if (page === guidePage || page === faqPage) {
     html = html.replace('<template data-slot="related-questions"></template>', () => relatedQuestions(answerEntries, page === faqPage));
   }
-  if (entry.section === 'answers' || page === aboutPage || page === guidePage || page === '404.html' || page === countersPage) {
+  if (entry.section === 'answers' || page === aboutPage || page === guidePage || page === helpPage || page === '404.html' || page === countersPage) {
     html = html.replace('<template data-slot="top-bar"></template>', () => topBar);
   }
   if (page === guidePage) guide = html;
