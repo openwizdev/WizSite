@@ -470,6 +470,7 @@ STATIC = {
     'c76a1a01e62d088edd3789d30d6a4d29.txt',
     'deploy-commit.txt',
 } | ART | set(ICON_HASHES) | set(VECTORS) | (set(VENDOR_HASHES) - {GSAP}) | set(APP_VENDOR) | set(DRIVER_LOGOS) | {ASK_INDEX, ABOUT_PAGE, GUIDE_PAGE, NOT_FOUND, COUNTERS_PAGE} | DISCOVERY_FILES
+DEPLOY_COMMIT = 'deploy-commit.txt'
 RUNTIME = STATIC | {SHOWCASE_PAGE} | set(FINGERPRINTS.values())
 
 
@@ -3246,7 +3247,7 @@ def main():
     subprocess.run(['node', '--test', 'showcase/tests/render.test.mjs'], cwd=ROOT, check=True)
     output = ROOT / 'dist'
     check_site(output, report_delivery=True)
-    for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, SHOWCASE_PAGE} - DISCOVERY_FILES:
+    for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, DEPLOY_COMMIT, SHOWCASE_PAGE} - DISCOVERY_FILES:
         source = APP_VENDOR[name][0] if name in APP_VENDOR else name
         assert (ROOT / source).read_bytes() == (output / name).read_bytes(), f'export differs: {name}'
     showcase = (ROOT / SHOWCASE_PAGE).read_text()

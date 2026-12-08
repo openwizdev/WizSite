@@ -27,6 +27,8 @@ The page registry in `scripts/registry.mjs` supplies page metadata, breadcrumbs,
 
 Cloudflare Pages serves the root `404.html` for unmatched paths. With the local Python preview, open `/404.html` directly to see that page.
 
+On every push to `main`, [`.github/workflows/indexnow.yml`](../.github/workflows/indexnow.yml) builds the site, polls `https://openwiz.dev/deploy-commit.txt` (the commit SHA marker written by `build.mjs`) for at most 15 minutes until Cloudflare Pages serves that commit, and runs `node scripts/indexnow.mjs` with read-only permissions and no secrets. Cloudflare's Crawler Hints, an owner's dashboard switch, sends the same IndexNow signal and may be on too.
+
 ## Cloudflare Pages
 
 Cloudflare Pages deploys from **main**. Configure the repository root as the build root, `npm run build` as the build command, and `dist` as the output directory. Both `/changelog` and `/changelog/` must resolve to `changelog/index.html`.
