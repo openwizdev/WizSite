@@ -61,7 +61,7 @@ describe('the Context panel reader', () => {
       r => { delete r.agents[0].items[0].triggers; },
       r => { r.agents[0].items[7].triggers = { state: 'count', value: 0 }; },
       r => { r.recommendations[0].id = 'ctx-1'; },
-      r => { r.recommendations[0].apply.setting.file = '/home/someone/.claude/settings.json'; },
+      r => { r.recommendations[0].apply.setting.file = '../.claude/settings.json'; },
       r => { r.recommendations[1].apply = { state: 'cant-apply' }; },
       r => { r.window.days = 7; },
       r => { r.project.folder = '/abs/synthetic-app'; },
