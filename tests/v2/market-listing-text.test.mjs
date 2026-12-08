@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render, withMarket } from '../../scripts/market.mjs';
 import { renderListingPage } from '../../scripts/listing-pages.mjs';
+import { toMarkdown } from '../../scripts/mirrors.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const BANNED = 'play' + 'book';
@@ -21,12 +22,13 @@ const listing = (over = {}) => ({
   publisher: 'example-publisher',
   stage: 'being-built',
   status: 'listed',
-  summary: `日本語の説明 with a ${BANNED} inside; 使える${BANNED}テンプレート集です`,
+  summary: `日本語の説明 with a ${BANNED} inside;  使える${BANNED}テンプレート集です <*draft_one*>`,
   tags: ['harness', 'cli'],
   url: 'https://example.com/tool',
   ...over,
 });
 const index = (...listings) => ({ commit: COMMIT, contract: 'index.v1', listings });
+const asciiJson = data => JSON.stringify(data).replace(/[\u007f-\uffff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 const registry = data => JSON.stringify(data, null, 2) + '\n';
 const marketPage = data => withMarket(readFileSync(join(ROOT, 'market/index.html'), 'utf8'), render(data));
 const listingPage = item => renderListingPage(readFileSync(join(ROOT, 'market/listing.template.html'), 'utf8'), item, COMMIT);
@@ -73,13 +75,17 @@ test('third-party listing text passes BANNED_COPY and the font subset where the 
     registry: { kind: 'privacy', path: 'market/registry.json', data: registry(THIRD_PARTY) },
     market: { kind: 'privacy', path: 'dist/market/index.html', data: marketPage(THIRD_PARTY), src: SRC },
     listing: { kind: 'privacy', path: 'dist/market/synthetic-tool/index.html', data: listingPage(listing()), src: SRC },
+    mirror: { kind: 'privacy', path: 'dist/market.md', data: toMarkdown(marketPage(THIRD_PARTY), 'https://openwiz.dev/market/'), src: SRC },
+    ask: { kind: 'privacy', path: 'dist/ask-index.json', data: asciiJson({ chunks: [{ text: listing().summary }] }), src: SRC },
     font: { kind: 'font', src: SRC, dist: { 'market/index.html': marketPage(THIRD_PARTY) } },
   });
-  assert.deepEqual(result, { registry: 'ok', market: 'ok', listing: 'ok', font: 'ok' });
+  assert.deepEqual(result, { registry: 'ok', market: 'ok', listing: 'ok', mirror: 'ok', ask: 'ok', font: 'ok' });
 });
 
 test('privacy markers, our own copy and other pages still fail closed', () => {
   const leaky = index(listing({ summary: `notes from ${MARKER} drafts` }));
+  const masking = index(listing({ tags: ['harness', 'book', 'Ω'] }));
+  const masked = marketPage(masking).replace('<!-- market:end -->', `<!-- market:end --><p>Our ${BANNED}</p>`);
   const ownCopy = marketPage(THIRD_PARTY).replace('<!-- market:start -->', `<p>Our ${BANNED} Ωmega</p><!-- market:start -->`);
   const elsewhere = `<html><body><p>${listing().summary}</p></body></html>`;
   const notListing = registry({ ...THIRD_PARTY, contract: `index.v1 ${BANNED}` });
@@ -88,6 +94,7 @@ test('privacy markers, our own copy and other pages still fail closed', () => {
     registryMarker: { kind: 'privacy', path: 'market/registry.json', data: registry(leaky) },
     pageMarker: { kind: 'privacy', path: 'dist/market/synthetic-tool/index.html', data: listingPage(leaky.listings[0]), src: { 'market/registry.json': registry(leaky) } },
     ownBanned: { kind: 'privacy', path: 'dist/market/index.html', data: ownCopy, src: SRC },
+    maskedBanned: { kind: 'privacy', path: 'dist/market/index.html', data: masked, src: { 'market/registry.json': registry(masking) } },
     otherPage: { kind: 'privacy', path: 'dist/index.html', data: elsewhere, src: SRC },
     notListing: { kind: 'privacy', path: 'market/registry.json', data: notListing },
     unreadable: { kind: 'privacy', path: 'market/registry.json', data: unreadable },
@@ -98,6 +105,7 @@ test('privacy markers, our own copy and other pages still fail closed', () => {
   assert.match(result.registryMarker, /^fail: private marker in market\/registry\.json/);
   assert.match(result.pageMarker, /^fail: private marker in dist\/market\/synthetic-tool\/index\.html/);
   assert.match(result.ownBanned, /^fail: banned word in dist\/market\/index\.html/);
+  assert.match(result.maskedBanned, /^fail: banned word in dist\/market\/index\.html/);
   assert.match(result.otherPage, /^fail: banned word in dist\/index\.html/);
   assert.match(result.notListing, /^fail: banned word in market\/registry\.json/);
   assert.match(result.unreadable, /^fail: banned word in market\/registry\.json/);
