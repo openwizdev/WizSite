@@ -494,9 +494,39 @@ test('a featured order that is not a positive integer, or is used twice, fails t
   for (const bad of [0, -1, 1.5, '1', true, null, [1]]) {
     assert.throws(() => parse(withFeatured({ 'example-tool': bad })), /listing example-tool: featured is not a positive integer/, `featured: ${JSON.stringify(bad)}`);
   }
-  assert.throws(() => parse(withFeatured({ 'example-tool': 2, 'example-driver': 2 })), /listing example-tool: featured order 2 is used twice/);
+  assert.throws(() => parse(withFeatured({ 'example-tool': 2, 'example-driver': 2 })), /listing example-tool: featured order 2 is already used by example-driver/);
   const twice = build(withFeatured({ 'example-tool': 2, 'example-driver': 2 }));
   assert.notEqual(twice.code, 0, 'a repeated featured order fails the build');
-  assert.match(twice.stderr, /featured order 2 is used twice/);
+  assert.match(twice.stderr, /featured order 2 is already used by example-driver/);
+  assert.throws(() => parse(withFeatured({ 'example-tool': 1 }).replace('"featured":1', '"featured":1,"featured":2')), /has the key featured twice in one object/);
   assert.equal(parse(withFeatured({ 'example-tool': 7 })).listings.find(row => row.id === 'example-tool').featured, 7, 'a lone positive integer is kept');
+});
+
+test('market-sync refuses an index whose featured orders collide, keeps the snapshot, and writes the corrected index on retry', () => {
+  const featuredIndex = order => {
+    const index = JSON.parse(atHead);
+    for (const listing of index.listings) if (listing.id in order) listing.featured = order[listing.id];
+    return JSON.stringify(index, null, 2) + '\n';
+  };
+  const repo = trusted();
+  const site = siteCopy();
+  const before = readFileSync(join(site, 'market/registry.json'), 'utf8');
+  const publish = index => {
+    writeFileSync(join(repo.work, 'index.out'), index);
+    repo.git('commit', '-q', '-am', 'index');
+    repo.git('push', '-q', repo.canonical, 'main');
+    return repo.git('rev-parse', 'HEAD').trim();
+  };
+  publish(featuredIndex({ 'example-tool': 1, 'example-driver': 1 }));
+  const refused = trustedSync(repo, {}, site);
+  const good = featuredIndex({ 'example-tool': 1, 'example-driver': 2 });
+  const head = publish(good);
+  const retried = trustedSync(repo, {}, site);
+  rmSync(site, { recursive: true, force: true });
+  rmSync(repo.dir, { recursive: true, force: true });
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stderr, /listing example-tool: featured order 1 is already used by example-driver/);
+  assert.equal(refused.out, before, 'a refused index leaves market/registry.json untouched');
+  assert.equal(retried.status, 0, retried.stderr);
+  assert.equal(retried.out, good.replaceAll('HEAD', head), 'the retry writes the corrected index exactly, featured orders included');
 });
