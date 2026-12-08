@@ -1,0 +1,22 @@
+{
+  "v0.1.1": {
+    "published": "2026-12-01T01:50:00Z",
+    "previous": "v0.1.0",
+    "prs": 77,
+    "commits": 546,
+    "added": 42747,
+    "removed": 27100,
+    "changes": 9,
+    "security": 0
+  },
+  "v0.1.0": {
+    "published": "2026-11-21T08:00:18Z",
+    "previous": "v0.0.12",
+    "prs": 205,
+    "commits": 1415,
+    "added": 60413,
+    "removed": 465358,
+    "changes": 20,
+    "security": 0
+  }
+}

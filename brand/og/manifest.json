@@ -1,0 +1,81 @@
+{
+  "brand": "5cfaf6cb93e930d5903584ad9738580b050bcb8b89878ba1ceab83522481e027",
+  "images": {
+    "index.html": {
+      "key": "d4470f1ec48d4d49d3e4256cf5597d781fcf497be13cf60e1b8848e873d86543",
+      "sha256": "990379a7abbdf9c0ecc8a71f35dcb7640996498167a906d399c0688711228f55"
+    },
+    "what-is-openwiz/index.html": {
+      "key": "c8893956274c0453c0b7ecf7ca012ce4cc3f23ed0e636da740427b0982ee0074",
+      "sha256": "71fa6a74018108728f9b10d088ab16552fcac97020b30cd4fe4007ba27680a95"
+    },
+    "guides/run-many-coding-agents/index.html": {
+      "key": "666467e4d433de12efb63ece98671e243c99cb55eb36280081f9e394322344bb",
+      "sha256": "a1daccea3ddb72b8e305bf09ddcc555f81d0e8027c67ce87b0d7c901c0a60076"
+    },
+    "faq/index.html": {
+      "key": "9f5666ae525f4c462611b87eaff21cb28d75b849f89c274762f6c69d9438f1ce",
+      "sha256": "2ca78cb4421f9c16604f3564e9a68039299ddc0f7a5f52d76f060a053a1138f5"
+    },
+    "drivers/index.html": {
+      "key": "b43ac22371ae01f6540aa01003ff29fec99b8bfe6560c3269e22d7c5b9250e30",
+      "sha256": "bfd81b3c40370f0c015b0ada45209dbde9ba7d4f7322ef5d5193f3a26361b228"
+    },
+    "changelog/index.html": {
+      "key": "ccfb7db106a334ec902cb6988a3fbe480acbc2fd372b55ff2b2e858bf3fe5fa3",
+      "sha256": "6060ab4b0077b60ecbda3e88c7907ef3a017ea1b2777ddfa8473687958912f31"
+    },
+    "market/index.html": {
+      "key": "c6f9b6e1997b1648e7ac0c19f62c55a85af3f54fd03f1cc84d9b8e2a346d1d92",
+      "sha256": "aeb1d73c0a9eae04bb3b4b0fd8220f0257a3199745b727d46d9f19d6a8095bf8"
+    },
+    "team/index.html": {
+      "key": "d0c1e30fda1d47de00d8ec955bafd7708865b461efb2aa54fb7440775d05948c",
+      "sha256": "07f9c8cfce6e4aa12a9dc58c4bbe1408fa290641f8a9959c5be2771e98e4ed38"
+    },
+    "pricing/index.html": {
+      "key": "c796ed031da2da54a59f5783e530eda2acfc66584e962df5c06e82f4c9597107",
+      "sha256": "55509bad57e0bacade96d54418540b3e36b74c1272cd5b69b53ac06dda8c8bc5"
+    },
+    "guides/claude-code-and-codex-fleet/index.html": {
+      "key": "63abf23df8984de06f8ab26a3f943786010f0069d8835dd58a60969108dd5e83",
+      "sha256": "cea7eea25a68ee2d841e7af97fd59bb37b8af557dc9020c7d26f20a52fac063e"
+    },
+    "guides/coding-agent-orchestrator/index.html": {
+      "key": "93f9dc918f517902732dd8f9770867204d7a75de504169afaf252a65f60e07f8",
+      "sha256": "f94671dd797214470d66f4865b9633b36de2f1317de41108e02eec03d2190676"
+    },
+    "guides/open-source-devin-alternative/index.html": {
+      "key": "4d00c2eb74d6a7e123c0e92eda69221ee847c1add5c608a576055557fd138c06",
+      "sha256": "d3d94f9815ed36661a0d699791eaf8bd81207bf7e6f595814736669b6fff9143"
+    },
+    "compare/openwiz-vs-claude-code/index.html": {
+      "key": "9ef0b3c8cdd88475f9bbd04de58edc65e2e22af2d3bcb8d12fd3d609de4e414b",
+      "sha256": "fc2f5e2715be32280b20c34cbc03edc3c1b6c158322186c07d6247dbc569d7f3"
+    },
+    "compare/openwiz-vs-conductor/index.html": {
+      "key": "9eeb5ddd0b0ce81000d0922551377abf8f87a5b192762b50ed8f94e62eadcac8",
+      "sha256": "4a418ebec52f2e797dcec2a078b5385a08a79c075fcb46d0997e7efd88909bcf"
+    },
+    "compare/openwiz-vs-devin/index.html": {
+      "key": "47ef54aa5ae707fdfed8dd81290feaf3d21935dab201b7eae847d9b94212430a",
+      "sha256": "45c5848f3f508ae141893ecc2a2c181c93296a1b01c24ceba4af097eac11846a"
+    },
+    "compare/openwiz-vs-openhands/index.html": {
+      "key": "40c4e019bc5500239402dd96c9661ce03a5a12bce23f3829876114ef06d189b8",
+      "sha256": "b56f27fa084c855e988174d91fd4994c1e456b2deb4f1d28befe22eaf7eb0f4f"
+    },
+    "guides/run-claude-code-agents-in-parallel/index.html": {
+      "key": "10ee472329e721046238ead69723bd9e57a10c311e84aebb6153597d5171f96f",
+      "sha256": "5e02699a9b316096275e2baf424d61241f7f9ad56274ea801db449a9b9ac7f6e"
+    },
+    "guides/self-hosted-coding-agents/index.html": {
+      "key": "14e22f5a6e78a78c3572a2188b40182c672a901f206ae481de2255431b912d44",
+      "sha256": "ae4de16b40a4ba9fff0491a211764d524444262a2fa953325a3b9c9907d19dec"
+    },
+    "guides/what-is-an-agent-factory/index.html": {
+      "key": "fe9f976bba37fa49f15a665373f0a6671ad52f995cbbe24690c26f8a07db274f",
+      "sha256": "e82d976bc696fb66b70cf7102db111913b1b58b55e730aa9b12347dc6b626b31"
+    }
+  }
+}

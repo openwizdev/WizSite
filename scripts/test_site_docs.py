@@ -187,7 +187,7 @@ def git(cwd, *args):
 class SiteDocsMatchTheSite(unittest.TestCase):
     def test_readme_names_the_release_every_page_and_every_function(self):
         readme = read_text('README.md')
-        self.assertIn('0.1.0', readme)
+        self.assertIn('0.1.1', readme)
         self.assertRegex(readme, r'current release')
         self.assertNotIn('coming soon', readme.lower())
         pages = discovery_page_urls()
@@ -220,8 +220,8 @@ class SiteDocsMatchTheSite(unittest.TestCase):
         faq = read_text('faq.html')
         landing = read_text('index.html')
         rows = faq.count('class="faq-row"')
-        self.assertEqual(rows, 9)
-        self.assertIn('nine flat rows', maintaining)
+        self.assertEqual(rows, 10)
+        self.assertIn('ten flat rows', maintaining)
         self.assertNotIn('seven flat rows', maintaining)
         self.assertNotIn("above `/team`'s closing", maintaining)
         self.assertNotIn('a later change', maintaining)

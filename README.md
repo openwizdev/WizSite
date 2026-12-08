@@ -1,8 +1,10 @@
 # WizSite
 
-**[openwiz.dev](https://openwiz.dev) and [its app](https://openwiz.dev/app/) for [OpenWiz](https://github.com/openwizdev/OpenWiz), the open source agent factory that runs fleets of coding agents.** OpenWiz 0.01 ([0.1.0](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.0)) is the current release. The site is static on Cloudflare Pages. The app signs in with GitHub, reads only, and shows your factory from your repository.
+Part of [OpenWiz](https://openwiz.dev), the open source agent factory.
 
-To install OpenWiz ([v0.1.0](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.0)), paste this into your coding agent: `Install OpenWiz from github.com/openwizdev/OpenWiz`
+**[openwiz.dev](https://openwiz.dev) and [its app](https://openwiz.dev/app/) for [OpenWiz](https://github.com/openwizdev/OpenWiz), the open source agent factory that runs fleets of coding agents.** OpenWiz 0.02 ([0.1.1](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.1)) is the current release. The static site runs on Cloudflare Pages with functions for sign-in, Ask a Wiz and click counting. The app signs in with GitHub and shows your factory from your repository. With `?v2=on`, it can also post the answer and steer comments you confirm.
+
+To install OpenWiz ([v0.1.1](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.1)), paste this into your coding agent: `Install OpenWiz from github.com/openwizdev/OpenWiz`
 
 ## Pages
 
@@ -14,8 +16,9 @@ To install OpenWiz ([v0.1.0](https://github.com/openwizdev/OpenWiz/releases/tag/
 - [https://openwiz.dev/changelog/](https://openwiz.dev/changelog/) lists public releases.
 - [https://openwiz.dev/market/](https://openwiz.dev/market/) lists what plugs into OpenWiz.
 - [https://openwiz.dev/team/](https://openwiz.dev/team/) books a call.
-- [https://openwiz.dev/pricing/](https://openwiz.dev/pricing/) lists Free and the $5 Supporter plan.
+- [https://openwiz.dev/pricing/](https://openwiz.dev/pricing/) lists Free and three monthly supporter tiers: Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99).
 - [https://openwiz.dev/app/](https://openwiz.dev/app/) is the app. Its pages are You, Queue, Specs, Agents, Canvas and Models. A spec's page draws its ticket graph.
+- [https://openwiz.dev/counters/](https://openwiz.dev/counters/) shows the site's total counts.
 - [https://openwiz.dev/404.html](https://openwiz.dev/404.html) is the not-found page.
 
 ## Functions
