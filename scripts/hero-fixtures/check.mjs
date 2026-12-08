@@ -1,4 +1,3 @@
-// Checks the hero feed fixtures against contracts/hero-feed.v1.md: node scripts/hero-fixtures/check.mjs
 import { readFileSync, readdirSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
 
@@ -56,8 +55,8 @@ function hero(fixture) {
   return { state: items.length ? 'live' : 'counters-only', items, counters: shown, cache: 'written' };
 }
 
-let contract = '';
-try { contract = readFileSync(contractUrl, 'utf8'); } catch { /* reported by the assertions below */ }
+let contract;
+try { contract = readFileSync(contractUrl, 'utf8'); } catch { contract = ''; }
 const names = readdirSync(here).filter((name) => name.endsWith('.json')).sort();
 const missing = [REQUESTS, PULLS, SHOWCASE, '300 seconds', ...names.map((name) => `\`${name}\``)]
   .filter((text) => !contract.includes(text));

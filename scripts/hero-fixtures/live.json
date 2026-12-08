@@ -60,17 +60,6 @@
       "incomplete_results": false,
       "items": [
         {
-          "number": 9101,
-          "title": "Synthetic pull request 9101",
-          "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
-          "repository_url": "https://api.github.com/repos/openwizdev/WizSite",
-          "body": "Closes openwizdev/OpenWiz#9001\n\nRequested by @example-requester",
-          "pull_request": {
-            "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
-            "merged_at": "2000-02-29T12:00:00Z"
-          }
-        },
-        {
           "number": 9100,
           "title": "Synthetic pull request 9100",
           "html_url": "https://github.com/openwizdev/OpenWiz/pull/9100",
@@ -79,6 +68,17 @@
           "pull_request": {
             "html_url": "https://github.com/openwizdev/OpenWiz/pull/9100",
             "merged_at": "2000-02-29T11:00:00Z"
+          }
+        },
+        {
+          "number": 9101,
+          "title": "Synthetic pull request 9101",
+          "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
+          "repository_url": "https://api.github.com/repos/openwizdev/WizSite",
+          "body": "Closes openwizdev/OpenWiz#9001\n\nRequested by @example-requester",
+          "pull_request": {
+            "html_url": "https://github.com/openwizdev/WizSite/pull/9101",
+            "merged_at": "2000-02-29T12:00:00Z"
           }
         },
         {
