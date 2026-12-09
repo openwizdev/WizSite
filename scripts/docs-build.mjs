@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { devNull, homedir } from 'node:os';
@@ -57,7 +58,8 @@ const git = (dir, ...args) => execFileSync('git', ['-c', 'credential.helper=', '
 export async function saveCheckout(source, cache = defaultCache(), url = `https://github.com/${source.repository}.git`) {
   const [owner, name] = source.repository.split('/');
   const parent = join(cache, owner, name);
-  const target = join(parent, source.revision);
+  const files = [DOCS_CHECK, ...source.pages.map(({ source: path }) => path)].sort();
+  const target = join(parent, `${source.revision}-${createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12)}`);
   if (existsSync(target)) return target;
   await mkdir(parent, { recursive: true });
   const staging = await mkdtemp(join(parent, '.staging-'));
@@ -68,7 +70,7 @@ export async function saveCheckout(source, cache = defaultCache(), url = `https:
     } catch {
       refuse(`${pin(source)}: could not fetch the pinned commit`);
     }
-    git(staging, 'sparse-checkout', 'set', '--no-cone', `/${DOCS_CHECK}`, ...source.pages.map(({ source: path }) => `/${path}`));
+    git(staging, 'sparse-checkout', 'set', '--no-cone', ...files.map(path => `/${path}`));
     git(staging, 'checkout', '-q', '--detach', source.revision);
     if (git(staging, 'rev-parse', 'HEAD').trim() !== source.revision) refuse(`${pin(source)}: the saved checkout is at another commit`);
     if (!existsSync(join(staging, DOCS_CHECK))) refuse(`${pin(source)}: the pinned commit does not run the docs-commands check (${DOCS_CHECK})`);

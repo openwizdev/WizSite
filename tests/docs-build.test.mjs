@@ -123,7 +123,8 @@ test('saving a checkout refuses a missing revision or one without the docs-comma
     const unchecked = git('rev-parse', 'HEAD').trim();
     await mkdir(join(origin, '.github', 'workflows'), { recursive: true });
     await writeFile(join(origin, '.github', 'workflows', 'docs-commands.yml'), 'name: Docs commands\n');
-    git('add', '.github');
+    await writeFile(join(origin, 'guide.md'), '# Guide\n');
+    git('add', '.github', 'guide.md');
     git('commit', '-q', '-m', 'one');
     const revision = git('rev-parse', 'HEAD').trim();
     const cache = join(work, 'cache');
@@ -134,12 +135,19 @@ test('saving a checkout refuses a missing revision or one without the docs-comma
     git('commit', '-q', '-am', 'two');
     assert.equal(await saveCheckout(good, cache, origin), dir);
     assert.equal(await readFile(join(dir, 'README.md'), 'utf8'), '# Saved\n');
+    const wider = { ...good, pages: [...good.pages, { source: 'guide.md', route: '/docs/saved/guide/' }] };
+    const pages = await buildDocs([wider], source => saveCheckout(source, cache, origin));
+    assert.equal(pages.get('/docs/saved/guide/').title, 'Guide');
     const absent = { ...good, revision: 'f'.repeat(40) };
     await assert.rejects(saveCheckout(absent, cache, origin), { message: `docs-build: synthetic/saved@${'f'.repeat(40)}: could not fetch the pinned commit` });
     await assert.rejects(saveCheckout({ ...good, revision: unchecked }, cache, origin), {
       message: `docs-build: synthetic/saved@${unchecked}: the pinned commit does not run the docs-commands check (.github/workflows/docs-commands.yml)`,
     });
-    assert.deepEqual((await readdir(join(cache, 'synthetic', 'saved'))).sort(), [revision]);
+    assert.equal(await saveCheckout(good, cache, origin), dir);
+    assert.equal(await readFile(join(dir, 'README.md'), 'utf8'), '# Saved\n');
+    const saved = await readdir(join(cache, 'synthetic', 'saved'));
+    assert.equal(saved.length, 2);
+    assert.ok(saved.every(name => name.startsWith(`${revision}-`)), saved.join(' '));
   } finally {
     await rm(work, { recursive: true, force: true });
   }

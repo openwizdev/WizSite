@@ -2003,7 +2003,6 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     targets = {root / name: parsed[name] for name in discovery}
     targets.update({root / name: Page((root / name).read_text()) for name in listing_pages})
     targets.update({root / name: Page((root / name).read_text()) for name in docs_pages()})
-    check_docs_pages(root, names, targets)
     for name in discovery.keys() - set(ALL_PAGES):
         path = root / name
         page = parsed[name]
@@ -2274,6 +2273,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         check_page_delivery(root, name, indexable=discovery[name]['indexable'], page=page, report=report_delivery)
     if listing_registry == registry:
         check_listing_pages(root, listing_registry, names, targets)
+    check_docs_pages(root, names, targets)
 
 
 class Outline(HTMLParser):
