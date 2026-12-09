@@ -24,7 +24,7 @@
 .market-active button{min-height:36px;padding:0 12px;border:1px solid var(--brass);border-radius:999px;background:0 0;color:var(--ink);font:500 14px/1 var(--f);cursor:pointer}
 .market-live{flex:1 0 100%;color:var(--grey2);font-size:14px}
 .market.is-empty .market-none{display:block;flex:1 0 100%;color:var(--grey2);font-size:16px}
-.market:has(#market-sort-verified:checked) .market-card:has([data-status="listed"]){order:1}
+.market:has(#market-sort-verified:checked) .market-card:not(:has([data-status="verified"])){order:1}
 .market:has(#market-sort-kind:checked) .market-card[data-kind="harness"]{order:1}
 .market:has(#market-sort-kind:checked) .market-card[data-kind="skill"]{order:2}
 .market:has(#market-sort-kind:checked) .market-card[data-kind="other"]{order:3}

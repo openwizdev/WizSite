@@ -897,13 +897,28 @@ function browseMarket() {
   const cards = [...container.children];
   const orderOf = new Map(cards.map((card, index) => [card, index]));
   const preserveRank = container.dataset.order === 'rank';
-  let userSorted = false;
+  const nameSort = tools.querySelector('#market-sort-name');
+  if (preserveRank && nameSort && !tools.querySelector('#market-sort-rank')) {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'market-sort';
+    input.id = 'market-sort-rank';
+    const label = document.createElement('label');
+    label.htmlFor = input.id;
+    label.textContent = 'Rank';
+    nameSort.before(input, label);
+    nameSort.defaultChecked = false;
+    nameSort.checked = false;
+    input.defaultChecked = true;
+    input.checked = true;
+  }
+  const defaultSort = preserveRank ? 'market-sort-rank' : 'market-sort-name';
   const search = tools.querySelector('#market-q');
   const live = tools.querySelector('.market-live');
   const clear = tools.querySelector('#market-clear-tag');
   let tag = '';
   const kind = () => tools.querySelector('input[name="market-kind"]:checked')?.id.replace('market-kind-', '') ?? 'all';
-  const sortMode = () => tools.querySelector('input[name="market-sort"]:checked')?.id ?? 'market-sort-name';
+  const sortMode = () => tools.querySelector('input[name="market-sort"]:checked')?.id ?? defaultSort;
   const nameOf = card => card.querySelector('h3')?.textContent ?? '';
   const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' });
   const byOrder = (a, b) => orderOf.get(a) - orderOf.get(b);
@@ -933,8 +948,10 @@ function browseMarket() {
         const delta = (rank[a.dataset.kind] ?? 9) - (rank[b.dataset.kind] ?? 9);
         if (delta) return delta;
         return preserveRank ? byOrder(a, b) : byName(a, b);
+      } else if (mode === 'market-sort-rank') {
+        return byOrder(a, b);
       }
-      return preserveRank && !userSorted ? byOrder(a, b) : byName(a, b);
+      return byName(a, b);
     });
     if (sorted.some((card, index) => card !== container.children[index])) container.append(...sorted);
     const filtering = Boolean(query || tag || selected !== 'all' || onlyVerified);
@@ -942,14 +959,11 @@ function browseMarket() {
     root.classList.toggle('is-filtered', filtering);
     root.classList.toggle('is-tagged', Boolean(tag));
     clear.textContent = tag ? `Clear tag ${tag}` : 'Clear tag';
-    live.textContent = filtering || mode !== 'market-sort-name' ? `Showing ${shown} of ${cards.length}` : '';
+    live.textContent = filtering || mode !== defaultSort ? `Showing ${shown} of ${cards.length}` : '';
   };
 
   search.addEventListener('input', apply);
-  tools.addEventListener('change', event => {
-    if (event.target?.name === 'market-sort') userSorted = true;
-    apply();
-  });
+  tools.addEventListener('change', apply);
   clear.addEventListener('click', () => {
     tag = '';
     if (location.hash.startsWith('#tag-')) history.replaceState(null, '', location.pathname + location.search);

@@ -1,4 +1,5 @@
 import { clickLinkAttribute } from './count-links.mjs';
+import { categoryOf, installLine, isInstallable } from './listing-pages.mjs';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -356,7 +357,6 @@ export const tagsOf = index => [...new Set(index.listings.flatMap(listing => lis
 
 const KIND_ORDER = ['driver', 'harness', 'skill'];
 const LINK_ONLY_CATEGORIES = new Set(['agent-cloud', 'compute', 'ci', 'model-provider']);
-const INSTALLABLE_CATEGORIES = new Set(['driver', 'harness', 'skill', 'loop', 'plugin', 'tool', 'factory', 'persona']);
 const kindOf = listing => KIND_ORDER.find(kind => listing.contract === 'listing.v3'
   ? listing.category === kind : listing.tags.includes(kind)) ?? 'other';
 const kindWord = listing => {
@@ -369,12 +369,7 @@ const kindWord = listing => {
   const word = kind === 'other' ? listing.tags[0] : kind;
   return word.charAt(0).toUpperCase() + word.slice(1);
 };
-const isLinkOnly = listing => listing.contract === 'listing.v3' && LINK_ONLY_CATEGORIES.has(listing.category);
-const isInstallable = listing => {
-  if (listing.stage === 'being-built' || isLinkOnly(listing)) return false;
-  const category = listing.contract === 'listing.v3' ? listing.category : kindOf(listing);
-  return Boolean(listing.package || listing.preset || INSTALLABLE_CATEGORIES.has(category));
-};
+const isLinkOnly = listing => LINK_ONLY_CATEGORIES.has(categoryOf(listing));
 
 function status(listing) {
   if (listing.status !== 'verified') {
@@ -430,7 +425,7 @@ function installAction(listing) {
   const lineId = `install-line-${listing.id}`;
   const statusId = `install-status-${listing.id}`;
   return '<div class="market-install">'
-    + `<code id="${lineId}" class="market-install-line">Wiz, install ${listing.id} from WizMarket</code>`
+    + `<code id="${lineId}" class="market-install-line">${installLine(listing)}</code>`
     + `<button type="button" class="market-copy" data-wiz-copy="${lineId}" aria-describedby="${statusId}">Install in Wiz</button>`
     + `<p id="${statusId}" class="market-live" role="status" aria-live="polite"></p>`
     + '</div>';
