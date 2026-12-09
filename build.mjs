@@ -181,7 +181,6 @@ for (const listing of registry.listings) {
 const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry), [FEED_PATH]: feed };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));
-// The docs pages come after the Ask a Wiz snapshot, which keeps its own index of ask-docs/.
 const docsSources = await readDocsSources(new URL('scripts/docs-sources.json', root));
 const docsPages = await buildDocs(docsSources, source => saveCheckout(source));
 const docsTemplate = await readFile(new URL('docs-site/page.html', root), 'utf8');

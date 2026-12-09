@@ -1,4 +1,3 @@
-/* openwiz.dev/docs: one reading column; code and tables scroll inside their own block, never the page. */
 .docs-page{max-width:760px;min-width:0;padding-block:clamp(32px,5vw,72px);font:var(--ow-type-body-reading)}
 .docs-source{font:var(--ow-type-caption);color:var(--ow-color-text-tertiary);overflow-wrap:anywhere}
 .docs-source a,.docs-article a{text-decoration:underline;text-underline-offset:.2em}

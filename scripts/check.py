@@ -1944,14 +1944,12 @@ DOCS_ARTICLE = re.compile(r'<article class="docs-article" data-docs-repository="
 
 
 def docs_pages(manifest=DOCS_SOURCES):
-    """The docs pages the build writes: one per page of each pinned source in scripts/docs-sources.json."""
     sources = json.loads(manifest.read_text())['sources']
     return {page['route'].lstrip('/') + 'index.html': (source['repository'], source['revision'])
             for source in sources for page in source['pages']}
 
 
 def check_docs_pages(root, names, targets, manifest=DOCS_SOURCES):
-    """Each docs page: the site's styles and script only, inert source text, and every link inside the site or at its pin."""
     for name, (repository, revision) in docs_pages(manifest).items():
         path = root / name
         html = path.read_text()

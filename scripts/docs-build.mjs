@@ -1,5 +1,3 @@
-// Builds openwiz.dev/docs from saved checkouts of each docs source at its pinned commit.
-// Source text is copied and escaped, never run: no fence, script or HTML from a source reaches a page as code.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
@@ -9,7 +7,6 @@ import { join, posix, resolve } from 'node:path';
 const REVISION = /^[0-9a-f]{40}$/;
 const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 const ROUTE = /^\/docs\/(?:[a-z0-9-]+\/)*$/;
-// A docs source is taken only from a commit at which its repository runs the docs-commands check.
 export const DOCS_CHECK = '.github/workflows/docs-commands.yml';
 const ISOLATED = {
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
@@ -57,8 +54,6 @@ export async function readManifest(url) {
 const git = (dir, ...args) => execFileSync('git', ['-c', 'credential.helper=', '-c', `core.hooksPath=${devNull}`, '-c', 'core.fsmonitor=false',
   '-c', 'protocol.file.allow=always', '-C', dir, ...args], { encoding: 'utf8', env: ISOLATED, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
 
-// Saves a sparse checkout of one source's page files at its pinned commit and returns its folder. A saved checkout is
-// reused as it is: its folder name is the pinned commit, and it only appears once complete (staged, then renamed).
 export async function saveCheckout(source, cache = defaultCache(), url = `https://github.com/${source.repository}.git`) {
   const [owner, name] = source.repository.split('/');
   const parent = join(cache, owner, name);
@@ -93,8 +88,6 @@ export function slug(text) {
   return plain(text).toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-');
 }
 
-// Where a link in a source goes on the site: its docs page, this page's own anchor, an https page elsewhere, or the
-// file on GitHub at the pinned commit. Anything else (another scheme, a path outside the repository) is no link.
 export function destination(href, from, source, routes) {
   let target = href.trim();
   if (target.startsWith('#')) return target.length > 1 ? target : null;
@@ -138,8 +131,6 @@ function inline(text, link) {
 
 const cells = row => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim());
 
-// Renders the Markdown a docs source uses as escaped HTML: headings with GitHub's anchors, paragraphs, lists,
-// quotes, tables and fences. Raw HTML lines are dropped; inline tags keep only their text.
 export function render(markdown, link) {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   const html = [];
@@ -224,8 +215,6 @@ export function render(markdown, link) {
   return { title, html: html.join('\n') };
 }
 
-// Builds every page of every source. `checkoutOf(source)` gives the folder holding that source's files at its pin.
-// A page whose source file is missing there fails the whole build: no page is published from a partial source.
 export async function buildDocs(sources, checkoutOf) {
   checkManifest(sources);
   const pages = new Map();
@@ -257,7 +246,6 @@ const fill = (template, values) => template.replace(/<template data-slot="docs-(
   return values[name];
 });
 
-// One docs page from docs-site/page.html: the title, the source line and the article.
 export function renderPage(template, page) {
   const github = `https://github.com/${page.repository}/blob/${page.revision}/${page.source}`;
   return fill(template, {
