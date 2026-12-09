@@ -33,7 +33,7 @@ Three Pages functions. None keeps an account.
 
 Node.js 24, Python 3.11+, Git:
 
-```sh no-run: needs a WizSite checkout and the npm registry
+```sh
 npm ci
 npm run build    # writes dist/
 npm run check
