@@ -110,25 +110,28 @@ export function destination(href, from, source, routes) {
   return `https://github.com/${source.repository}/${kind}/${source.revision}/${resolved === '.' ? '' : resolved}${tail}`;
 }
 
-function inline(text, link) {
-  const codes = [];
-  let out = text.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, __, code) => {
-    codes.push(`<code>${escape(code.trim())}</code>`);
-    return `\u0000${codes.length - 1}\u0000`;
-  });
-  out = stripTags(out);
+function spans(text, link) {
   const anchors = [];
-  out = out.replace(/(!?)\[([^\]]*)\]\(\s*<?([^()\s<>]*(?:\([^()\s]*\)[^()\s<>]*)*)>?(?:\s+"[^"]*")?\s*\)/g, (_, image, label, href) => {
-    const body = inline(label, link);
+  const out = text.replace(/(!?)\[([^\]]*)\]\(\s*<?([^()\s<>]*(?:\([^()\s]*\)[^()\s<>]*)*)>?(?:\s+"[^"]*")?\s*\)/g, (_, image, label, href) => {
+    const body = spans(label, link);
     const to = image ? null : link(href);
     anchors.push(to ? `<a href="${escape(to)}">${body}</a>` : body);
     return `\u0001${anchors.length - 1}\u0001`;
   });
-  out = escape(out)
+  return escape(out)
     .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^\w*])\*(?=\S)([^*]*?\S)\*(?!\w)/g, '$1<em>$2</em>')
-    .replace(/(^|[^\w])_(?=\S)([^_]*?\S)_(?!\w)/g, '$1<em>$2</em>');
-  return out.replace(/\u0001(\d+)\u0001/g, (_, i) => anchors[i]).replace(/\u0000(\d+)\u0000/g, (_, i) => codes[i]);
+    .replace(/(^|[^\w])_(?=\S)([^_]*?\S)_(?!\w)/g, '$1<em>$2</em>')
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => anchors[i]);
+}
+
+function inline(text, link) {
+  const codes = [];
+  const marked = text.replace(/[\u0000\u0001]/g, '').replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, __, code) => {
+    codes.push(`<code>${escape(code.trim())}</code>`);
+    return `\u0000${codes.length - 1}\u0000`;
+  });
+  return spans(stripTags(marked), link).replace(/\u0000(\d+)\u0000/g, (_, i) => codes[i]);
 }
 
 const cells = row => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim());
