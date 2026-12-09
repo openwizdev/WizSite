@@ -361,3 +361,203 @@ test('check_site fails closed on broken clipboard button associations, bad butto
     writeFileSync(marketPath, original, 'utf8');
   }
 });
+
+test('v3 sort control starts on Rank, sorts by Name on click, keeps Verified-first rank order, restores Rank, and preserves legacy Name default', async t => {
+  const dir = makeSiteCopy();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const built = runBuild(dir, JSON.stringify(syntheticPacketIndex(), null, 2) + '\n');
+  assert.equal(built.status, 0, built.stderr);
+
+  const browser = await launch();
+  try {
+    const page = await open(browser, distWorld(join(dir, 'dist')));
+    try {
+      await page.size(1440, 900, false);
+      await page.go(`${SITE}/market/`);
+      await page.until('document.readyState === "complete" && !!document.querySelector(".market-card")', 'v3 sort market');
+
+      const state = await page.run(`(() => {
+        const read = () => {
+          const cards = [...document.querySelectorAll('.market-cards > .market-card')];
+          const names = cards.map(c => c.querySelector('h3')?.textContent ?? '');
+          const sortedNames = names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+          const driverIds = new Set(['verified-pinned', 'listed-driver', 'unverified-driver', 'lantern-workspace', 'paper-relay']);
+          const visualDrivers = cards
+            .filter(c => driverIds.has(c.dataset.listing))
+            .map((c, index) => ({
+              id: c.dataset.listing,
+              order: Number(getComputedStyle(c).order) || 0,
+              index,
+            }))
+            .sort((a, b) => (a.order - b.order) || (a.index - b.index))
+            .map(item => item.id);
+          return {
+            checked: document.querySelector('input[name="market-sort"]:checked')?.id ?? null,
+            hasRank: Boolean(document.querySelector('#market-sort-rank')),
+            byName: JSON.stringify(names) === JSON.stringify(sortedNames),
+            driverOrder: cards.map(c => c.dataset.listing).filter(id => driverIds.has(id)),
+            visualDrivers,
+            live: document.querySelector('.market-live')?.textContent ?? '',
+          };
+        };
+        const initial = read();
+        document.querySelector('label[for="market-sort-name"]').click();
+        const afterName = read();
+        document.querySelector('label[for="market-sort-verified"]').click();
+        const afterVerified = read();
+        document.querySelector('label[for="market-sort-kind"]').click();
+        const afterKind = read();
+        const rankLabel = document.querySelector('label[for="market-sort-rank"]');
+        if (rankLabel) rankLabel.click();
+        const afterRank = read();
+        return { initial, afterName, afterVerified, afterKind, afterRank };
+      })()`);
+
+      const expectedRank = ['verified-pinned', 'listed-driver', 'unverified-driver', 'lantern-workspace', 'paper-relay'];
+      assert.equal(state.initial.hasRank, true, 'v3 market page must expose a Rank sort control');
+      assert.equal(state.initial.checked, 'market-sort-rank', 'v3 market page must check Rank by default');
+      assert.deepEqual(state.initial.driverOrder, expectedRank);
+      assert.equal(state.initial.live, '');
+
+      assert.equal(state.afterName.checked, 'market-sort-name');
+      assert.equal(state.afterName.byName, true, 'clicking Name on a v3 page must sort cards alphabetically by name');
+      assert.match(state.afterName.live, /^Showing \d+ of \d+$/);
+
+      assert.equal(state.afterVerified.checked, 'market-sort-verified');
+      assert.deepEqual(
+        state.afterVerified.visualDrivers,
+        ['verified-pinned', 'lantern-workspace', 'listed-driver', 'unverified-driver', 'paper-relay'],
+        'Verified first must keep non-verified v3 cards in WizMarket rank order visually and in the DOM',
+      );
+
+      assert.equal(state.afterKind.checked, 'market-sort-kind');
+      assert.deepEqual(state.afterKind.driverOrder, expectedRank);
+
+      assert.equal(state.afterRank.checked, 'market-sort-rank');
+      assert.deepEqual(state.afterRank.driverOrder, expectedRank, 'clicking Rank must restore WizMarket rank order');
+      assert.equal(state.afterRank.live, '');
+
+      for (const width of [390, 320]) {
+        await page.size(width, 844, true);
+        const mobile = await page.run(`({
+          scrollWidth: document.documentElement.scrollWidth,
+          labelsTallEnough: [...document.querySelectorAll('.market-tools fieldset label')].every(l => l.offsetHeight >= 44),
+        })`);
+        assert.ok(mobile.scrollWidth <= width, `no sideways overflow with Rank pill at ${width}px`);
+        assert.equal(mobile.labelsTallEnough, true, `sort labels including Rank must be >= 44px tall at ${width}px`);
+      }
+    } finally {
+      await page.close();
+    }
+
+    const legacyDir = makeSiteCopy();
+    t.after(() => rmSync(legacyDir, { recursive: true, force: true }));
+    const legacyBuilt = runBuild(legacyDir);
+    assert.equal(legacyBuilt.status, 0, legacyBuilt.stderr);
+    const legacyPage = await open(browser, distWorld(join(legacyDir, 'dist')));
+    try {
+      await legacyPage.size(1440, 900, false);
+      await legacyPage.go(`${SITE}/market/`);
+      await legacyPage.until('document.readyState === "complete" && !!document.querySelector(".market-card")', 'legacy market');
+      const legacy = await legacyPage.run(`(() => {
+        const cards = [...document.querySelectorAll('.market-cards > .market-card')];
+        const names = cards.map(c => c.querySelector('h3')?.textContent ?? '');
+        const sortedNames = names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+        return {
+          hasRank: Boolean(document.querySelector('#market-sort-rank')),
+          checked: document.querySelector('input[name="market-sort"]:checked')?.id ?? null,
+          byName: JSON.stringify(names) === JSON.stringify(sortedNames),
+        };
+      })()`);
+      assert.equal(legacy.hasRank, false, 'legacy non-v3 market page must not add a Rank sort control');
+      assert.equal(legacy.checked, 'market-sort-name');
+      assert.equal(legacy.byName, true);
+    } finally {
+      await legacyPage.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('market cards and listing pages share one installability rule across the committed registry and non-v3 plugin, loop, tool, factory, and persona tags', t => {
+  const extractCard = (marketHtml, id) => {
+    const start = marketHtml.indexOf(`id="listing-${id}"`);
+    assert.ok(start >= 0, `missing card for ${id}`);
+    const end = marketHtml.indexOf('</article>', start);
+    return marketHtml.slice(start, end);
+  };
+
+  const committedDir = makeSiteCopy();
+  t.after(() => rmSync(committedDir, { recursive: true, force: true }));
+  const committedBuild = runBuild(committedDir);
+  assert.equal(committedBuild.status, 0, committedBuild.stderr);
+  const committedCheck = runCheckSite(committedDir);
+  assert.equal(committedCheck.status, 0, committedCheck.stderr);
+
+  const committedIndex = JSON.parse(readFileSync(join(committedDir, 'market/registry.json'), 'utf8'));
+  const committedMarketHtml = readFileSync(join(committedDir, 'dist/market/index.html'), 'utf8');
+  for (const listing of committedIndex.listings) {
+    const cardHtml = extractCard(committedMarketHtml, listing.id);
+    const pageHtml = readFileSync(join(committedDir, `dist/market/${listing.id}/index.html`), 'utf8');
+    const cardCopy = cardHtml.includes(`data-wiz-copy="install-line-${listing.id}"`);
+    const pageCopy = pageHtml.includes(`data-wiz-copy="install-line-${listing.id}"`);
+    assert.equal(cardCopy, pageCopy, `${listing.id}: market card copy (${cardCopy}) must match listing page copy (${pageCopy})`);
+    if (cardCopy) {
+      assert.ok(cardHtml.includes(`Wiz, install ${listing.id} from WizMarket`), `${listing.id}: exact install line on card`);
+    }
+  }
+  for (const id of ['wizbar', 'wizloops-fleet-check', 'wizloops-hourly-status', 'wizloops-morning-digest', 'wizloops-stall-sweep', 'wizloops-workflow-kick', 'boat-dev', 'cloudroom', 'wizskills-grill']) {
+    assert.ok(extractCard(committedMarketHtml, id).includes(`data-wiz-copy="install-line-${id}"`), `${id} must have Install in Wiz on /market/`);
+  }
+  for (const id of ['amp', 'wizskills-dream-cycle']) {
+    assert.ok(!extractCard(committedMarketHtml, id).includes('data-wiz-copy='), `${id} (being-built) must not have Install in Wiz`);
+  }
+
+  const synthDir = makeSiteCopy();
+  t.after(() => rmSync(synthDir, { recursive: true, force: true }));
+  const baseCommit = 'a'.repeat(40);
+  const mk = (id, tags, stage = 'available') => ({
+    id,
+    name: `Example ${id}`,
+    summary: `Synthetic non-v3 ${id} listing.`,
+    tags,
+    url: `https://example.com/${id}`,
+    plugs_into: 'OpenWiz',
+    publisher: 'example-publisher',
+    stage,
+    status: 'listed',
+    ...(stage === 'being-built' ? { links: [{ label: 'Tracking issue', url: `https://example.com/${id}/issue` }] } : {}),
+  });
+  const synthIndex = {
+    commit: baseCommit,
+    contract: 'listing.v1',
+    listings: [
+      mk('alpha-cloud', ['agent-cloud']),
+      mk('beta-factory', ['factory']),
+      mk('gamma-loop', ['loop']),
+      mk('delta-misc', ['misc']),
+      mk('epsilon-persona', ['persona']),
+      mk('zeta-plugin', ['plugin']),
+      mk('eta-plugin-wip', ['plugin'], 'being-built'),
+      mk('theta-tool', ['tool']),
+    ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  };
+  const synthBuild = runBuild(synthDir, JSON.stringify(synthIndex, null, 2) + '\n');
+  assert.equal(synthBuild.status, 0, synthBuild.stderr);
+  const synthCheck = runCheckSite(synthDir);
+  assert.equal(synthCheck.status, 0, synthCheck.stderr);
+
+  const synthMarketHtml = readFileSync(join(synthDir, 'dist/market/index.html'), 'utf8');
+  const expectedInstallable = new Set(['beta-factory', 'gamma-loop', 'epsilon-persona', 'zeta-plugin', 'theta-tool']);
+  for (const listing of synthIndex.listings) {
+    const cardHtml = extractCard(synthMarketHtml, listing.id);
+    const pageHtml = readFileSync(join(synthDir, `dist/market/${listing.id}/index.html`), 'utf8');
+    const cardCopy = cardHtml.includes(`data-wiz-copy="install-line-${listing.id}"`);
+    const pageCopy = pageHtml.includes(`data-wiz-copy="install-line-${listing.id}"`);
+    assert.equal(cardCopy, pageCopy, `${listing.id}: market card and listing page installability must match`);
+    assert.equal(cardCopy, expectedInstallable.has(listing.id), `${listing.id}: expected installable=${expectedInstallable.has(listing.id)}`);
+  }
+  assert.ok(extractCard(synthMarketHtml, 'alpha-cloud').includes('>Sign up<'), 'non-v3 link-only tag must show Sign up');
+  assert.ok(extractCard(synthMarketHtml, 'eta-plugin-wip').includes('>Get it<'), 'being-built plugin must show Get it');
+});
