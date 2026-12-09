@@ -895,14 +895,33 @@ function browseMarket() {
   const container = root.querySelector('.market-cards');
   if (!container) return;
   const cards = [...container.children];
+  const orderOf = new Map(cards.map((card, index) => [card, index]));
+  const preserveRank = container.dataset.order === 'rank';
+  const nameSort = tools.querySelector('#market-sort-name');
+  if (preserveRank && nameSort && !tools.querySelector('#market-sort-rank')) {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'market-sort';
+    input.id = 'market-sort-rank';
+    const label = document.createElement('label');
+    label.htmlFor = input.id;
+    label.textContent = 'Rank';
+    nameSort.before(input, label);
+    nameSort.defaultChecked = false;
+    nameSort.checked = false;
+    input.defaultChecked = true;
+    input.checked = true;
+  }
+  const defaultSort = preserveRank ? 'market-sort-rank' : 'market-sort-name';
   const search = tools.querySelector('#market-q');
   const live = tools.querySelector('.market-live');
   const clear = tools.querySelector('#market-clear-tag');
   let tag = '';
   const kind = () => tools.querySelector('input[name="market-kind"]:checked')?.id.replace('market-kind-', '') ?? 'all';
-  const sortMode = () => tools.querySelector('input[name="market-sort"]:checked')?.id ?? 'market-sort-name';
+  const sortMode = () => tools.querySelector('input[name="market-sort"]:checked')?.id ?? defaultSort;
   const nameOf = card => card.querySelector('h3')?.textContent ?? '';
   const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' });
+  const byOrder = (a, b) => orderOf.get(a) - orderOf.get(b);
 
   const apply = () => {
     const query = search.value.trim().toLowerCase();
@@ -924,9 +943,13 @@ function browseMarket() {
       if (mode === 'market-sort-verified') {
         const delta = Number(Boolean(b.querySelector('[data-status="verified"]'))) - Number(Boolean(a.querySelector('[data-status="verified"]')));
         if (delta) return delta;
+        return preserveRank ? byOrder(a, b) : byName(a, b);
       } else if (mode === 'market-sort-kind') {
         const delta = (rank[a.dataset.kind] ?? 9) - (rank[b.dataset.kind] ?? 9);
         if (delta) return delta;
+        return preserveRank ? byOrder(a, b) : byName(a, b);
+      } else if (mode === 'market-sort-rank') {
+        return byOrder(a, b);
       }
       return byName(a, b);
     });
@@ -936,7 +959,7 @@ function browseMarket() {
     root.classList.toggle('is-filtered', filtering);
     root.classList.toggle('is-tagged', Boolean(tag));
     clear.textContent = tag ? `Clear tag ${tag}` : 'Clear tag';
-    live.textContent = filtering || mode !== 'market-sort-name' ? `Showing ${shown} of ${cards.length}` : '';
+    live.textContent = filtering || mode !== defaultSort ? `Showing ${shown} of ${cards.length}` : '';
   };
 
   search.addEventListener('input', apply);

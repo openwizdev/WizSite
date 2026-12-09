@@ -1,4 +1,5 @@
 import { clickLinkAttribute } from './count-links.mjs';
+import { categoryOf, installLine, isInstallable } from './listing-pages.mjs';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -339,23 +340,42 @@ export async function readRegistry(file = REGISTRY) {
 }
 
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const link = (href, text) => `<a href="${esc(href)}"${clickLinkAttribute(href)}${href.startsWith('#') ? '' : ' rel="noreferrer"'}>${esc(text)}</a>`;
+const RUN = /[^\s-]{15,}/g;
+const wrap = text => {
+  const value = String(text);
+  let out = '';
+  let last = 0;
+  for (const match of value.matchAll(RUN)) {
+    out += esc(value.slice(last, match.index));
+    out += match[0].match(/.{1,12}/gsu).map(esc).join('<wbr>');
+    last = match.index + match[0].length;
+  }
+  return out + esc(value.slice(last));
+};
+const link = (href, text, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}"${clickLinkAttribute(href)}${href.startsWith('#') ? '' : ' rel="noreferrer"'}>${esc(text)}</a>`;
 export const tagsOf = index => [...new Set(index.listings.flatMap(listing => listing.tags))].sort();
 
 const KIND_ORDER = ['driver', 'harness', 'skill'];
+const LINK_ONLY_CATEGORIES = new Set(['agent-cloud', 'compute', 'ci', 'model-provider']);
 const kindOf = listing => KIND_ORDER.find(kind => listing.contract === 'listing.v3'
   ? listing.category === kind : listing.tags.includes(kind)) ?? 'other';
 const kindWord = listing => {
+  if (listing.contract === 'listing.v3') {
+    if (listing.category === 'ci') return 'CI';
+    const words = listing.category.replaceAll('-', ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
   const kind = kindOf(listing);
-  const word = listing.contract === 'listing.v3' ? listing.category : kind === 'other' ? listing.tags[0] : kind;
+  const word = kind === 'other' ? listing.tags[0] : kind;
   return word.charAt(0).toUpperCase() + word.slice(1);
 };
+const isLinkOnly = listing => LINK_ONLY_CATEGORIES.has(categoryOf(listing));
 
 function status(listing) {
   if (listing.status !== 'verified') {
     let detail = 'A link, not proven.';
-    if (listing.status === 'unverified') detail = `${esc(listing.reason)} (${listing.since})`;
-    if (listing.status === 'experimental') detail = esc(listing.gate_result);
+    if (listing.status === 'unverified') detail = `${wrap(listing.reason)} · Since <time datetime="${esc(listing.since)}">${esc(listing.since)}</time>`;
+    if (listing.status === 'experimental') detail = wrap(listing.gate_result);
     return `<p class="market-status" data-status="${listing.status}"><span class="market-badge">${STATUS_LABELS[listing.status]}</span> ${detail}</p>`;
   }
   const proofs = [];
@@ -371,21 +391,69 @@ function stage(listing) {
   return `<p class="market-stage" data-stage="being-built">Being built: ${link(work.url, work.label)}</p>`;
 }
 
+function metrics(listing) {
+  if (listing.contract !== 'listing.v3' && !listing.counts && typeof listing.success_rate !== 'number') return '';
+  const items = [];
+  if (listing.proof?.receipt) {
+    const date = listing.proof.receipt.date;
+    items.push(`<li>Receipt: <time datetime="${esc(date)}">${esc(date)}</time></li>`);
+  } else if (listing.contract === 'listing.v3') {
+    items.push('<li>Receipt unavailable</li>');
+  }
+  if (listing.counts) {
+    const { installs, factories } = listing.counts;
+    items.push(`<li>${installs} ${installs === 1 ? 'install' : 'installs'}</li>`);
+    if (typeof listing.success_rate === 'number' && Number.isFinite(listing.success_rate)) {
+      items.push(`<li>${Math.round(listing.success_rate * 100)}% success rate</li>`);
+    } else {
+      items.push('<li>Success rate unavailable</li>');
+    }
+    items.push(`<li>Works on ${factories} ${factories === 1 ? 'factory' : 'factories'}</li>`);
+  } else if (typeof listing.success_rate === 'number' && Number.isFinite(listing.success_rate)) {
+    items.push(`<li>${Math.round(listing.success_rate * 100)}% success rate</li>`);
+  }
+  return items.length ? `<ul class="market-metrics" aria-label="Listing metrics">${items.join('')}</ul>` : '';
+}
+
+function referral(listing) {
+  if (!listing.referral) return '';
+  return `<p class="market-referral"><span class="market-badge">Referral</span> ${link(listing.referral.url, listing.referral.vendor)}</p>`;
+}
+
+function installAction(listing) {
+  if (!isInstallable(listing)) return '';
+  const lineId = `install-line-${listing.id}`;
+  const statusId = `install-status-${listing.id}`;
+  return '<div class="market-install">'
+    + `<code id="${lineId}" class="market-install-line">${installLine(listing)}</code>`
+    + `<button type="button" class="market-copy" data-wiz-copy="${lineId}" aria-describedby="${statusId}">Install in Wiz</button>`
+    + `<p id="${statusId}" class="market-live" role="status" aria-live="polite"></p>`
+    + '</div>';
+}
+
 function card(listing) {
   const tags = listing.tags.map(tag => `<li>${link(`#tag-${tag}`, tag)}</li>`).join('');
   const extra = (listing.links ?? []).slice(listing.stage === 'being-built' ? 1 : 0);
-  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" aria-labelledby="name-${listing.id}">`
+  const v3Attrs = (listing.contract === 'listing.v3' ? ` data-category="${listing.category}"` : '')
+    + (listing.rank !== undefined ? ` data-rank="${listing.rank}"` : '')
+    + (listing.contract ? ` data-contract="${listing.contract}"` : '');
+  const primaryLabel = isLinkOnly(listing) ? 'Sign up' : 'Get it';
+  const primaryClass = isInstallable(listing) ? '' : 'market-cta';
+  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}"${v3Attrs} aria-labelledby="name-${listing.id}">`
     + '<div class="market-card-top">'
     + `<p class="market-kicker">${esc(kindWord(listing))}</p>`
     + `<h3 id="name-${listing.id}">${esc(listing.name)}</h3>`
     + '</div>'
-    + `<p class="market-summary">${esc(listing.summary)}</p>`
+    + `<p class="market-summary">${wrap(listing.summary)}</p>`
     + `<div class="market-flags">${status(listing)}${stage(listing)}</div>`
-    + `<dl><dt>Plugs into</dt><dd>${esc(listing.plugs_into)}</dd>`
-    + (listing.login ? `<dt>Login</dt><dd>${esc(listing.login)}</dd>` : '')
+    + metrics(listing)
+    + referral(listing)
+    + `<dl><dt>Plugs into</dt><dd>${wrap(listing.plugs_into)}</dd>`
+    + (listing.login ? `<dt>Login</dt><dd>${wrap(listing.login)}</dd>` : '')
     + `<dt>Publisher</dt><dd>${esc(listing.publisher)}</dd></dl>`
     + `<ul class="market-tags" aria-label="Tags">${tags}</ul>`
-    + `<p class="market-links">${[link(listing.url, 'Get it'), ...extra.map(l => link(l.url, l.label))].join('')}</p>`
+    + installAction(listing)
+    + `<p class="market-links">${[link(listing.url, primaryLabel, primaryClass), ...extra.map(l => link(l.url, l.label))].join('')}</p>`
     + '</article>';
 }
 
@@ -428,7 +496,7 @@ export function render(index) {
   const all = `<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>`
     + stats
     + `<p class="market-count">From WizMarket at commit <code>${index.commit.slice(0, 12)}</code>.</p>`
-    + `<div class="market-cards">${listings.map(card).join('')}</div></section>`;
+    + `<div class="market-cards"${hasV3 ? ' data-order="rank"' : ''}>${listings.map(card).join('')}</div></section>`;
   const byTag = `<section class="market-by-tag" aria-labelledby="by-tag"><h2 id="by-tag">By tag</h2>${tags.map(tag => `<section class="market-tag" id="tag-${tag}" aria-labelledby="heading-tag-${tag}"><h3 id="heading-tag-${tag}">${esc(tag)}</h3><ul>`
     + listings.filter(listing => listing.tags.includes(tag)).map(listing => `<li>${link(`#listing-${listing.id}`, listing.name)} <span>${STATUS_LABELS[listing.status]}</span></li>`).join('')
     + '</ul></section>').join('')}</section>`;
