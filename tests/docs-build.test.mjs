@@ -98,6 +98,53 @@ test('raw HTML, scripts and unsafe link schemes in a source stay inert text', as
   }
 });
 
+const articleOf = async (prefix, lines) => {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  try {
+    await writeFile(join(dir, 'README.md'), lines.join('\n'));
+    const pages = await buildDocs([{ ...source, pages: [{ source: 'README.md', route: '/docs/labels/' }] }], () => dir);
+    return pages.get('/docs/labels/').article;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+};
+
+test('inline code inside a link label renders as code in a paragraph, heading, list item and table cell', async () => {
+  const article = await articleOf('docs-build-labels-', [
+    '# Labels',
+    '',
+    'Run [`grill`](skills/grill/SKILL.md) and [the `plan` step](guides/start.md#plan), with `plain code` beside it.',
+    '',
+    '## See [`start`](guides/start.md)',
+    '',
+    '- [`item`](guides/item.md)',
+    '',
+    '| Id | Use |',
+    '| --- | --- |',
+    '| [`loop-1`](loops/one.md) | a loop |',
+  ]);
+  assert.deepEqual([...article.matchAll(/<a href="[^"]*">(.*?)<\/a>/g)].map(([, label]) => label), [
+    '<code>grill</code>',
+    'the <code>plan</code> step',
+    '<code>start</code>',
+    '<code>item</code>',
+    '<code>loop-1</code>',
+  ]);
+  assert.equal([...article.matchAll(/<code>/g)].length, 6);
+  assert.ok(!article.includes('undefined'), article);
+});
+
+test('inline code inside an image\'s alt text renders as code', async () => {
+  const article = await articleOf('docs-build-alt-', ['# Alt', '', 'A picture ![`shot` of it](art/picture.png) here.']);
+  assert.equal(article.split('\n')[1], '<p>A picture <code>shot</code> of it here.</p>');
+});
+
+test('a stray marker character in a source is dropped and never stands for a code span or a link', async () => {
+  const article = await articleOf('docs-build-marker-', ['# Marker', '', 'Stray \u00000\u0000 and \u00010\u0001 marks beside `kept` and [`more`](guides/start.md).']);
+  const pinned = `https://github.com/${cases.repository}/blob/${cases.revision}/guides/start.md`;
+  assert.equal(article.split('\n')[1], `<p>Stray 0 and 0 marks beside <code>kept</code> and <a href="${pinned}"><code>more</code></a>.</p>`);
+});
+
 test('the manifest pins every source to a full commit and gives each page one docs route', async () => {
   const manifest = await readManifest(new URL('../scripts/docs-sources.json', import.meta.url));
   const routes = manifest.flatMap(({ pages }) => pages.map(({ route }) => route));
