@@ -39,11 +39,28 @@ test('every link is inside the site or on GitHub at the pinned commit', async ()
 test('a shell fence is copied as text: nothing in it runs and nothing in it becomes a link', async () => {
   const pages = await buildDocs([source], () => corpus);
   const readme = pages.get('/docs/example/').article;
-  const fences = [...readme.matchAll(/<pre><code class="language-sh">([\s\S]*?)<\/code><\/pre>/g)].map(([, body]) => body);
+  const fences = [...readme.matchAll(/<pre tabindex="0"><code class="language-sh">([\s\S]*?)<\/code><\/pre>/g)].map(([, body]) => body);
   const escaped = expected.shellFence.command.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
   assert.deepEqual(fences, [`${escaped}\n`]);
   assert.ok(!/<script/i.test(readme));
+});
+
+test('an absolute link into the source\'s own repository follows the pin like a relative one', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'docs-build-own-'));
+  try {
+    await mkdir(join(dir, 'guides'));
+    await writeFile(join(dir, 'README.md'), `# Own\n\n[start](https://github.com/${cases.repository}/blob/v9.9.9/guides/start.md#step) [file](https://GitHub.com/${cases.repository}/tree/main/tools/) [other](https://github.com/synthetic-docs-fixture/other/blob/main/README.md)\n`);
+    await writeFile(join(dir, 'guides', 'start.md'), '# Start\n');
+    const pages = await buildDocs([{ ...source, pages: [{ source: 'README.md', route: '/docs/own/' }, { source: 'guides/start.md', route: '/docs/own/start/' }] }], () => dir);
+    assert.deepEqual(hrefs(pages.get('/docs/own/').article), [
+      '/docs/own/start/#step',
+      `https://github.com/${cases.repository}/tree/${cases.revision}/tools`,
+      'https://github.com/synthetic-docs-fixture/other/blob/main/README.md',
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a source file missing at its pin fails the build with one reason', async () => {
@@ -93,7 +110,7 @@ test('the manifest pins every source to a full commit and gives each page one do
   await assert.rejects(readManifest(new URL('docs-sources-bad.json', `file://${tmpdir()}/`)), /docs-build: cannot read/);
 });
 
-test('saving a checkout refuses a revision the source does not have and keeps an existing saved checkout', async () => {
+test('saving a checkout refuses a missing revision or one without the docs-commands check, and keeps an existing saved checkout', async () => {
   const work = await mkdtemp(join(tmpdir(), 'docs-build-save-'));
   try {
     const origin = join(work, 'origin');
@@ -102,6 +119,11 @@ test('saving a checkout refuses a revision the source does not have and keeps an
     git('init', '-q', '-b', 'main');
     await writeFile(join(origin, 'README.md'), '# Saved\n');
     git('add', 'README.md');
+    git('commit', '-q', '-m', 'unchecked');
+    const unchecked = git('rev-parse', 'HEAD').trim();
+    await mkdir(join(origin, '.github', 'workflows'), { recursive: true });
+    await writeFile(join(origin, '.github', 'workflows', 'docs-commands.yml'), 'name: Docs commands\n');
+    git('add', '.github');
     git('commit', '-q', '-m', 'one');
     const revision = git('rev-parse', 'HEAD').trim();
     const cache = join(work, 'cache');
@@ -114,6 +136,9 @@ test('saving a checkout refuses a revision the source does not have and keeps an
     assert.equal(await readFile(join(dir, 'README.md'), 'utf8'), '# Saved\n');
     const absent = { ...good, revision: 'f'.repeat(40) };
     await assert.rejects(saveCheckout(absent, cache, origin), { message: `docs-build: synthetic/saved@${'f'.repeat(40)}: could not fetch the pinned commit` });
+    await assert.rejects(saveCheckout({ ...good, revision: unchecked }, cache, origin), {
+      message: `docs-build: synthetic/saved@${unchecked}: the pinned commit does not run the docs-commands check (.github/workflows/docs-commands.yml)`,
+    });
     assert.deepEqual((await readdir(join(cache, 'synthetic', 'saved'))).sort(), [revision]);
   } finally {
     await rm(work, { recursive: true, force: true });
