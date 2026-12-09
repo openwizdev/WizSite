@@ -3403,6 +3403,7 @@ def check_showcase_fixtures():
 def main():
     check_showcase_fixtures()
     subprocess.run(['node', '--test', 'showcase/tests/render.test.mjs'], cwd=ROOT, check=True)
+    subprocess.run(['node', '--test', 'tests/docs-build.test.mjs', 'tests/docs-source-fixtures/check.test.mjs'], cwd=ROOT, check=True)
     output = ROOT / 'dist'
     check_site(output, report_delivery=True)
     for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, DEPLOY_COMMIT, SHOWCASE_PAGE} - DISCOVERY_FILES:

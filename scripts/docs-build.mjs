@@ -96,15 +96,17 @@ export function slug(text) {
 // Where a link in a source goes on the site: its docs page, this page's own anchor, an https page elsewhere, or the
 // file on GitHub at the pinned commit. Anything else (another scheme, a path outside the repository) is no link.
 export function destination(href, from, source, routes) {
-  const target = href.trim();
+  let target = href.trim();
   if (target.startsWith('#')) return target.length > 1 ? target : null;
+  const own = target.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|tree)\/[^/#?]+(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i);
+  if (own && own[1].toLowerCase() === source.repository.toLowerCase()) target = `${own[2] || '/'}${own[4] ?? ''}`;
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(target) || target.startsWith('//')) {
     return /^https?:\/\/[^\s"<>]+$/i.test(target) ? target : null;
   }
   const [beforeFragment, fragment] = target.split('#', 2);
   const path = beforeFragment.split('?')[0];
   const joined = path.startsWith('/') ? path.slice(1) : posix.join(posix.dirname(from), path);
-  const resolved = posix.normalize(joined || '.');
+  const resolved = posix.normalize(joined || '.').replace(/(.)\/$/, '$1');
   if (resolved === '..' || resolved.startsWith('../') || /[\s"<>\\]/.test(resolved)) return null;
   const tail = fragment ? `#${fragment}` : '';
   const route = routes.get(resolved);
