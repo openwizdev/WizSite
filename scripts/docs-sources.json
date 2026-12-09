@@ -1,0 +1,50 @@
+{
+  "sources": [
+    {
+      "repository": "openwizdev/OpenWiz",
+      "revision": "e533da4253d6a1ccd531a4ece865d9872baa8985",
+      "pages": [
+        {"source": "README.md", "route": "/docs/", "title": "OpenWiz"},
+        {"source": "docs/bench.md", "route": "/docs/bench/"},
+        {"source": "docs/ci.md", "route": "/docs/ci/"},
+        {"source": "docs/cli.md", "route": "/docs/cli/"},
+        {"source": "docs/first-hour.md", "route": "/docs/first-hour/"},
+        {"source": "docs/grok-bot.md", "route": "/docs/grok-bot/"},
+        {"source": "docs/hosts.md", "route": "/docs/hosts/"},
+        {"source": "docs/loop-runners.md", "route": "/docs/loop-runners/"},
+        {"source": "docs/memo.md", "route": "/docs/memo/"},
+        {"source": "docs/personas.md", "route": "/docs/personas/"},
+        {"source": "docs/settings.md", "route": "/docs/settings/"},
+        {"source": "docs/wizmarket-live-check.md", "route": "/docs/wizmarket-live-check/"}
+      ]
+    },
+    {
+      "repository": "openwizdev/WizSkills",
+      "revision": "e7ddd8db04396cd17ff96fcbf29d448460f872c2",
+      "pages": [
+        {"source": "README.md", "route": "/docs/wizskills/"}
+      ]
+    },
+    {
+      "repository": "openwizdev/WizLoops",
+      "revision": "24c4b419f746c9c1b1d0142d15c6aba8b69620c9",
+      "pages": [
+        {"source": "README.md", "route": "/docs/wizloops/"}
+      ]
+    },
+    {
+      "repository": "openwizdev/WizPlugins",
+      "revision": "6b0dd85fc9f4462916ec9adfd4d1a622c27fb1cd",
+      "pages": [
+        {"source": "README.md", "route": "/docs/wizplugins/"}
+      ]
+    },
+    {
+      "repository": "openwizdev/WizMarket",
+      "revision": "3e39df06b664c05432058db7143e890cc6da283e",
+      "pages": [
+        {"source": "README.md", "route": "/docs/wizmarket/"}
+      ]
+    }
+  ]
+}

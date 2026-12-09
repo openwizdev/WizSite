@@ -14,6 +14,7 @@ import { PAGE as countersPage, readDaily, render as renderCounters, summary as c
 import { pageFile, site, siteRegistry } from './scripts/registry.mjs';
 import { sitemapFiles } from './scripts/sitemap.mjs';
 import { loadShareImages, withShareImage } from './scripts/og-images.mjs';
+import { buildDocs, pageFile as docsPageFile, readManifest as readDocsSources, renderPage as renderDocsPage, saveCheckout } from './scripts/docs-build.mjs';
 
 import { answerPath, readAnswers, relatedQuestions, renderAnswer } from './scripts/answers.mjs';
 
@@ -73,7 +74,7 @@ const npmHashed = { 'vendor/gsap-3.15.1.min.js': 'node_modules/gsap/dist/gsap.mi
 const npmVendor = { 'app/vendor/dagre-3.1.3.min.js': 'node_modules/@dagrejs/dagre/dist/dagre.min.js', 'app/vendor/dagre-LICENSE.txt': 'node_modules/@dagrejs/dagre/LICENSE' };
 const fonts = ['fonts/Geist-var.woff2', 'fonts/GeistMono-var.woff2'];
 const loader = ['wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'];
-const hashed = ['tokens.css', 'site.css', 'changelog/changelog.css', 'market/market.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
+const hashed = ['tokens.css', 'site.css', 'changelog/changelog.css', 'market/market.css', 'docs-site/docs.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
 const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/openwiz-lockup.svg', 'brand/og.png'];
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const files = ['_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt'];
@@ -180,6 +181,15 @@ for (const listing of registry.listings) {
 const discovery = { ...crawlerFiles(about, guide, mirrors, pageRegistry), ...sitemapFiles(pageRegistry), [FEED_PATH]: feed };
 for (const [file, data] of Object.entries(discovery)) await put(file, data);
 await put('ask-index.json', await (await import('./scripts/ask-index.mjs')).snapshotIndex(output, new URL('ask-docs/', root)));
+const docsSources = await readDocsSources(new URL('scripts/docs-sources.json', root));
+const docsPages = await buildDocs(docsSources, source => saveCheckout(source));
+const docsTemplate = await readFile(new URL('docs-site/page.html', root), 'utf8');
+for (const [route, page] of docsPages) {
+  let html = renderDocsPage(docsTemplate, page).replace('<template data-slot="top-bar"></template>', () => topBar);
+  for (const [file, name] of Object.entries(names)) html = html.replaceAll(`"/${file}"`, `"/${name}"`);
+  await put(docsPageFile(route), withFooter(withCta(html)));
+}
+console.log(`Docs: ${docsPages.size} pages from ${docsSources.length} pinned sources`);
 await put('deploy-commit.txt', `${deployCommit}\n`);
 for (const [file, source] of Object.entries(npmVendor)) await put(file, await readFile(new URL(source, root)));
 for (const file of files) {

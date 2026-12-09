@@ -206,7 +206,8 @@ PAGE_STYLES = {'changelog/index.html': 'changelog/changelog.css', 'market/index.
 LOADER_STYLE, LOADER_SCRIPT = 'wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'
 LOADER_PAGES = ('index.html', 'faq/index.html')
 LOADER_BUDGET = 10_240
-HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), 'market/copy.js', LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
+DOCS_STYLE = 'docs-site/docs.css'
+HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), DOCS_STYLE, 'market/copy.js', LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
 APP_PAGE = 'app/index.html'
 APP_STYLE = 'app/ember.css'
 APP_FOUND = {(folder, ext): tuple(sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).glob(f'*.{ext}')))
@@ -376,7 +377,7 @@ TEAM_NEVER = re.compile(r'\binstall|\bguarantee|\bpric(?:e|es|ing)\b|\bcost|\bfr
 REPORT_LINK = 'https://github.com/openwizdev/openwiz/issues/new?template=feedback.yml'
 FOOTER = (ROOT / 'footer.html').read_text()
 FOOTER_SLOT = '<template data-slot="footer"></template>\n'
-FOOTER_LINKS = (('/what-is-openwiz/', 'What is OpenWiz?'), ('/guides/run-many-coding-agents/', 'Guide'), ('/drivers/', 'Drivers'), ('/market/', 'Market'), ('/changelog/', 'Changelog'), ('/pricing/', 'Pricing'), ('https://github.com/openwizdev/openwiz#readme', 'Docs'),
+FOOTER_LINKS = (('/what-is-openwiz/', 'What is OpenWiz?'), ('/guides/run-many-coding-agents/', 'Guide'), ('/drivers/', 'Drivers'), ('/market/', 'Market'), ('/changelog/', 'Changelog'), ('/pricing/', 'Pricing'), ('/docs/', 'Docs'),
                 ('/faq/', 'FAQ'), ('/app/', 'The app'), (REPORT_LINK, 'Report a problem'), ('/team/', 'For teams'),
                 ('https://github.com/openwizdev/openwiz', 'GitHub'), ('https://x.com/openwiz', 'X @openwiz'))
 FOOTER_LINE = 'Apache-2.0. Owned by no one.'
@@ -1938,6 +1939,50 @@ def expected_deploy_commit():
     return '0' * 40
 
 
+DOCS_SOURCES = ROOT / 'scripts/docs-sources.json'
+DOCS_ARTICLE = re.compile(r'<article class="docs-article" data-docs-repository="([^"]+)" data-docs-revision="([0-9a-f]{40})">([\s\S]*?)</article>')
+
+
+def docs_pages(manifest=DOCS_SOURCES):
+    sources = json.loads(manifest.read_text())['sources']
+    return {page['route'].lstrip('/') + 'index.html': (source['repository'], source['revision'])
+            for source in sources for page in source['pages']}
+
+
+def check_docs_pages(root, names, targets, manifest=DOCS_SOURCES):
+    for name, (repository, revision) in docs_pages(manifest).items():
+        path = root / name
+        html = path.read_text()
+        page = Page(html)
+        expected = [f'/{names["tokens.css"]}', f'/{names["site.css"]}', f'/{names[DOCS_STYLE]}']
+        assert page.stylesheets == expected, f'{name} must apply exactly {expected}, got {page.stylesheets}'
+        assert page.scripts == [f'/{names["site.js"]}'] and not page.inline_scripts, f'{name}: a docs page runs only site.js'
+        assert html.count(FOOTER) == 1 and html.rstrip().endswith(FOOTER + '</body></html>'), f'{name} ends with the one site footer'
+        articles = DOCS_ARTICLE.findall(html)
+        assert len(articles) == 1, f"{name}: one docs article"
+        found_repository, found_revision, article = articles[0]
+        assert (found_repository, found_revision) == (repository, revision), f'{name}: the article is not from its pinned source'
+        assert not re.search(r'<(?:script|style|iframe|object|embed|img|form|input)\b|\son[a-z]+\s*=', article, re.I), \
+            f'{name}: source markup reached the page'
+        pinned = re.compile(rf'https://github\.com/{re.escape(repository)}/(?:blob|tree)/{revision}/', re.I)
+        for href in re.findall(r'<a href="([^"]*)"', article):
+            ref = unescape(href)
+            url = urlsplit(ref)
+            if url.scheme or url.netloc:
+                assert url.scheme in ('https', 'http') and url.netloc and not url.username and not url.password, \
+                    f'{name}: unexpected external URL {ref}'
+                if url.netloc.lower() == 'github.com' and url.path.lower().startswith(f'/{repository.lower()}/'):
+                    assert pinned.match(ref) or not re.match(rf'/{re.escape(repository)}/(?:blob|tree)/', url.path, re.I), \
+                        f'{name}: a source repository link off its pin: {ref}'
+                continue
+            assert ref.startswith(('#', '/docs/')), f'{name}: a docs link leaves the docs: {ref}'
+            check_ref(root, path, ref, targets)
+        for ref in page.refs:
+            if not urlsplit(ref).scheme and not ref.startswith('#'):
+                check_ref(root, path, ref, targets)
+        check_privacy('dist/' + name, path.read_bytes())
+
+
 def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report_delivery=False):
     files = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     names = built_fingerprints(root)
@@ -1946,7 +1991,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     sitemap_files = set(section_sitemap_urls(discovery))
     listing_registry = registry if all((root / rel).is_file() for rel in listing_page_paths(registry)) else ROOT / 'market/registry.json'
     listing_pages = listing_page_paths(listing_registry)
-    assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages, \
+    assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages | set(docs_pages()), \
         'unexpected or missing build output'
     deploy_commit = (root / 'deploy-commit.txt').read_text(encoding='utf-8')
     assert re.fullmatch(r'[0-9a-f]{40}\n', deploy_commit), 'invalid deploy-commit.txt'
@@ -1957,6 +2002,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     pages = {root / name: parsed[name] for name in SITE_PAGES}
     targets = {root / name: parsed[name] for name in discovery}
     targets.update({root / name: Page((root / name).read_text()) for name in listing_pages})
+    targets.update({root / name: Page((root / name).read_text()) for name in docs_pages()})
     for name in discovery.keys() - set(ALL_PAGES):
         path = root / name
         page = parsed[name]
@@ -2227,6 +2273,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         check_page_delivery(root, name, indexable=discovery[name]['indexable'], page=page, report=report_delivery)
     if listing_registry == registry:
         check_listing_pages(root, listing_registry, names, targets)
+    check_docs_pages(root, names, targets)
 
 
 class Outline(HTMLParser):
@@ -3354,6 +3401,7 @@ def check_showcase_fixtures():
 def main():
     check_showcase_fixtures()
     subprocess.run(['node', '--test', 'showcase/tests/render.test.mjs'], cwd=ROOT, check=True)
+    subprocess.run(['node', '--test', 'tests/docs-build.test.mjs', 'tests/docs-source-fixtures/check.test.mjs'], cwd=ROOT, check=True)
     output = ROOT / 'dist'
     check_site(output, report_delivery=True)
     for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, DEPLOY_COMMIT, SHOWCASE_PAGE} - DISCOVERY_FILES:
