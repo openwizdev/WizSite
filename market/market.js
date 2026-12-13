@@ -214,7 +214,6 @@
 
     const character = svgEl('g', { class: 'wf-char' });
 
-    // Feet
     character.append(
       svgEl('ellipse', { cx: 103, cy: 148, rx: 14, ry: 7.5, fill: skin.shade, stroke: ink, 'stroke-width': 3 }),
       svgEl('ellipse', { cx: 137, cy: 148, rx: 14, ry: 7.5, fill: skin.shade, stroke: ink, 'stroke-width': 3 }),
@@ -222,7 +221,6 @@
       svgEl('ellipse', { cx: 135, cy: 146, rx: 8, ry: 3.2, fill: skin.hi, opacity: '0.55' }),
     );
 
-    // Waving left arm & right arm
     character.append(
       svgEl('path', {
         d: 'M86 116 C70 112 62 98 67 86 C71 78 82 81 82 91 C82 98 86 102 92 104 Z',
@@ -234,13 +232,11 @@
       }),
     );
 
-    // Round body / head
     character.append(
       svgEl('rect', { x: 84, y: 66, width: 72, height: 76, rx: 34, fill: `url(#${uid}-skin)`, stroke: ink, 'stroke-width': 3.2 }),
       svgEl('ellipse', { cx: 104, cy: 82, rx: 12, ry: 7, fill: '#ffffff', opacity: '0.18', transform: 'rotate(-20 104 82)' }),
     );
 
-    // Outfit layer
     const outfitGroup = svgEl('g', { class: 'wf-outfit' });
     if (config.outfit === 'overalls') {
       outfitGroup.append(
@@ -287,7 +283,6 @@
         svgEl('path', { d: 'M120 120 L125 129 L120 138 L115 129 Z', fill: pal.trim, stroke: ink, 'stroke-width': 1.8 }),
       );
     } else {
-      // Classic embroidered Mage Robe / Scholar Tunic
       outfitGroup.append(
         svgEl('path', { d: 'M84 109 Q120 121 156 109 L162 145 Q120 150 78 145 Z', fill: `url(#${uid}-robe)`, stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
         svgEl('path', { d: 'M84 111 Q120 125 156 111', fill: 'none', stroke: pal.trim, 'stroke-width': 4, 'stroke-linecap': 'round' }),
@@ -297,7 +292,6 @@
     }
     character.append(outfitGroup);
 
-    // Beard under mouth
     if (config.beard === 'zig') {
       character.append(svgEl('path', {
         d: 'M102 108 L108 119 L114 113 L120 123 L126 113 L132 119 L138 108 Z',
@@ -320,13 +314,11 @@
       }));
     }
 
-    // Iconic toothy OpenWiz smile
     character.append(
       svgEl('rect', { x: 101, y: 97, width: 38, height: 13, rx: 6.5, fill: '#f9eedc', stroke: ink, 'stroke-width': 2.6 }),
       svgEl('path', { d: 'M111 98 V109 M120 98 V109 M129 98 V109', stroke: ink, 'stroke-width': 2.1 }),
     );
 
-    // Iconic touching OpenWiz eyes + pupils (track pointer!)
     const eyesGroup = svgEl('g', { class: 'wf-eyes' }, [
       svgEl('circle', { cx: 111, cy: 85, r: 10.5, fill: '#fcf3e3', stroke: ink, 'stroke-width': 2.8 }),
       svgEl('circle', { cx: 129, cy: 85, r: 10.5, fill: '#fcf3e3', stroke: ink, 'stroke-width': 2.8 }),
@@ -348,7 +340,6 @@
     }
     eyesGroup.append(pupils);
 
-    // Eyewear overlay
     if (config.eyes === 'specs') {
       eyesGroup.append(
         svgEl('circle', { cx: 111, cy: 85, r: 12.2, fill: 'none', stroke: '#f2c27b', 'stroke-width': 2.4 }),
@@ -374,7 +365,6 @@
     }
     character.append(eyesGroup);
 
-    // Astronaut glass bubble if astro hat
     if (config.hat === 'astro') {
       character.append(
         svgEl('circle', { cx: 120, cy: 90, r: 34, fill: 'rgba(180,245,230,0.12)', stroke: pal.accent, 'stroke-width': 3.2 }),
@@ -382,7 +372,6 @@
       );
     }
 
-    // Hats!
     const hatGroup = svgEl('g', { class: 'wf-hat' });
     if (config.hat === 'hardhat') {
       hatGroup.append(
@@ -422,7 +411,6 @@
         svgEl('circle', { cx: 131, cy: 58, r: 6.5, fill: '#83d7bd', stroke: ink, 'stroke-width': 2.2 }),
       );
     } else {
-      // Classic iconic curled Wiz hat (also sits atop Astro bubble!)
       const dy = config.hat === 'astro' ? -6 : 0;
       hatGroup.append(
         svgEl('path', {
@@ -441,7 +429,6 @@
     }
     character.append(hatGroup);
 
-    // Held prop in left waving hand (x ~ 66, y ~ 86)
     const propGroup = svgEl('g', { class: 'wf-prop' });
     if (config.prop === 'wand') {
       propGroup.append(
@@ -547,7 +534,6 @@
       saveStore(STORE_WIZ, savedWizes);
     };
 
-    // 1. Atmospheric Bazaar Hero Banner above filters
     const titleBar = root.querySelector('.market-title');
     const lead = root.querySelector('.lead');
     if (titleBar && lead) {
@@ -625,7 +611,6 @@
       });
     }
 
-    // 2. Hydrate every card with a collectible Wiz character stage + controls
     let activeModalItem = null;
 
     for (const card of cards) {
@@ -678,7 +663,6 @@
       stage.append(portrait, topBadges, customLabel, stageTools);
       card.prepend(stage);
 
-      // Add "Add to crew" button in card links
       const linksRow = card.querySelector('.market-links');
       const crewBtn = document.createElement('button');
       crewBtn.type = 'button';
@@ -714,7 +698,6 @@
       updateCrewBtn();
       itemMap.set(id, item);
 
-      // Subtle eye tracking on hover
       if (!REDUCED) {
         stage.addEventListener('pointermove', event => {
           const pupils = portrait.querySelector('.wf-pupils');
@@ -750,7 +733,6 @@
       });
     }
 
-    // 3. Per-Item Wiz Wardrobe / Customizer Dialog
     const dialog = document.createElement('dialog');
     dialog.className = 'wiz-forge-dialog';
     dialog.setAttribute('aria-labelledby', 'wf-dialog-title');
@@ -943,7 +925,6 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
-    // 4. Floating "Your Wiz Crew" Shopping Dock
     const dock = document.createElement('aside');
     dock.className = 'wiz-crew-dock';
     dock.setAttribute('aria-label', 'Your selected Wiz crew');
