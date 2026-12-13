@@ -754,15 +754,16 @@ test('trial switch: ?trial=video|card is kept and stripped, a bad value is ignor
     assert.equal(await run.page.run('OW.data.trial.get()'), 'off');
     const item = result(71);
     await trialCards(run, [item]);
-    assert.equal((await run.page.run(CLIP(item.key))).src, item.result.url, 'trial off does not play a same-origin result clip');
+    assert.equal(await run.page.run(CLIP(item.key)), null, 'trial off plays a result clip');
+    assert.deepEqual(await run.page.run(PROOF(item.key)), [], 'trial off shows the proof card');
     await tapIn(run, item.key, 'Ship it');
     await tapIn(run, item.key, 'Post it');
     await run.page.until(`${scope(item.key)}.querySelector('[data-outcome="posted"]')`, 'the posted outcome');
     assert.deepEqual(await run.page.run(LOG), [], 'trial off wrote a log');
     const offsite = withClip(72, 'https://videos.example.com/result.mp4');
     await trialCards(run, [offsite]);
-    assert.deepEqual(await run.page.run(PROOF(offsite.key)), offsite.result.proof, 'an off-site clip does not fall back to the proof card');
-    assert.ok(await run.page.run(LINK('https://videos.example.com/result.mp4')), 'trial off hides the off-site clip link');
+    assert.deepEqual(await run.page.run(PROOF(offsite.key)), [], 'trial off shows the proof card for an off-site clip');
+    assert.equal(await run.page.run(LINK('https://videos.example.com/result.mp4')), false, 'trial off links the result clip');
     assert.ok(!run.world.log.some(r => /videos\.example\.com/.test(r.url)), 'the off-site clip was requested');
     const headers = await readFile(new URL('_headers', ROOT), 'utf8');
     assert.match(headers, /^\/clips\/\*\n  X-Robots-Tag: noindex$/m, 'clips are not noindex');
@@ -813,6 +814,132 @@ test('trial log: keys, arms, events and times only, capped at 500, and the You p
     await new Promise(resolve => setTimeout(resolve, 1000));
     assert.equal(await run.page.run(`document.querySelector('.trial-tools')`), null, 'trial off shows the trial tools');
     assert.deepEqual(run.world.violations, []);
+  } finally {
+    await run.close();
+  }
+});
+
+test('trial R1: with the trial off a result-bearing spec keeps today\'s card, and a visible Post it posts with the card mostly off screen', async () => {
+  const run = await start();
+  try {
+    const withResult = result(71);
+    const ordinary = { ...result(72), result: null };
+    await trialCards(run, [withResult, ordinary], { height: 700, after: 3000 });
+    assert.equal(await run.page.run('OW.data.trial.get()'), 'off');
+    const kinds = await run.page.run(`[...document.querySelectorAll('#under-test .spec-card-kind')].map(p => p.textContent)`);
+    assert.deepEqual(kinds, ['A spec to watch and steer', 'A spec to watch and steer'], 'trial off changed a card heading');
+    for (const item of [withResult, ordinary]) {
+      assert.equal(await run.page.run(CLIP(item.key)), null, `trial off shows a result clip on #${item.subject.number}`);
+      assert.deepEqual(await run.page.run(PROOF(item.key)), [], `trial off shows proof lines on #${item.subject.number}`);
+      assert.match(await run.page.run(`${scope(item.key)}.textContent`), /Its plan picture couldn't be read from GitHub\./);
+    }
+    for (const item of [withResult, ordinary]) {
+      await tapIn(run, item.key, 'Ship it');
+      await run.page.until(`${scope(item.key)}.querySelector('[data-preview]')`, 'the preview');
+      const seen = await run.page.run(`(() => {
+        const post = [...${scope(item.key)}.querySelectorAll('button')].find(b => b.textContent === 'Post it');
+        scrollBy(0, post.getBoundingClientRect().top - 4);
+        const card = ${scope(item.key)}.querySelector('article').getBoundingClientRect();
+        return { shown: Math.min(card.bottom, innerHeight) - Math.max(card.top, 0), height: card.height };
+      })()`);
+      assert.ok(seen.shown < seen.height / 2, `the card is still half on screen: ${JSON.stringify(seen)}`);
+      await tapIn(run, item.key, 'Post it', { scroll: false });
+      await run.page.until(`${scope(item.key)}.querySelector('[data-outcome]')`, 'an outcome');
+      assert.equal(await run.page.run(`${scope(item.key)}.querySelector('[data-outcome]').dataset.outcome`), 'posted',
+        `trial off refused a visible Post it on #${item.subject.number}`);
+    }
+    assert.equal((await run.page.run('sent')).length, 2);
+    assert.deepEqual(await run.page.run(LOG), [], 'trial off wrote a log');
+    assert.deepEqual(run.world.writes(), []);
+  } finally {
+    await run.close();
+  }
+});
+
+test('trial R3: in the video arm an off-site clip shows the proof card and the log says fallback', async () => {
+  const run = await start();
+  try {
+    const offsite = withClip(72, 'https://videos.example.com/result.mp4');
+    await trialCards(run, [offsite], { trial: 'video' });
+    assert.equal(await run.page.run(CLIP(offsite.key)), null, 'the video arm shows an off-site clip');
+    assert.deepEqual(await run.page.run(PROOF(offsite.key)), offsite.result.proof);
+    await run.page.until(`${LOG}.some(e => e.event === 'seen')`, 'the seen event');
+    const events = (await run.page.run(LOG)).filter(e => e.key === offsite.key).map(e => e.event);
+    assert.deepEqual(events.filter(e => e === 'fallback'), ['fallback'], `the log does not say the proof card was shown: ${JSON.stringify(events)}`);
+    assert.ok(!run.world.log.some(r => /videos\.example\.com/.test(r.url)), 'the off-site clip was requested');
+  } finally {
+    await run.close();
+  }
+});
+
+test('trial R4: a tall card logs seen as soon as half the screen shows it, between observer steps, after the card grows', async () => {
+  const run = await start();
+  try {
+    const item = result(71);
+    await trialCards(run, [item], { trial: 'card', height: 700, before: 1000, after: 3000 });
+    await run.page.run(`${scope(item.key)}.querySelector('article').style.minHeight = '960px', true`);
+    await run.page.until(`${scope(item.key)}.querySelector('article').getBoundingClientRect().height === 960`, 'the tall card');
+    const showing = px => run.page.run(`(() => {
+      const card = ${scope(item.key)}.querySelector('article');
+      scrollBy(0, card.getBoundingClientRect().top - (innerHeight - ${px}));
+      const r = card.getBoundingClientRect();
+      return Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+    })()`);
+    assert.equal(await showing(344), 344);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.deepEqual(await run.page.run(LOG), [], 'seen was logged below half the screen');
+    assert.equal(await showing(365), 365);
+    await run.page.until(`${LOG}.some(e => e.event === 'seen')`, 'the seen event at 365 of 700 px');
+  } finally {
+    await run.close();
+  }
+});
+
+test('trial R5: in the phone layout, Post it on a card mostly scrolled under the header is refused, and posts once in view', async () => {
+  const run = await start();
+  try {
+    const item = result(71);
+    await trialCards(run, [item], { trial: 'card', width: 390, height: 700 });
+    await run.page.run(`(() => {
+      const el = document.getElementById('under-test');
+      const shell = Object.assign(document.createElement('div'), { className: 'shell' });
+      const top = Object.assign(document.createElement('header'), { className: 'top', textContent: 'OpenWiz' });
+      const main = Object.assign(document.createElement('main'), { id: 'content' });
+      const tabs = Object.assign(document.createElement('nav'), { className: 'tabs', textContent: 'Pages' });
+      main.append(el, Object.assign(document.createElement('div'), { style: 'height:3000px' }));
+      shell.append(top, main, tabs);
+      document.body.replaceChildren(shell);
+    })(), true`);
+    await tapIn(run, item.key, 'Ship it');
+    await run.page.until(`${scope(item.key)}.querySelector('[data-preview]')`, 'the preview');
+    const at = await run.page.run(`(() => {
+      const main = document.getElementById('content');
+      const card = ${scope(item.key)}.querySelector('article');
+      const area = main.getBoundingClientRect();
+      const areaTop = area.top + main.clientTop;
+      let r = card.getBoundingClientRect();
+      const under = r.height / 2 + (areaTop - Math.max(area.top, 0)) / 2 + 8;
+      main.scrollTop += r.top - (areaTop - under);
+      r = card.getBoundingClientRect();
+      const post = [...card.querySelectorAll('button')].find(b => b.textContent === 'Post it').getBoundingClientRect();
+      return { height: r.height, inArea: Math.min(r.bottom, areaTop + main.clientHeight) - Math.max(r.top, areaTop),
+        inWindow: Math.min(r.bottom, innerHeight) - Math.max(r.top, 0), areaTop, postTop: post.top, postBottom: post.bottom,
+        areaBottom: areaTop + main.clientHeight };
+    })()`);
+    assert.ok(at.areaTop > 0, `no header above the scroll area: ${JSON.stringify(at)}`);
+    assert.ok(at.inArea < at.height / 2, `the card is still half inside the scroll area: ${JSON.stringify(at)}`);
+    assert.ok(at.inWindow >= at.height / 2, `the card is not half inside the window, so this does not test clipping: ${JSON.stringify(at)}`);
+    assert.ok(at.postTop >= at.areaTop && at.postBottom <= at.areaBottom, `Post it is not visible: ${JSON.stringify(at)}`);
+    await tapIn(run, item.key, 'Post it', { scroll: false });
+    await run.page.until(`${scope(item.key)}.querySelector('[data-outcome]')`, 'an outcome');
+    assert.equal(await run.page.run(`${scope(item.key)}.querySelector('[data-outcome]').dataset.outcome`), 'refused',
+      'a card mostly under the header accepted Post it');
+    assert.deepEqual((await run.page.run('calls')).map(c => c.call), ['compose'], 'a clipped tap confirmed or posted');
+    await run.page.run(`${scope(item.key)}.querySelector('article').scrollIntoView({ block: 'start' }), true`);
+    await tapIn(run, item.key, 'Post it', { scroll: false });
+    await run.page.until(`${scope(item.key)}.querySelector('[data-outcome="posted"]')`, 'the posted outcome');
+    assert.equal((await run.page.run('sent')).length, 1);
+    assert.deepEqual(run.world.writes(), []);
   } finally {
     await run.close();
   }
