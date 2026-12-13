@@ -99,8 +99,9 @@ test('switch on: decisions and specs show in one ordered queue, drawn through th
     assert.deepEqual({ ...specDecision, checked_at: null }, { type: 'decision', key: 'decision:acme/factory#60:9100021', repository: 'acme/factory',
       subject: { kind: 'issue', number: 60 }, title: 'Spec: synthetic notes', url: 'https://github.com/acme/factory/issues/60#issuecomment-9100021',
       comment_id: 9100021, at: Date.parse('2030-01-05T00:00:00Z'), current: true, checked_at: null, request: RECORD });
-    assert.deepEqual(Object.keys(tags).sort(), ['at', 'graph', 'key', 'repository', 'subject', 'title', 'type', 'url', 'video']);
+    assert.deepEqual(Object.keys(tags).sort(), ['at', 'graph', 'key', 'repository', 'result', 'subject', 'title', 'type', 'url', 'video']);
     assert.deepEqual(tags.video, { url: VIDEO });
+    assert.equal(tags.result, null);
     assert.deepEqual(tags.subject, { kind: 'issue', number: 61 });
     assert.equal(notes.video, null);
     assert.deepEqual(notes.graph, { tickets: [], unknown: 0 });
@@ -558,6 +559,45 @@ test('R9: a card marked stale by a timestamp mismatch recovers on the next succe
       [...card.querySelectorAll('button')].find(b => b.textContent === 'Preview reply').scrollIntoView({ block: 'center' }); })()`);
     await run.page.tap('Preview reply');
     await run.page.until(`document.body.innerText.includes('openwiz decision answer v1') && document.body.innerText.includes('Draft survives stale recovery')`, 'the recovered compose');
+    assert.deepEqual(run.world.writes(), []);
+    assert.deepEqual(run.world.violations, []);
+  } finally {
+    await run.close();
+  }
+});
+
+const TRIAL = JSON.parse(await readFile(new URL('scripts/app-fixtures/trial-specs.json', ROOT), 'utf8'));
+
+test('trial: the newest fleet-authored result comment sets result beside video; malformed and non-fleet ones are ignored', async () => {
+  const run = await start();
+  try {
+    const good = TRIAL.comments['71'];
+    const newer = TRIAL.comments['73'];
+    const steer = 'Comment here to steer: stop, reset, or anything else.';
+    const malformed = [
+      `[Watch the result](https://openwiz.dev/clips/a.mp4)\n\n- one\n- two\n- three\n- four\n- five\n\n${steer}`,
+      `[Watch the result](https://openwiz.dev/clips/a.mp4)\n\n- ${'x'.repeat(121)}\n\n${steer}`,
+      `[Watch the result](https://openwiz.dev/clips/a.mp4)\n\n-  \n\n${steer}`,
+      `[Watch the result](https://openwiz.dev/clips/a.mp4)\n- one\n\n${steer}`,
+      `[Watch the result](http://openwiz.dev/clips/a.mp4)\n\n- one\n\n${steer}`,
+      `[Watch the result](https://openwiz.dev/clips/a.mp4)\n\n- one\n\n${steer} And more.`,
+      `[Watch the result](https://openwiz.dev/clips/a.mp4)\n\n\n${steer}`,
+    ];
+    await queueWorld(run, { details: {
+      s60: detail(60, [comment(9100021, 60, recordBody(RECORD), '2030-01-05T00:00:00Z'),
+        comment(9100030, 60, good, '2030-01-05T01:00:00Z'), comment(9100031, 60, newer, '2030-01-05T02:00:00Z'),
+        comment(9100032, 60, good, '2030-01-05T03:00:00Z', 'a-stranger')]),
+      s61: detail(61, [comment(9100022, 61, `[Watch the narrated spec](${VIDEO})\n\n${steer}`, '2030-01-04T01:00:00Z'),
+        ...malformed.map((body, i) => comment(9100040 + i, 61, body, '2030-01-04T02:00:00Z'))]),
+      s62: detail(62, []) } });
+    await openQueue(run, 'on', { cards: true });
+    await run.page.until(`window.drawn.length >= 5`, 'five cards');
+    const notes = await latestOf(run, 'spec:acme/factory#60');
+    const tags = await latestOf(run, 'spec:acme/factory#61');
+    assert.deepEqual(notes.result, TRIAL.items.find(i => i.subject.number === 73).result, 'not the newest fleet result');
+    assert.equal(notes.video, null);
+    assert.equal(tags.result, null, 'a malformed result comment was read');
+    assert.deepEqual(tags.video, { url: VIDEO }, 'a result comment broke the video read');
     assert.deepEqual(run.world.writes(), []);
     assert.deepEqual(run.world.violations, []);
   } finally {
