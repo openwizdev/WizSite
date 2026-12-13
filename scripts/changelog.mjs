@@ -131,7 +131,8 @@ const entry = release => {
   const lines = release.areas
     ? release.areas.map(area => `<h3 id="${id}-${slug(area.name)}">${esc(area.name)}</h3>${list(area.bullets)}`).join('')
     : list(release.bullets);
-  return `<article class="release" aria-labelledby="${id}"><h2 id="${id}">${esc(release.name)} <small>· <time datetime="${esc(release.date)}">${day(release.date)}</time> (${esc(release.semver)})</small></h2>`
+  const versionSuffix = release.name === release.semver ? '' : ` (${esc(release.semver)})`;
+  return `<article class="release" aria-labelledby="${id}"><h2 id="${id}">${esc(release.name)} <small>· <time datetime="${esc(release.date)}">${day(release.date)}</time>${versionSuffix}</small></h2>`
     + (row ? `<p class="facts">${esc(row)}</p>` : '')
     + `<p class="headline">${esc(release.headline)}</p>`
     + (top ? `<p class="picked">${esc(top)}</p>` : '')

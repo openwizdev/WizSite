@@ -167,7 +167,7 @@ class Generator(unittest.TestCase):
         self.assertEqual(generate(), generate('--releases', ROOT / 'changelog/releases', '--switch', state))
         self.assertEqual(generate(), generate('--releases', ROOT / 'changelog/releases', '--stats', ROOT / 'changelog/stats.json', '--switch', state))
         live = Entries(generate('--switch', 'live'))
-        self.assertEqual([e['h2'].strip() for e in live.entries][-1:], ['0.01'])
+        self.assertEqual([e['h2'].strip() for e in live.entries][-1:], ['0.1.0'])
         source = (ROOT / 'scripts/changelog.mjs').read_text()
         self.assertNotRegex(source, r'\bfetch\(|https?\.request|api\.github\.com')
 
@@ -398,7 +398,7 @@ class Ship(unittest.TestCase):
             self.assertEqual(self.build(root, 'off'), today)
             shipped = self.build(root, 'on')
             entries = Entries(shipped.split('<!-- releases:start -->')[1].split('<!-- releases:end -->')[0]).entries
-            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', '0.02', '0.01'])
+            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', '0.1.1', '0.1.0'])
             self.assertEqual(sum(len(area['bullets']) for area in entries[0]['areas']), 60)
             self.assertEqual(shipped.split('<!-- releases:start -->')[0], today.split('<!-- releases:start -->')[0])
             page = root / 'dist/changelog/index.html'

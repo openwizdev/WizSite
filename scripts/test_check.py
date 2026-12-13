@@ -1342,7 +1342,7 @@ echo <name>
                     check_site(root)
 
     def test_install_line_and_its_switch(self):
-        line = '<code class="install-line">Install OpenWiz from github.com/openwizdev/OpenWiz</code>'
+        line = '<code class="install-line">Install OpenWiz</code>'
         hint = '<p class="install-hint">Paste this into your AI helper</p>'
         text = (ROOT / 'dist/index.html').read_text()
         shipped = re.findall(r'data-install="([^"]*)"', text)
@@ -1364,11 +1364,11 @@ echo <name>
                 (root / 'changelog/index.html').write_text(changelog)
                 check_site(root)
             breaks = [
-                (line, line.replace('github.com/openwizdev/OpenWiz', 'https://github.com/openwizdev/OpenWiz')),
+                (line, line.replace('Install OpenWiz', 'Install OpenWiz from github.com/openwizdev/OpenWiz')),
                 (line, line.replace('OpenWiz</code>', 'openwiz</code>')),
                 (line, line.replace('</code>', '.</code>')),
                 (line, line.replace('Install OpenWiz', 'Install  OpenWiz')),
-                (line, line.replace('OpenWiz from', 'Open<b>Wiz</b> from')),
+                (line, line.replace('OpenWiz', 'Open<b>Wiz</b>')),
                 (line, ''),
                 (line, line + line),
                 (hint, ''),
@@ -1427,7 +1427,7 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz 0.02 <small>0.1.1</small></p>'
+        label = '<p class="install-version">OpenWiz <small>0.1.1</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
@@ -1435,16 +1435,16 @@ echo <name>
         hint = '<p class="install-hint">'
         breaks = [
             (label, label.replace('0.1.1', '0.1.0')),
-            (label, label.replace('0.02', '0.01')),
-            (label, label.replace('OpenWiz 0.02', 'OpenWiz')),
+            (label, label.replace('OpenWiz', 'OpenWiz 0.02')),
+            (label, label.replace('OpenWiz', 'OpenWiz 0.01')),
             (label, ''),
             (label, label + label),
             (hint, '<p>0.1.1</p>' + hint),
             ('</main>', '<p>Now 0.1.1</p></main>'),
-            ('</main>', '<p>OpenWiz 0.02 <small>0.1.1</small></p></main>'),
+            ('</main>', '<p>OpenWiz <small>0.1.1</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz 0.02 <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1822,7 +1822,7 @@ echo <name>
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
                 ('drivers/index.html', 'In OpenWiz 0.02, your first fleet runs on your own computer', 'In OpenWiz 0.01 you start builders by hand on your own computer', 'where 0.02 runs agents'),
-                ('drivers/index.html', '<code class="install-line">Install OpenWiz from github.com/openwizdev/OpenWiz</code>', '<code class="install-line">Install OpenWiz</code>', 'one install line'),
+                ('drivers/index.html', '<code class="install-line">Install OpenWiz</code>', '<code class="install-line">Install OpenWiz now</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
                 ('changelog/index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'Changelog top bar needs one Drivers')):

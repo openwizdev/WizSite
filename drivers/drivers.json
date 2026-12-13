@@ -4,7 +4,7 @@
     "openwiz": "2b0b0d192d9013f223279d507bc7a809540f66da",
     "wizmarket": "35ce60ae49a94741049f4790fc5cac0d26273fab"
   },
-  "release": "0.02",
+  "release": "0.1.1",
   "entries": [
     {
       "id": "boat-dev",
@@ -13,7 +13,7 @@
       "state": "shipped",
       "logo": "boat-dev.svg",
       "login": "held by boat.dev",
-      "note": "In 0.02 you start builders by hand here.",
+      "note": "In 0.1.1 you start builders by hand here.",
       "kit": { "date": "2026-11-19", "url": "https://github.com/openwizdev/OpenWiz/pull/1444" },
       "docs": "https://github.com/openwizdev/OpenWiz/tree/v0.1.1/adapters/boat"
     },
@@ -24,7 +24,7 @@
       "state": "shipped",
       "logo": "monitor.svg",
       "login": "stays on your machine",
-      "note": "In 0.02 your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.",
+      "note": "In 0.1.1 your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.",
       "kit": { "date": "2026-11-20", "url": "https://github.com/openwizdev/OpenWiz/pull/1455#issuecomment-7034588211" },
       "docs": "https://github.com/openwizdev/OpenWiz/tree/v0.1.1/adapters/local"
     },
@@ -35,7 +35,7 @@
       "state": "shipped",
       "logo": "cloudroom.png",
       "login": "held by Cloudroom",
-      "note": "In 0.02 the automatic fleet runs here if you pick it; Cloudroom is optional.",
+      "note": "In 0.1.1 the automatic fleet runs here if you pick it; Cloudroom is optional.",
       "kit": { "date": "2026-11-20", "url": "https://github.com/openwizdev/OpenWiz/pull/1458#issuecomment-7034556153" },
       "docs": "https://github.com/openwizdev/OpenWiz/tree/v0.1.1/adapters/cloudroom"
     },

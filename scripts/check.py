@@ -202,12 +202,12 @@ DRIVER_LOGOS = {
 }
 
 FONT_FILES = ('fonts/Geist-var.woff2', 'fonts/GeistMono-var.woff2')
-PAGE_STYLES = {'changelog/index.html': 'changelog/changelog.css', 'market/index.html': 'market/market.css'}
+PAGE_STYLES = {'changelog/index.html': 'changelog/changelog.css', 'market/index.html': 'market/market.css', 'book/index.html': 'book/book.css'}
 LOADER_STYLE, LOADER_SCRIPT = 'wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'
 LOADER_PAGES = ('index.html', 'faq/index.html')
 LOADER_BUDGET = 10_240
 DOCS_STYLE = 'docs-site/docs.css'
-HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), DOCS_STYLE, 'market/copy.js', LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
+HASHED = FONT_FILES + ('tokens.css', 'site.css', *PAGE_STYLES.values(), DOCS_STYLE, 'book/book.js', 'market/market.js', 'market/copy.js', LOADER_STYLE, LOADER_SCRIPT, GSAP, 'site.js', 'faq.js')
 APP_PAGE = 'app/index.html'
 APP_STYLE = 'app/ember.css'
 APP_FOUND = {(folder, ext): tuple(sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).glob(f'*.{ext}')))
@@ -366,7 +366,7 @@ TEAM_STEPS = (('Connect', 'We connect OpenWiz to your repository and the coding 
               ('Ship', 'Your agents build it, a second agent reviews it, and the pull request opens on your repository. '
                        'Merging is your call.'))
 TEAM_PARTS = ('On the call', 'What you’re setting up', 'One small change. One call.')
-TEAM_FACTS = ('OpenWiz 0.02 is out: open source, Apache-2.0.',
+TEAM_FACTS = ('OpenWiz 0.1.1 is out: open source, Apache-2.0.',
               'It never touches a login and runs no server of ours.',
               'Which drivers passed their live check: the Drivers page.',
               'One person built it, with fleets of agents.')
@@ -392,15 +392,16 @@ INSTALL_ARM_HTML = INSTALL_ARM.replace('the install guide', f'<a href="{INSTALL_
 INSTALL_LINKS = (
     'https://claude.com/product/claude-code',
     'https://openai.com/codex/',
-    'https://cal.com/openwiz-jake/setup',
 )
+BOOK_PAGE = 'book/index.html'
+BOOK_CAL_LINK = 'https://cal.com/openwiz-jake/setup'
 INSTALL_PLATFORMS = 'For macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later.'
-INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet on your own computer, with the Claude Code "
+INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.1.1 you install it and run your first fleet on your own computer, with the Claude Code "
                 "or Codex you're already signed in to. CloudRoom is installed and signed in to only if you pick it. "
                 + INSTALL_PLATFORMS + ' ' + INSTALL_ARM)
 INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
 INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
-INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.02 you install it and run your first fleet '
+INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.1.1 you install it and run your first fleet '
                      "on your own computer, with the Claude Code or Codex you're already signed in to. "
                      '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a> is installed and signed in to only if you pick it. '
                      + INSTALL_PLATFORMS + ' ' + INSTALL_ARM_HTML + '</p>'
@@ -426,9 +427,9 @@ SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are 
 FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). ' + SUPPORTER_COST +
             ' See Pricing. You still pay only for the models and machines you already use.')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
-             "or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.02, your first fleet's builders "
+             "or CloudRoom. Each is a driver that passed the same five-check test. In OpenWiz 0.1.1, your first fleet's builders "
              'and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet '
-             'every 10 minutes. In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic '
+             'every 10 minutes. In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic '
              'fleet ran in CloudRoom.')
 
 
@@ -624,7 +625,7 @@ def discovery_registry():
 ANSWER_PAGES = tuple(name for name, entry in discovery_registry().items() if entry['section'] == 'answers')
 RELATED_QUESTIONS = re.compile(r'<!-- related-questions:start -->[\s\S]*?<!-- related-questions:end -->')
 RELATED_SLOT = '<template data-slot="related-questions"></template>'
-PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
+PAGES = ('index.html', 'changelog/index.html', 'drivers/index.html', TEAM_PAGE, 'book/index.html', FAQ_PAGE, 'market/index.html', ABOUT_PAGE, GUIDE_PAGE, PRICING_PAGE)
 SITE_PAGES = PAGES + (NOT_FOUND, COUNTERS_PAGE) + ANSWER_PAGES
 ALL_PAGES = SITE_PAGES + (APP_PAGE,)
 STORY_COPY = ('Build a to-do app', 'Bring any agent', 'Sign in with GitHub', 'Put the app on your phone')
@@ -655,11 +656,11 @@ MARKET_SLOT = '<template data-slot="market"></template>'
 MARKET_REPO = 'https://github.com/openwizdev/WizMarket'
 DRIVERS_LINKS = ('/drivers/', '/drivers')
 DRIVERS_DATA = 'drivers/drivers.json'
-DRIVER_RELEASE = ('0.02', 'v0.1.1')
+DRIVER_RELEASE = ('0.1.1', 'v0.1.1')
 DRIVER_KINDS = {'host': ('Hosts', 'Where your agents run. Each host has its own driver.'),
                 'harness': ('Harnesses', 'Which agent you already use. Each runs on the local driver, on your computer or a VPS.')}
 DRIVER_LADDER = {
-    'shipped': ('Shipped in 0.02', 'In the release. Its driver passed the five-check test on its real host.'),
+    'shipped': ('Shipped in 0.1.1', 'In the release. Its driver passed the five-check test on its real host.'),
     'live': ('Live-checked', 'Passed the five-check test on its real host. Merged, not in a release yet.'),
     'merged': ('Merged', 'On OpenWiz main, waiting on its live check. Not in a release yet.'),
     'review': ('In review', 'An open pull request.'),
@@ -670,9 +671,9 @@ DRIVER_LADDER = {
 DRIVER_FILTERS = (('shipped',), ('live',), ('merged',), ('review',), ('planned',), ('held', 'parked'))
 DRIVER_ENTRY_KEYS = {'id', 'name', 'kind', 'state', 'logo', 'mark', 'login', 'note', 'reason', 'kit', 'evidence', 'docs'}
 DRIVER_SHIPPED = {
-    'boat-dev': ('host', 'boat.dev', 'In 0.02 you start builders by hand here.', 'boat'),
-    'vps': ('host', 'Your own computer or VPS', "In 0.02 your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.", 'local'),
-    'cloudroom': ('host', 'Cloudroom', 'In 0.02 the automatic fleet runs here if you pick it; Cloudroom is optional.', 'cloudroom'),
+    'boat-dev': ('host', 'boat.dev', 'In 0.1.1 you start builders by hand here.', 'boat'),
+    'vps': ('host', 'Your own computer or VPS', "In 0.1.1 your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.", 'local'),
+    'cloudroom': ('host', 'Cloudroom', 'In 0.1.1 the automatic fleet runs here if you pick it; Cloudroom is optional.', 'cloudroom'),
     'claude-code': ('harness', 'Claude Code', 'Built into the local driver, on your computer or a VPS.', 'local'),
     'codex': ('harness', 'Codex', 'Built into the local driver, on your computer or a VPS.', 'local'),
 }
@@ -742,7 +743,7 @@ DRIVER_REASONS = {
 }
 DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
 DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
-DRIVER_START_NOTE = ("In OpenWiz 0.02, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
+DRIVER_START_NOTE = ("In OpenWiz 0.1.1, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
                      'no Cloudroom needed. Cloudroom is optional; on boat.dev you start builders by hand.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
                     'not a partnership, and not what runs today: each row says its state.')
@@ -800,6 +801,7 @@ class Page(HTMLParser):
         self.launch_posts = 0
         self.report_links = 0
         self.cloudroom_links = 0
+        self.book_cal_links = 0
         self.install_links = {url: 0 for url in INSTALL_LINKS}
         self.stylesheets, self.scripts, self.gsap = [], [], []
         self.feed(text)
@@ -877,6 +879,11 @@ class Page(HTMLParser):
             attrs = {key: value for key, value in attrs.items() if key != 'href'}
         elif tag == 'a' and attrs.get('href') == CLOUDROOM_LINK:
             self.cloudroom_links += 1
+            attrs = {key: value for key, value in attrs.items() if key != 'href'}
+        elif tag == 'a' and attrs.get('href') == BOOK_CAL_LINK:
+            assert 'noreferrer' in (attrs.get('rel') or '').lower().split() and 'referrerpolicy' not in attrs, \
+                'book calendar link needs rel="noreferrer"'
+            self.book_cal_links += 1
             attrs = {key: value for key, value in attrs.items() if key != 'href'}
         elif tag == 'a' and attrs.get('href') in self.install_links:
             assert 'noreferrer' in (attrs.get('rel') or '').lower().split() and 'referrerpolicy' not in attrs, \
@@ -1115,8 +1122,9 @@ EXISTING_CSS_BYTES = {
     'changelog/index.html': 76_519,
     'drivers/index.html': 74_175,
     'team/index.html': 74_175,
+    'book/index.html': 79_200,
     'faq/index.html': 78_947,
-    'market/index.html': 83_597,
+    'market/index.html': 96_000,
     'what-is-openwiz/index.html': 74_175,
     'guides/run-many-coding-agents/index.html': 74_175,
     'pricing/index.html': 74_175,
@@ -1185,6 +1193,7 @@ class MainText(HTMLParser):
         filter_feedback = tag == 'p' and attrs.get('aria-live') == 'polite' and (
             (self.name == 'drivers/index.html' and 'dir-showing' in classes)
             or (self.name == 'market/index.html' and 'market-live' in classes)
+            or (self.name == 'book/index.html' and 'book-error' in classes)
         )
         decorative = decorative or directory_decoration or filter_feedback
         if tag in VOID_ELEMENTS:
@@ -2080,6 +2089,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
             f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {fixed.cloudroom_links}'
         assert all(n == (1 if path == root / 'index.html' else 0) for n in fixed.install_links.values()), \
             f'install helper/setup links, the landing install box\'s only: {path.relative_to(root)} has {fixed.install_links}'
+        assert fixed.book_cal_links == (1 if path == root / BOOK_PAGE else 0), \
+            f'direct calendar link, the book page\'s only: {path.relative_to(root)} has {fixed.book_cal_links}'
         assert page.report_links == 1, f'Report a problem link: {path.relative_to(root)} has {page.report_links}, not 1'
         assert page.launch_posts == (1 if path == root / 'index.html' else 0), \
             f'the launch post link, the landing launch video\'s only: {path.relative_to(root)} has {page.launch_posts}'
@@ -2332,11 +2343,11 @@ def sentences(text):
     return [s for s in re.split(r'(?<=[.!?])\s+', text.strip()) if s]
 
 
-INSTALL_LINE = 'Install OpenWiz from github.com/openwizdev/OpenWiz'
+INSTALL_LINE = 'Install OpenWiz'
 INSTALL_HINT = 'Paste this into your AI helper'
 INSTALL_BUTTON = {'coming-soon': 'Copy · coming soon', 'live': 'Copy'}
 INSTALL_SWITCH = ('coming-soon', 'live')
-INSTALL_VERSION = 'OpenWiz 0.02 0.1.1'
+INSTALL_VERSION = 'OpenWiz 0.1.1'
 
 
 def landing_state():
@@ -2395,7 +2406,7 @@ def check_install(landing, page):
     no_faq = Text(rest.replace(FAQ, ' ', 1))
     for reading in [no_faq.joined(), no_faq.spaced()] + no_faq.shown:
         assert not re.search(r'install', re.sub(r'\s+', ' ', reading), re.I), 'unsettled landing claim or a second install mention'
-    return landing[:label.start(1)] + landing[label.end(1):]
+    return (landing[:label.start(1)] + landing[label.end(1):]).replace(INSTALL_NOTE_HTML, ' ', 1).replace(FAQ, ' ', 1)
 
 
 def check_changelog(landing, changelog):
@@ -3151,8 +3162,8 @@ def check_release_data(file, data):
     assert sorted(data) == sorted(fields), f'{file}: unexpected fields {sorted(set(data) - set(fields))}; an entry has bullets or areas, never both'
     text = [data[k] for k in fields if k != lines]
     assert all(isinstance(v, str) for v in text) and isinstance(data[lines], list), f'{file}: fields are text, {lines} a list'
-    assert re.fullmatch(r'0\.\d\d|[1-9]\d*\.\d\d', data['name']) and file == f'{data["name"]}.json', \
-        f'{file}: the public name is like 0.01 and names the file'
+    assert re.fullmatch(r'\d+\.\d+\.\d+|0\.\d\d|[1-9]\d*\.\d\d', data['name']) and file == f'{data["name"]}.json', \
+        f'{file}: the public name is a semver like 0.1.1 and names the file'
     assert re.fullmatch(r'\d+\.\d+\.\d+', data['semver']) and semver(data['semver']) >= (0, 1, 0), f'{file}: semver from 0.1.0 on'
     assert re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])', data['date']), f'{file}: date as YYYY-MM-DD'
     assert len(data['headline']) <= RELEASE_HEADLINE_MAX and '\n' not in data['headline'], f'{file}: a one-line headline'
@@ -3253,8 +3264,9 @@ def check_releases(section, releases, live, ship=None):
     for got, data in zip(outline.entries, want):
         flat = lambda t: re.sub(r'\s+', ' ', t).strip()
         y, m, d = map(int, data['date'].split('-'))
-        assert (flat(got['name']), flat(got['small']), flat(got['after'])) == (data['name'], f'· {MONTHS[m - 1]} {d}, {y} ({data["semver"]})', ''), \
-            f'{data["name"]}: the entry is headed by its whole public name, then its date and semver small, nothing after it, newest first'
+        want_small = f'· {MONTHS[m - 1]} {d}, {y}' if data['name'] == data['semver'] else f'· {MONTHS[m - 1]} {d}, {y} ({data["semver"]})'
+        assert (flat(got['name']), flat(got['small']), flat(got['after'])) == (data['name'], want_small, ''), \
+            f'{data["name"]}: the entry is headed by its whole public name, then its date, nothing after it, newest first'
         assert got['date'] == data['date'], f'{data["name"]}: the entry\'s date'
         assert flat(got['headline']) == data['headline'], f'{data["name"]}: the entry\'s headline'
         assert [flat(b) for b in got['bullets']] == data.get('bullets', []), f'{data["name"]}: the entry\'s bullets'

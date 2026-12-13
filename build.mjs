@@ -74,7 +74,7 @@ const npmHashed = { 'vendor/gsap-3.15.1.min.js': 'node_modules/gsap/dist/gsap.mi
 const npmVendor = { 'app/vendor/dagre-3.1.3.min.js': 'node_modules/@dagrejs/dagre/dist/dagre.min.js', 'app/vendor/dagre-LICENSE.txt': 'node_modules/@dagrejs/dagre/LICENSE' };
 const fonts = ['fonts/Geist-var.woff2', 'fonts/GeistMono-var.woff2'];
 const loader = ['wiz-loader/wiz-loader.css', 'wiz-loader/wiz-loader.js'];
-const hashed = ['tokens.css', 'site.css', 'changelog/changelog.css', 'market/market.css', 'docs-site/docs.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
+const hashed = ['tokens.css', 'site.css', 'changelog/changelog.css', 'market/market.css', 'market/market.js', 'book/book.css', 'book/book.js', 'docs-site/docs.css', 'market/copy.js', ...loader, 'site.js', 'faq.js', vendor[0], ...app];
 const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/openwiz-lockup.svg', 'brand/og.png'];
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const clips = (await readdir(new URL('clips/', root)).catch(() => [])).filter(name => /\.mp4$/.test(name)).sort().map(name => `clips/${name}`);
@@ -144,7 +144,7 @@ for (const entry of pages) {
   if (page === guidePage || page === faqPage) {
     html = html.replace('<template data-slot="related-questions"></template>', () => relatedQuestions(answerEntries, page === faqPage));
   }
-  if (entry.section === 'answers' || page === aboutPage || page === guidePage || page === '404.html' || page === countersPage) {
+  if (entry.section === 'answers' || page === aboutPage || page === guidePage || page === '404.html' || page === countersPage || page === 'book/index.html') {
     html = html.replace('<template data-slot="top-bar"></template>', () => topBar);
   }
   if (page === guidePage) guide = html;
