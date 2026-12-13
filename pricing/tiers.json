@@ -1,0 +1,54 @@
+[
+  {
+    "id": "free",
+    "name": "Free",
+    "price": 0,
+    "period": null,
+    "checkoutKey": null,
+    "cta": {
+      "label": "Get OpenWiz",
+      "href": "/"
+    },
+    "perks": [
+      "The whole product, open source under Apache-2.0.",
+      "Install it, run fleets, and use the app.",
+      "You pay your own model and machine bills."
+    ]
+  },
+  {
+    "id": "apprentice",
+    "name": "Apprentice",
+    "price": 0.99,
+    "period": "month",
+    "checkoutKey": "apprentice",
+    "perks": [
+      "Priority support: your issues get a supporter label and a first answer within 72 hours.",
+      "The same OpenWiz as Free."
+    ],
+    "thankYou": "Thank you for supporting OpenWiz as an Apprentice!"
+  },
+  {
+    "id": "wizard",
+    "name": "Wizard",
+    "price": 9.99,
+    "period": "month",
+    "checkoutKey": "wizard",
+    "perks": [
+      "Faster priority support (a first answer within 24 hours), and a vote on what goes into next Friday’s version.",
+      "The same OpenWiz as Free."
+    ],
+    "thankYou": "Thank you for supporting OpenWiz as a Wizard!"
+  },
+  {
+    "id": "archmage",
+    "name": "Archmage",
+    "price": 99.99,
+    "period": "month",
+    "checkoutKey": "archmage",
+    "perks": [
+      "Everything in Wizard, plus the Thursday-night beta (the prebuilt build about 16 hours before everyone else), a direct private line to Jake, and a monthly call.",
+      "The same OpenWiz as Free."
+    ],
+    "thankYou": "Thank you for supporting OpenWiz as an Archmage!"
+  }
+]

@@ -1,10 +1,12 @@
+import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 
-from check import ROOT, check_site
+from check import ROOT, SITE_PAGES, check_site
 
 
 def node(code):
@@ -65,6 +67,59 @@ assert.match(cards[3][2], /href="https:\/\/pay\.example\/archmage" rel="noreferr
 assert.equal(html.match(/data-checkout/g).length, 3);
 ''')
 
+    def test_tiers_are_validated_and_rendered_from_configuration(self):
+        self.assert_node(r'''
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readCheckout, readTiers, withCheckout } from './scripts/pricing.mjs';
+
+const source = readFileSync('pricing/index.html', 'utf8');
+const free = { id: 'free', name: 'Free', price: 0, period: null, checkoutKey: null,
+  cta: { label: 'Get OpenWiz', href: '/' }, perks: ['All features included.'] };
+const patron = { id: 'patron', name: 'Patron & Friend', price: 50.25, period: 'month',
+  checkoutKey: '50', perks: ['A gold badge.'], thankYou: 'Thanks, Patron & Friend!' };
+const tiers = readTiers(JSON.stringify([free, patron]));
+const checkout = readCheckout('{"50":"https://pay.example/patron"}', ['50']);
+const html = withCheckout(source, checkout, tiers);
+
+assert.match(html, /id="price-patron">Patron &amp; Friend<\/h2>/);
+assert.ok(html.includes('<b>$50.25</b> <span>per month</span>'));
+assert.ok(html.includes('<li>A gold badge.</li>'));
+assert.ok(html.includes('href="https://pay.example/patron"'));
+assert.ok(html.includes('data-subscribed="50" hidden>Thanks, Patron &amp; Friend!'));
+assert.doesNotMatch(html, /Apprentice|Archmage|checkout-thanks/);
+const waiting = withCheckout(source, { '50': '' }, tiers);
+assert.match(waiting, /aria-describedby="price-wait-50">Coming soon<\/button>/);
+assert.doesNotMatch(waiting, /href="https:\/\/pay\.example/);
+assert.throws(() => withCheckout(source, { patron: '' }, tiers), /checkout\.json/);
+
+for (const bad of [[], {}, [{ id: 'free' }], [{ ...free, id: 'bad id' }],
+  [{ ...free, cta: { label: 'Go', href: '/\\outside.example' } }],
+  [free, { ...patron, price: -1 }], [free, { ...patron, price: 0.999 }],
+  [free, { ...patron, id: 'free' }], [free, { ...patron, perks: [] }],
+  [free, { ...patron, thankYou: '' }],
+  [free, patron, { ...patron, id: 'duplicate-checkout' }]]) {
+  assert.throws(() => readTiers(JSON.stringify(bad)), /tiers\.json/);
+}
+''')
+
+    def test_old_five_dollar_tier_is_gone_and_priority_support_is_pricing_copy(self):
+        pricing_url = 'https://openwiz.dev/pricing/'
+        for rel in (*SITE_PAGES, 'ask-index.json', 'llms.txt', 'llms-full.txt'):
+            text = (ROOT / 'dist' / rel).read_text()
+            self.assertNotRegex(text, r'\$5\b', f'old $5 tier still present in {rel}')
+            if rel == 'ask-index.json':
+                index = json.loads(text)
+                sections = [(index['sources'][entry['source']]['url'], entry['text']) for entry in index['passages']]
+            elif rel == 'llms-full.txt':
+                parts = re.split(r'^## [^\n]+\n\nURL: (https://[^\n]+)\n\n', text, flags=re.M)
+                sections = [('llms-full.txt preamble', parts[0]), *zip(parts[1::2], parts[2::2], strict=True)]
+            else:
+                sections = [(pricing_url if rel == 'pricing/index.html' else rel, text)]
+            for source, copy in sections:
+                if source != pricing_url:
+                    self.assertNotRegex(copy, r'(?i)priority support', f'priority support outside pricing in {source}')
+
     def test_discovery_offers(self):
         self.assert_node(r'''
 import assert from 'node:assert/strict';
@@ -92,7 +147,7 @@ assert.deepEqual(software.offers.map(({ name, price, priceCurrency }) => [name, 
 
     def test_check_pins_the_tier_perks_and_cadence(self):
         cases = {
-            'the four plans': ('<li>The same OpenWiz as Free.</li>', ''),
+            'tier perks match pricing/tiers.json': ('<li>The same OpenWiz as Free.</li>', ''),
             'the release cadence line': ('A new OpenWiz version ships every Friday.', 'A new OpenWiz version ships soon.'),
         }
         for message, (old, new) in cases.items():
