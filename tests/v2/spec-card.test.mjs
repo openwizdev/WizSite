@@ -413,7 +413,6 @@ test('a held compose keeps the typed words and disables the editor until it sett
   }
 });
 
-// Phone trial: result cards in the video and card arms (§B.5 robustness checks 1-8, then the switch, the log and its copy).
 const TRIAL = JSON.parse(await readFile(new URL('scripts/app-fixtures/trial-specs.json', ROOT), 'utf8'));
 const result = (number, extra = {}) => ({ ...structuredClone(TRIAL.items.find(i => i.subject.number === number)), ...extra });
 const withClip = (number, url) => { const item = result(number); item.result.url = url; return item; };

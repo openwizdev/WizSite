@@ -52,6 +52,8 @@
 /*.mp4
   ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/clips/*
+  X-Robots-Tag: noindex
 /*.vtt
   ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
