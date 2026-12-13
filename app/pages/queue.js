@@ -6,8 +6,16 @@
   const QUESTION = /^[A-Z]{1,2}[1-9][0-9]*$/;
   const GRILL_FILE = /^docs\/grills\/[A-Za-z0-9][A-Za-z0-9_.-]*\.md$/;
   const VIDEO = /^\[Watch the narrated spec\]\((https:\/\/[^\s<>()\\`]+)\)\n\n(?:Comment here to steer: stop, reset, or anything else|Steering by comment is off for now: tell your orchestrator what to change \(stop, reset, or anything else\))\.$/;
+  const RESULT = /^\[Watch the result\]\((https:\/\/[^\s<>()\\`]+)\)\n\n((?:- [^\r\n]{1,120}\n){1,4})\n(?:Comment here to steer: stop, reset, or anything else|Steering by comment is off for now: tell your orchestrator what to change \(stop, reset, or anything else\))\.$/;
   const EMPTY = 'No open spec or grill pull request is waiting on you';
   const MAX_PAGES = 50;
+
+  function resultOf(comment) {
+    const m = comment && String(comment.body).match(RESULT);
+    if (!m) return null;
+    const proof = m[2].slice(0, -1).split('\n').map(line => line.slice(2));
+    return proof.every(line => line.trim()) ? { url: m[1], proof } : null;
+  }
 
   class Failed extends Error {}
   const repoPath = full => `/repos/${full.split('/').map(encodeURIComponent).join('/')}`;
@@ -168,11 +176,12 @@
     }
     const updated = new Map((data?.specIssues?.nodes || []).filter(Boolean).map(issue => [issue.number, Date.parse(issue.updatedAt) || 0]));
     const specs = seen.specs.filter(spec => spec.total > 0 && spec.done < spec.total).map(spec => {
-      const videos = (spec.detail?.comments?.nodes || []).filter(c => c && Number.isSafeInteger(c.databaseId) && authorOk(authors, c.author?.login)
-        && VIDEO.test(String(c.body ?? ''))).sort((a, b) => b.databaseId - a.databaseId);
+      const fleet = form => (spec.detail?.comments?.nodes || []).filter(c => c && Number.isSafeInteger(c.databaseId) && authorOk(authors, c.author?.login)
+        && form.test(String(c.body ?? ''))).sort((a, b) => b.databaseId - a.databaseId);
+      const videos = fleet(VIDEO);
       return { type: 'spec', key: `spec:${repository}#${spec.number}`, repository, subject: { kind: 'issue', number: spec.number },
         title: spec.title, url: spec.url, at: updated.get(spec.number) ?? 0,
-        video: videos.length ? { url: videos[0].body.match(VIDEO)[1] } : null, graph: spec.graph };
+        video: videos.length ? { url: videos[0].body.match(VIDEO)[1] } : null, result: fleet(RESULT).map(resultOf).find(Boolean) ?? null, graph: spec.graph };
     });
     const byKey = (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
     items.sort((a, b) => a.at - b.at || byKey(a, b));
@@ -243,7 +252,9 @@
     const head = (word, colour, tell) => h('a', { class: 'card you', href: item.url, target: '_blank', rel: 'noreferrer', '--c': colour, 'data-focus': `queue:${item.key}` },
       h('div', { class: 'num' }, `${word} · #${item.subject.number}${item.at ? ` · ${time(item.at)}` : ''}`), h('h3', {}, item.title), h('p', {}, tell));
     if (item.type === 'spec') {
-      return head('Spec to watch', STATES.building.colour, item.video ? 'Watch its video and steer it on GitHub.' : 'See its plan and steer it on GitHub.');
+      const result = item.result && OW.data.trial.get() !== 'off';
+      return head(result ? 'Result to approve' : 'Spec to watch', STATES.building.colour, result ? 'See its result and steer it on GitHub.'
+        : item.video ? 'Watch its video and steer it on GitHub.' : 'See its plan and steer it on GitHub.');
     }
     if (!item.request) {
       return head('A decision record that couldn\'t be read', STATES.unknown.colour,

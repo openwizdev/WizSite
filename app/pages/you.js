@@ -6,6 +6,45 @@ OW.page({
   feeds: ['specs', 'agents'],
   badge: feeds => OW.factory.model(feeds)?.counts.sure || null,
   render(el, feeds) {
+    const trialTools = h => {
+      const trial = OW.data.trial;
+      const arm = trial?.get() ?? 'off';
+      if (arm === 'off') return null;
+      const head = h('h2', { class: 'later' });
+      const said = h('div', { class: 'trial-said', role: 'status', 'aria-live': 'polite' });
+      const copy = h('button', { type: 'button' }, 'Copy trial log');
+      copy.addEventListener('click', async () => {
+        const entries = trial.entries();
+        const text = JSON.stringify(entries);
+        try {
+          await navigator.clipboard.writeText(text);
+          said.replaceChildren(h('p', {}, `Copied ${entries.length} entries.`));
+        } catch {
+          const box = h('textarea', { readonly: true, rows: 4, 'aria-label': 'The trial log' });
+          box.value = text;
+          said.replaceChildren(h('p', {}, 'Couldn\'t copy: select the log below and copy it.'), box);
+          box.select();
+        }
+      });
+      let sure = false;
+      const clear = h('button', { type: 'button' }, 'Clear');
+      clear.addEventListener('click', () => {
+        if (!sure) {
+          sure = true;
+          clear.textContent = 'Yes, clear it';
+          return;
+        }
+        sure = false;
+        trial.clear();
+        clear.textContent = 'Clear';
+        count();
+        said.replaceChildren(h('p', {}, 'Cleared.'));
+      });
+      const count = () => { head.textContent = `Phone trial · ${arm} · ${trial.entries().length} logged`; };
+      count();
+      return Object.assign(h('section', { class: 'trial-tools', 'aria-label': 'Phone trial' }, head, h('div', { class: 'trial-buttons' }, copy, clear), said), { count });
+    };
+    let trial = null;
     OW.factory.redraw(el, () => {
       const { h, STATES, time } = OW.ui;
       const seen = OW.factory.model(feeds);
@@ -16,7 +55,9 @@ OW.page({
         { label: 'In review', value: c?.review, state: 'review' },
         { label: 'Merged', value: c?.merged, state: 'merged' },
       ]);
-      if (!seen) return OW.ui.fill(el, tiles, OW.ui.placeholder('Reading GitHub…'));
+      trial = trial || trialTools(h);
+      trial?.count();
+      if (!seen) return OW.ui.fill(el, tiles, OW.ui.placeholder('Reading GitHub…'), trial);
       const WORDS = {
         spec_confirmation: 'Spec to confirm',
         plan_approval: 'Plan to approve',
@@ -43,7 +84,7 @@ OW.page({
       const missing = seen.gaps.length
         ? OW.ui.unknown(`This list may be missing items: GitHub gave only part of ${seen.gaps.join(', ')}. The app tries again on its own.`) : null;
       el.replaceChildren(...[tiles, missing, items.length ? h('div', { class: 'cards' }, items)
-        : missing ? null : OW.ui.placeholder('Nothing needs you right now: no spec to confirm, no plan to approve and no ticket waiting on your answer.'), ...later, ...people].filter(Boolean));
+        : missing ? null : OW.ui.placeholder('Nothing needs you right now: no spec to confirm, no plan to approve and no ticket waiting on your answer.'), ...later, ...people, trial].filter(Boolean));
     });
   },
 });

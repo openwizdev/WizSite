@@ -1,0 +1,97 @@
+{
+  "_note": "Synthetic phone-trial fixtures: acme/factory and same-origin test clip paths only. No real results, testers or choices.",
+  "comments": {
+    "71": "[Watch the result](https://openwiz.dev/art/todo-spec.mp4)\n\n- Synthetic: notes now save to one list\n- Checks: 12 of 12 passed\n- After: the list shows all three notes\n\nComment here to steer: stop, reset, or anything else.",
+    "72": "[Watch the result](https://openwiz.dev/art/todo-spec.mp4?clip=72)\n\n- Synthetic: done notes show greyed out\n- Checks: 9 of 9 passed\n\nComment here to steer: stop, reset, or anything else.",
+    "73": "[Watch the result](https://openwiz.dev/art/todo-spec.mp4?clip=73)\n\n- Synthetic: notes sort by date\n- Checks: 1 of 8 failed (sort order test)\n- After: the newest note still shows last\n\nComment here to steer: stop, reset, or anything else.",
+    "74": "[Watch the result](https://openwiz.dev/clips/trial/missing.mp4)\n\n- Synthetic: the clip file is absent on purpose\n- Checks: 4 of 4 passed\n\nComment here to steer: stop, reset, or anything else."
+  },
+  "items": [
+    {
+      "type": "spec",
+      "key": "spec:acme/factory#71",
+      "repository": "acme/factory",
+      "subject": {
+        "kind": "issue",
+        "number": 71
+      },
+      "title": "Synthetic result: notes in one list",
+      "url": "https://github.com/acme/factory/issues/71",
+      "at": 1894000000071,
+      "video": null,
+      "result": {
+        "url": "https://openwiz.dev/art/todo-spec.mp4",
+        "proof": [
+          "Synthetic: notes now save to one list",
+          "Checks: 12 of 12 passed",
+          "After: the list shows all three notes"
+        ]
+      },
+      "graph": null
+    },
+    {
+      "type": "spec",
+      "key": "spec:acme/factory#72",
+      "repository": "acme/factory",
+      "subject": {
+        "kind": "issue",
+        "number": 72
+      },
+      "title": "Synthetic result: done notes greyed out",
+      "url": "https://github.com/acme/factory/issues/72",
+      "at": 1894000000072,
+      "video": null,
+      "result": {
+        "url": "https://openwiz.dev/art/todo-spec.mp4?clip=72",
+        "proof": [
+          "Synthetic: done notes show greyed out",
+          "Checks: 9 of 9 passed"
+        ]
+      },
+      "graph": null
+    },
+    {
+      "type": "spec",
+      "key": "spec:acme/factory#73",
+      "repository": "acme/factory",
+      "subject": {
+        "kind": "issue",
+        "number": 73
+      },
+      "title": "Synthetic result: notes sorted by date",
+      "url": "https://github.com/acme/factory/issues/73",
+      "at": 1894000000073,
+      "video": null,
+      "result": {
+        "url": "https://openwiz.dev/art/todo-spec.mp4?clip=73",
+        "proof": [
+          "Synthetic: notes sort by date",
+          "Checks: 1 of 8 failed (sort order test)",
+          "After: the newest note still shows last"
+        ]
+      },
+      "graph": null
+    },
+    {
+      "type": "spec",
+      "key": "spec:acme/factory#74",
+      "repository": "acme/factory",
+      "subject": {
+        "kind": "issue",
+        "number": 74
+      },
+      "title": "Synthetic result: a clip that is missing",
+      "url": "https://github.com/acme/factory/issues/74",
+      "at": 1894000000074,
+      "video": null,
+      "result": {
+        "url": "https://openwiz.dev/clips/trial/missing.mp4",
+        "proof": [
+          "Synthetic: the clip file is absent on purpose",
+          "Checks: 4 of 4 passed"
+        ]
+      },
+      "graph": null
+    }
+  ]
+}

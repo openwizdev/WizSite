@@ -173,10 +173,11 @@ A **spec item**, one per open spec with tickets not all done (`total > 0` and `d
   repository, subject: { kind: 'issue', number },
   title, url, at,
   video: { url } | null,
+  result: { url, proof: [<1 to 4 lines>] } | null,
   graph: <the v1 model's spec graph> | null }
 ```
 
-`video.url` is the `https` link from the latest record author's comment that is exactly to-spec's video form: `[Watch the narrated spec](<url>)`, a blank line, then one of to-spec's two steer lines. `graph` is the v1 model's `spec.graph`, which `app/pages/spec.js` draws.
+`video.url` is the `https` link from the latest record author's comment that is exactly to-spec's video form: `[Watch the narrated spec](<url>)`, a blank line, then one of to-spec's two steer lines. `result` comes from the latest record author's comment that is exactly the result form: `[Watch the result](<https url>)`, a blank line, 1 to 4 lines of `- <proof>` (each at most 120 characters, none blank), a blank line, then one of to-spec's two steer lines; `proof` holds those lines without the `- `. The card shows the clip, or the same lines as a plain proof card when the clip can't play or `?trial=card` is set. `graph` is the v1 model's `spec.graph`, which `app/pages/spec.js` draws.
 
 ### Grill pull requests
 

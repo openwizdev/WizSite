@@ -21,3 +21,8 @@
 .spec-card-status p { margin: 12px 0 0; }
 .spec-card-status [data-outcome="unknown"], .spec-card-status [data-outcome="refused"] { color: var(--em-unknown); }
 .spec-card-status button { margin-left: 6px; }
+.spec-card-proof { list-style: none; margin: 0; padding: 12px 14px; background: var(--em-side); border: 1px solid var(--em-line); border-radius: var(--em-radius-sm); font: 15px/1.5 var(--em-mono); overflow-wrap: anywhere; }
+.spec-card-proof li + li { margin-top: 6px; }
+.trial-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.trial-tools button { min-height: var(--em-tap); padding: 0 18px; border-radius: var(--em-radius-sm); border: 1px solid var(--em-line); background: var(--em-card-hover); color: var(--em-text); cursor: pointer; }
+.trial-tools textarea { width: 100%; max-width: 760px; font: 13px/1.4 var(--em-mono); color: var(--em-text); background: var(--em-side); border: 1px solid var(--em-line); border-radius: var(--em-radius-sm); padding: 10px 12px; }

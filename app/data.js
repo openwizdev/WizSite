@@ -6,6 +6,10 @@
   const REPO_KEY = 'openwiz.app.repo';
   const V2_KEY = 'openwiz.app.v2';
   const V2_VALUES = ['on', 'dry-run', 'off'];
+  const TRIAL_KEY = 'openwiz.app.trial';
+  const TRIAL_VALUES = ['video', 'card', 'off'];
+  const TRIAL_LOG_KEY = 'openwiz.app.trial-log';
+  const TRIAL_LOG_MAX = 500;
   const LOW = 100;
   const PAUSE_DEFAULT = 5 * 60 * 1000;
   const scriptOf = (() => {
@@ -88,11 +92,32 @@
       return value === 'on' || value === 'dry-run' ? value : 'off';
     },
   };
+  const trial = {
+    get() {
+      const value = store.get(TRIAL_KEY);
+      return value === 'video' || value === 'card' ? value : 'off';
+    },
+    entries() {
+      const kept = store.get(TRIAL_LOG_KEY);
+      return Array.isArray(kept) ? kept : [];
+    },
+    note(key, event) {
+      const arm = trial.get();
+      if (arm === 'off' || typeof key !== 'string' || typeof event !== 'string') return;
+      store.set(TRIAL_LOG_KEY, [...trial.entries(), { key, arm, event, t: Date.now() }].slice(-TRIAL_LOG_MAX));
+    },
+    clear: () => store.drop(TRIAL_LOG_KEY),
+  };
   {
     const params = new URLSearchParams(location.search);
-    if (params.has('v2')) {
-      if (V2_VALUES.includes(params.get('v2'))) store.set(V2_KEY, params.get('v2'));
-      params.delete('v2');
+    let changed = false;
+    for (const [name, key, values] of [['v2', V2_KEY, V2_VALUES], ['trial', TRIAL_KEY, TRIAL_VALUES]]) {
+      if (!params.has(name)) continue;
+      if (values.includes(params.get(name))) store.set(key, params.get(name));
+      params.delete(name);
+      changed = true;
+    }
+    if (changed) {
       const rest = params.toString();
       history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
     }
@@ -781,7 +806,7 @@
   }
 
   OW.data = Object.freeze({
-    auth, repo, v2, feeds, limit, paused, finishSignIn, repositories, start, stop, refreshAll, SignedOut, Ended, Refused, SignInError, noteLimit, claim,
+    auth, repo, v2, trial, feeds, limit, paused, finishSignIn, repositories, start, stop, refreshAll, SignedOut, Ended, Refused, SignInError, noteLimit, claim,
     github: (method, path, body) => github(method, path, body),
     onChange: listener => listeners.add(listener),
   });

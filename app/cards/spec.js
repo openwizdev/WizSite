@@ -28,6 +28,22 @@
   const sameSite = url => {
     try { return new URL(url).origin === location.origin; } catch { return false; }
   };
+  const trialArm = () => OW.data?.trial?.get?.() ?? 'off';
+  const shownOf = el => {
+    const card = el.getBoundingClientRect();
+    let top = Math.max(card.top, 0), bottom = Math.min(card.bottom, innerHeight), areaTop = 0, areaBottom = innerHeight;
+    for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      if (getComputedStyle(node).overflowY === 'visible') continue;
+      const edge = node.getBoundingClientRect().top + node.clientTop;
+      top = Math.max(top, edge); areaTop = Math.max(areaTop, edge);
+      bottom = Math.min(bottom, edge + node.clientHeight); areaBottom = Math.min(areaBottom, edge + node.clientHeight);
+    }
+    return { card: card.height, shown: Math.max(0, bottom - top), area: Math.max(0, areaBottom - areaTop) };
+  };
+  const halfShown = el => {
+    const { card, shown, area } = shownOf(el);
+    return card > 0 && shown > 0 && shown >= Math.min(card, area) / 2;
+  };
 
   function plan(item) {
     const graph = item.graph;
@@ -68,22 +84,42 @@
     return h('a', { class: 'spec-card-picture', href: `#/specs/${item.subject.number}`, 'aria-label': `The plan of #${item.subject.number}` }, picture);
   }
 
-  function video(item, fallback) {
-    const player = h('video', { src: item.video.url, poster: '/app/mark.svg', preload: 'none', muted: true, playsinline: true,
-      'aria-label': `The narrated spec video of #${item.subject.number}` });
+  function video(url, label, fallback, onPlay) {
+    const player = h('video', { src: url, poster: '/app/mark.svg', preload: 'none', muted: true, playsinline: true, 'aria-label': label });
     player.muted = true;
     const sound = h('button', { type: 'button', class: 'spec-card-sound' }, 'Play with sound');
+    let failed = false;
+    const fail = () => {
+      if (failed) return;
+      failed = true;
+      player.pause();
+      frame.replaceWith(fallback());
+    };
     const listen = event => {
       if (!event.isTrusted || player.controls) return;
       player.controls = true;
       player.muted = false;
-      startPlayback(player).then(() => player.focus(), () => {});
+      startPlayback(player).then(() => player.focus({ preventScroll: true }), error => {
+        if (error?.name === 'NotSupportedError') fail();
+      });
     };
     sound.addEventListener('click', listen);
-    player.addEventListener('error', () => frame.replaceWith(fallback()));
+    player.addEventListener('error', fail);
+    let starting = false;
+    player.addEventListener('play', () => { starting = !player.paused; });
+    player.addEventListener('playing', () => {
+      if (starting && onPlay) onPlay();
+      starting = false;
+    });
     const frame = h('div', { class: 'spec-card-frame' }, player, h('div', { class: 'spec-card-actions' }, sound,
-      h('a', { href: item.video.url, rel: 'noreferrer' }, 'The video')));
+      h('a', { href: url, rel: 'noreferrer' }, 'The video')));
     return frame;
+  }
+
+  function proof(item) {
+    return h('div', { class: 'spec-card-watch', 'data-proof': '' },
+      h('ul', { class: 'spec-card-proof' }, item.result.proof.map(line => h('li', {}, line))),
+      h('p', { class: 'spec-card-note' }, h('a', { href: item.url, rel: 'noreferrer' }, 'Open it on GitHub')));
   }
 
   function where(preview) {
@@ -102,13 +138,18 @@
     const waitingHere = () => OW.records.pending().find(p => p.repository === item.repository
       && p.subject.kind === item.subject.kind && p.subject.number === item.subject.number);
 
+    const arm = item.result ? trialArm() : 'off';
+    const note = event => {
+      if (arm !== 'off') OW.data.trial.note(item.key, event);
+    };
+    let article = null;
     const say = (outcome, text, ...more) => status.replaceChildren(h('p', { 'data-outcome': outcome }, text, ...more));
     const buttons = () => {
       status.replaceChildren();
       steer.replaceChildren(h('div', { class: 'spec-card-buttons' },
-        h('button', { type: 'button', class: 'primary', onclick: () => compose({ form: 'spec.ship', item }) }, 'Ship it'),
-        h('button', { type: 'button', onclick: change }, 'Change something'),
-        h('button', { type: 'button', onclick: () => compose({ form: 'spec.not_now', item }) }, 'Not now')));
+        h('button', { type: 'button', class: 'primary', onclick: () => (note('tap:ship'), compose({ form: 'spec.ship', item })) }, 'Ship it'),
+        h('button', { type: 'button', onclick: () => (note('tap:change'), change()) }, 'Change something'),
+        h('button', { type: 'button', onclick: () => (note('tap:not_now'), compose({ form: 'spec.not_now', item })) }, 'Not now')));
     };
     let box = null;
     let draftOp = null;
@@ -152,6 +193,12 @@
       const post = h('button', { type: 'button', class: 'primary' }, 'Post it');
       post.addEventListener('click', event => {
         if (busy) return;
+        note('tap:post');
+        if (arm !== 'off' && (!article?.isConnected || document.visibilityState === 'hidden' || !halfShown(article))) {
+          note('refused:offscreen');
+          say('refused', 'Scroll this card into view to post.');
+          return;
+        }
         const { confirmed, of } = OW.records.confirm(preview, event);
         if (confirmed < of) {
           if (confirmed > 0) post.textContent = 'Yes, post it';
@@ -179,15 +226,18 @@
         setBusy(false);
       }
       if (outcome.outcome === 'posted') {
+        note('posted');
         if (preview.op === draftOp) clearDraft();
         buttons();
         say('posted', 'Posted. ', h('a', { href: outcome.comment.url, rel: 'noreferrer' }, 'See the comment'));
       } else if (outcome.outcome === 'refused') {
+        note(`refused:${outcome.reason}`);
         const waiting = outcome.reason === 'pending' && waitingHere();
         if (waiting) return unknown(waiting, REASONS.pending);
         buttons();
         say('refused', REASONS[outcome.reason] || `Not posted (${outcome.reason}).`);
       } else {
+        note('unknown');
         unknown(preview);
       }
     }
@@ -198,14 +248,46 @@
         h('button', { type: 'button', onclick: () => confirm(preview, false) }, 'Check again'));
     }
 
-    const fallback = () => plan(item);
-    const watch = item.video && sameSite(item.video.url) ? video(item, fallback)
-      : h('div', { class: 'spec-card-watch' }, plan(item),
-        item.video ? h('p', { class: 'spec-card-note' }, h('a', { href: item.video.url, rel: 'noreferrer' }, 'The narrated spec video'), ' (on another site)') : null);
-    el.replaceChildren(h('article', { class: 'spec-card', 'data-key': item.key },
-      h('p', { class: 'spec-card-kind' }, 'A spec to watch and steer'),
+    let watch;
+    if (arm !== 'off') {
+      const clip = arm === 'video' && sameSite(item.result.url);
+      if (arm === 'video' && !clip) note('fallback');
+      watch = clip ? video(item.result.url, `The result clip of #${item.subject.number}`, () => (note('fallback'), proof(item)), () => note('play'))
+        : proof(item);
+    } else {
+      watch = item.video && sameSite(item.video.url) ? video(item.video.url, `The narrated spec video of #${item.subject.number}`, () => plan(item))
+        : h('div', { class: 'spec-card-watch' }, plan(item),
+          item.video ? h('p', { class: 'spec-card-note' }, h('a', { href: item.video.url, rel: 'noreferrer' }, 'The narrated spec video'), ' (on another site)') : null);
+    }
+    article = h('article', { class: 'spec-card', 'data-key': item.key },
+      h('p', { class: 'spec-card-kind' }, arm !== 'off' ? 'A result to approve or redirect' : 'A spec to watch and steer'),
       h('h3', {}, h('a', { href: item.url, rel: 'noreferrer' }, `#${item.subject.number} ${item.title}`)),
-      watch, steer, status));
+      watch, steer, status);
+    el.replaceChildren(article);
+    if (arm !== 'off' && typeof IntersectionObserver === 'function') {
+      let seen = null;
+      let done = false;
+      const check = () => {
+        if (done || !article.isConnected || !halfShown(article)) return;
+        done = true;
+        seen.disconnect();
+        grow?.disconnect();
+        removeEventListener('resize', rearm);
+        note('seen');
+      };
+      const rearm = () => {
+        if (done) return;
+        seen?.disconnect();
+        const { card, area } = shownOf(article);
+        const at = card > 0 && area > 0 ? Math.min(card, area) / 2 / card : 0.5;
+        seen = new IntersectionObserver(check, { threshold: [...new Set([0, at - 0.01, at, at + 0.01].map(t => Math.min(1, Math.max(0, t))))] });
+        seen.observe(article);
+      };
+      const grow = typeof ResizeObserver === 'function' ? new ResizeObserver(rearm) : null;
+      rearm();
+      grow?.observe(article);
+      addEventListener('resize', rearm);
+    }
     buttons();
     const waiting = waitingHere();
     if (waiting) unknown(waiting);

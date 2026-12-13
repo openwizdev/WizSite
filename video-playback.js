@@ -4,6 +4,9 @@ function createVideoPlayback(selector) {
   let pageActive = true;
   let resumeCheck = null;
   const canPlay = video => pageActive && document.visibilityState !== 'hidden' && video.isConnected;
+  const pauseOthers = video => {
+    for (const other of document.querySelectorAll(selector)) if (other !== video && !other.paused) other.pause();
+  };
   const inView = entry => entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
   const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -16,11 +19,12 @@ function createVideoPlayback(selector) {
   }, { threshold: [0, Number.EPSILON] }) : null;
 
   document.addEventListener('play', ({ target: video }) => {
-    if (!video.matches?.(selector)) return;
+    if (!video.matches?.(selector) || video.paused) return;
     if (!started.has(video) || !canPlay(video)) {
       video.pause();
       return;
     }
+    pauseOthers(video);
     lastPlayed = video;
     observer?.observe(video);
   }, true);
@@ -68,6 +72,7 @@ function createVideoPlayback(selector) {
   }
 
   return video => {
+    pauseOthers(video);
     started.add(video);
     lastPlayed = video;
     return video.play();
