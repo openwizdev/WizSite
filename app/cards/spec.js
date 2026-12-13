@@ -29,8 +29,21 @@
     try { return new URL(url).origin === location.origin; } catch { return false; }
   };
   const trialArm = () => OW.data?.trial?.get?.() ?? 'off';
-  const halfShown = (rect, height) => rect.height > 0
-    && Math.min(rect.bottom, height) - Math.max(rect.top, 0) >= Math.min(rect.height, height) / 2;
+  const shownOf = el => {
+    const card = el.getBoundingClientRect();
+    let top = Math.max(card.top, 0), bottom = Math.min(card.bottom, innerHeight), areaTop = 0, areaBottom = innerHeight;
+    for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      if (getComputedStyle(node).overflowY === 'visible') continue;
+      const edge = node.getBoundingClientRect().top + node.clientTop;
+      top = Math.max(top, edge); areaTop = Math.max(areaTop, edge);
+      bottom = Math.min(bottom, edge + node.clientHeight); areaBottom = Math.min(areaBottom, edge + node.clientHeight);
+    }
+    return { card: card.height, shown: Math.max(0, bottom - top), area: Math.max(0, areaBottom - areaTop) };
+  };
+  const halfShown = el => {
+    const { card, shown, area } = shownOf(el);
+    return card > 0 && shown > 0 && shown >= Math.min(card, area) / 2;
+  };
 
   function plan(item) {
     const graph = item.graph;
@@ -103,11 +116,10 @@
     return frame;
   }
 
-  function proof(item, clip) {
+  function proof(item) {
     return h('div', { class: 'spec-card-watch', 'data-proof': '' },
       h('ul', { class: 'spec-card-proof' }, item.result.proof.map(line => h('li', {}, line))),
-      h('p', { class: 'spec-card-note' }, h('a', { href: item.url, rel: 'noreferrer' }, 'Open it on GitHub'),
-        clip ? [' · ', h('a', { href: item.result.url, rel: 'noreferrer' }, 'The result clip'), ' (on another site)'] : null));
+      h('p', { class: 'spec-card-note' }, h('a', { href: item.url, rel: 'noreferrer' }, 'Open it on GitHub')));
   }
 
   function where(preview) {
@@ -182,7 +194,7 @@
       post.addEventListener('click', event => {
         if (busy) return;
         note('tap:post');
-        if (!article?.isConnected || document.visibilityState === 'hidden' || !halfShown(article.getBoundingClientRect(), innerHeight)) {
+        if (arm !== 'off' && (!article?.isConnected || document.visibilityState === 'hidden' || !halfShown(article))) {
           note('refused:offscreen');
           say('refused', 'Scroll this card into view to post.');
           return;
@@ -237,28 +249,44 @@
     }
 
     let watch;
-    if (item.result) {
-      const clip = arm !== 'card' && sameSite(item.result.url);
-      watch = clip ? video(item.result.url, `The result clip of #${item.subject.number}`, () => (note('fallback'), proof(item, false)), () => note('play'))
-        : proof(item, arm === 'off');
+    if (arm !== 'off') {
+      const clip = arm === 'video' && sameSite(item.result.url);
+      if (arm === 'video' && !clip) note('fallback');
+      watch = clip ? video(item.result.url, `The result clip of #${item.subject.number}`, () => (note('fallback'), proof(item)), () => note('play'))
+        : proof(item);
     } else {
       watch = item.video && sameSite(item.video.url) ? video(item.video.url, `The narrated spec video of #${item.subject.number}`, () => plan(item))
         : h('div', { class: 'spec-card-watch' }, plan(item),
           item.video ? h('p', { class: 'spec-card-note' }, h('a', { href: item.video.url, rel: 'noreferrer' }, 'The narrated spec video'), ' (on another site)') : null);
     }
     article = h('article', { class: 'spec-card', 'data-key': item.key },
-      h('p', { class: 'spec-card-kind' }, item.result ? 'A result to approve or redirect' : 'A spec to watch and steer'),
+      h('p', { class: 'spec-card-kind' }, arm !== 'off' ? 'A result to approve or redirect' : 'A spec to watch and steer'),
       h('h3', {}, h('a', { href: item.url, rel: 'noreferrer' }, `#${item.subject.number} ${item.title}`)),
       watch, steer, status);
     el.replaceChildren(article);
     if (arm !== 'off' && typeof IntersectionObserver === 'function') {
-      const seen = new IntersectionObserver(entries => {
-        const entry = entries[entries.length - 1];
-        if (!article.isConnected || !halfShown(entry.boundingClientRect, entry.rootBounds?.height ?? innerHeight)) return;
+      let seen = null;
+      let done = false;
+      const check = () => {
+        if (done || !article.isConnected || !halfShown(article)) return;
+        done = true;
         seen.disconnect();
+        grow?.disconnect();
+        removeEventListener('resize', rearm);
         note('seen');
-      }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
-      seen.observe(article);
+      };
+      const rearm = () => {
+        if (done) return;
+        seen?.disconnect();
+        const { card, area } = shownOf(article);
+        const at = card > 0 && area > 0 ? Math.min(card, area) / 2 / card : 0.5;
+        seen = new IntersectionObserver(check, { threshold: [...new Set([0, at - 0.01, at, at + 0.01].map(t => Math.min(1, Math.max(0, t))))] });
+        seen.observe(article);
+      };
+      const grow = typeof ResizeObserver === 'function' ? new ResizeObserver(rearm) : null;
+      rearm();
+      grow?.observe(article);
+      addEventListener('resize', rearm);
     }
     buttons();
     const waiting = waitingHere();
