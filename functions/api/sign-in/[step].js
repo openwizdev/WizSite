@@ -46,11 +46,48 @@ function settings(env) {
   return typeof id === 'string' && id && typeof secret === 'string' && secret ? { id, secret } : null;
 }
 
+async function readTextBounded(request, maxBytes) {
+  const length = Number(request.headers.get('Content-Length'));
+  if (Number.isFinite(length) && length > maxBytes) {
+    await request.body?.cancel?.().catch(() => {});
+    return null;
+  }
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(merged);
+  } catch {
+    return null;
+  }
+}
+
 async function readBody(request, keys) {
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') return 'type';
-  const text = await request.text();
-  if (text.length > MAX_BODY) return null;
+  const text = await readTextBounded(request, MAX_BODY);
+  if (text === null) return null;
   let body;
   try { body = JSON.parse(text); } catch { return null; }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;

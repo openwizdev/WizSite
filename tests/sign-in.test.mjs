@@ -298,6 +298,29 @@ test('at most four attempts are kept: a fifth start drops the oldest', async () 
   assert.equal(await returnIn(jar, tries[4]), 200);
 });
 
+test('a streamed oversized body is canceled before reading the full payload (#337)', async () => {
+  let pulls = 0;
+  let canceled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      if (pulls > 20) { controller.close(); return; }
+      controller.enqueue(new Uint8Array(1024).fill(97));
+    },
+    cancel() { canceled = true; },
+  });
+  const request = new Request(`${SITE}/api/sign-in/token`, {
+    method: 'POST',
+    headers: { Origin: SITE, 'Content-Type': 'application/json', Cookie: `${COOKIE_PREFIX}${STATE}=${VERIFIER}` },
+    body,
+    duplex: 'half',
+  });
+  const response = await onRequest({ request, env: env(), params: { step: 'token' } });
+  assert.equal(response.status, 400);
+  assert.equal(canceled, true);
+  assert.ok(pulls <= 6, `expected stream to stop near 4096 B, pulled ${pulls} chunks`);
+});
+
 test('the manifest asks for read-only metadata, issues and pull requests and nothing else', async () => {
   const manifest = JSON.parse(await readFile(new URL('../docs/github-app-manifest.json', import.meta.url), 'utf8'));
   assert.deepEqual(manifest.default_permissions, { metadata: 'read', issues: 'write', pull_requests: 'read' });

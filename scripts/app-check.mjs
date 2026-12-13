@@ -366,7 +366,7 @@ async function main() {
   if (!existsSync(new URL('index.html', DIST))) throw new Error('dist/ is missing: run npm run build first');
   const browser = await launch();
   try {
-    const LINE = 'Install OpenWiz from github.com/openwizdev/OpenWiz';
+    const LINE = 'Install OpenWiz';
     const landing = await readFile(new URL('index.html', DIST), 'utf8');
     const shipped = landing.match(/data-install="[^"]*"/g) || [];
     const servedAs = (world, state) => {

@@ -535,7 +535,7 @@ class Checks(unittest.TestCase):
                 (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
                 (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
                 (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
-                (guide, r'OpenWiz 0\.02 \(version 0\.1\.1\)', 'OpenWiz 0.03 (version 0.2.0)', 'names only OpenWiz 0.01 and 0.02'),
+                (guide, r'These steps are for OpenWiz 0\.1\.1', 'These steps are for OpenWiz 0.1.2', 'names only OpenWiz 0.1.0 and 0.1.1'),
                 ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
                 ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
                 ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
@@ -1342,7 +1342,7 @@ echo <name>
                     check_site(root)
 
     def test_install_line_and_its_switch(self):
-        line = '<code class="install-line">Install OpenWiz from github.com/openwizdev/OpenWiz</code>'
+        line = '<code class="install-line">Install OpenWiz</code>'
         hint = '<p class="install-hint">Paste this into your AI helper</p>'
         text = (ROOT / 'dist/index.html').read_text()
         shipped = re.findall(r'data-install="([^"]*)"', text)
@@ -1364,11 +1364,11 @@ echo <name>
                 (root / 'changelog/index.html').write_text(changelog)
                 check_site(root)
             breaks = [
-                (line, line.replace('github.com/openwizdev/OpenWiz', 'https://github.com/openwizdev/OpenWiz')),
+                (line, line.replace('Install OpenWiz', 'Install OpenWiz from github.com/openwizdev/OpenWiz')),
                 (line, line.replace('OpenWiz</code>', 'openwiz</code>')),
                 (line, line.replace('</code>', '.</code>')),
                 (line, line.replace('Install OpenWiz', 'Install  OpenWiz')),
-                (line, line.replace('OpenWiz from', 'Open<b>Wiz</b> from')),
+                (line, line.replace('OpenWiz', 'Open<b>Wiz</b>')),
                 (line, ''),
                 (line, line + line),
                 (hint, ''),
@@ -1427,7 +1427,7 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz 0.02 <small>0.1.1</small></p>'
+        label = '<p class="install-version">OpenWiz <small>0.1.1</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
@@ -1435,16 +1435,16 @@ echo <name>
         hint = '<p class="install-hint">'
         breaks = [
             (label, label.replace('0.1.1', '0.1.0')),
-            (label, label.replace('0.02', '0.01')),
-            (label, label.replace('OpenWiz 0.02', 'OpenWiz')),
+            (label, label.replace('OpenWiz', 'OpenWiz 0.02')),
+            (label, label.replace('OpenWiz', 'OpenWiz 0.01')),
             (label, ''),
             (label, label + label),
             (hint, '<p>0.1.1</p>' + hint),
             ('</main>', '<p>Now 0.1.1</p></main>'),
-            ('</main>', '<p>OpenWiz 0.02 <small>0.1.1</small></p></main>'),
+            ('</main>', '<p>OpenWiz <small>0.1.1</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz 0.02 <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1736,7 +1736,7 @@ echo <name>
             'links off the site': lambda f: f.replace('href="/team/#book"', 'href="https://example.com/"', 1),
             'answer to What do I need before installing': lambda f: f.replace('Python 3.9 or later', 'Python', 1),
             'answer to Where do my agents run': lambda f: f.replace(FAQ_WHERE, 'Wherever you choose: your own computer or a VPS, Cloudroom, or boat.dev. Each has a driver that passed the same five-check test.', 1),
-            'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.01, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', '', 1),
+            'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', '', 1),
             'answer to Where do my agents run  ': lambda f: f.replace(FAQ_WHERE, 'Anywhere.', 1).replace('OpenWiz is free and open source', FAQ_WHERE + ' OpenWiz is free and open source', 1),
             'team answer': lambda f: f.replace('Your first fleet ships on it.', 'Your first fleet runs in a day.', 1),
             'the same visit and click notice': lambda f: f.replace(check.COUNT_NOTICE, 'Visits are counted.', 1),
@@ -1821,8 +1821,8 @@ echo <name>
                 ('drivers/index.html', '</main>', '<p hidden>Later.</p></main>', 'without a script|waits for a script'),
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
-                ('drivers/index.html', 'In OpenWiz 0.02, your first fleet runs on your own computer', 'In OpenWiz 0.01 you start builders by hand on your own computer', 'where 0.02 runs agents'),
-                ('drivers/index.html', '<code class="install-line">Install OpenWiz from github.com/openwizdev/OpenWiz</code>', '<code class="install-line">Install OpenWiz</code>', 'one install line'),
+                ('drivers/index.html', 'In OpenWiz 0.1.1, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.1 runs agents'),
+                ('drivers/index.html', '<code class="install-line">Install OpenWiz</code>', '<code class="install-line">Install OpenWiz now</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
                 ('changelog/index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'Changelog top bar needs one Drivers')):
@@ -1846,7 +1846,7 @@ echo <name>
         vibe = '<h4 class="row-name">Mistral Vibe</h4>'
         for old, new, error in (
                 (devin, devin.replace('>Merged<', '>Live-checked<'), 'its badge reads exactly'),
-                (devin, devin.replace('>Merged<', '>Shipped in 0.02<'), 'its badge reads exactly'),
+                (devin, devin.replace('>Merged<', '>Shipped in 0.1.1<'), 'its badge reads exactly'),
                 ('id="devin" data-kind="host" data-state="merged"', 'id="devin" data-kind="host" data-state="live"', 'carries its kind and state'),
                 ('id="amp" data-kind="harness"', 'id="amp" data-kind="host"', 'carries its kind and state'),
                 (devin, devin + '<p>Available now.</p>', 'shows exactly'),

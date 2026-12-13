@@ -7,7 +7,7 @@ export { pages } from './registry.mjs';
 const github = 'https://github.com/openwizdev';
 const repo = github + '/OpenWiz';
 const skillsRepo = github + '/WizSkills';
-const skillsRef = 'v0.4.2';
+const skillsRef = 'v0.5.1';
 export const entityName = 'OpenWiz, the open source agent factory';
 const disambiguation = 'OpenWiz is the open source agent factory for coding agents such as Claude Code and Codex, made by the openwizdev organization on GitHub. It is not the open firmware for the GP2X Wiz handheld or the Windows utility of the same name.';
 const sameAs = [github, repo, 'https://x.com/openwiz'];
@@ -155,7 +155,7 @@ export function crawlerFiles(about, guide, mirrors, registry) {
     `> ${plain(summary)}`,
     'This OpenWiz is the open source agent factory for coding agents. It is not the open firmware for the GP2X Wiz handheld or the Windows utility of the same name.',
     plain(whatItDoes),
-    'To install, paste this one line into your coding agent (Claude Code, Codex or another): "Install OpenWiz from github.com/openwizdev/OpenWiz". It shows every change first and waits for your yes.',
+    'To install, paste this one line into your coding agent (Claude Code, Codex or another): "Install OpenWiz". It shows every change first and waits for your yes.',
     '## Install', [
       `- [SKILL.md](${site}SKILL.md): a short Agent Skill that installs OpenWiz from the one line`,
       `- [Install skill](${skillsRepo}/blob/${skillsRef}/skills/install/SKILL.md): the full install your agent follows (WizSkills ${skillsRef})`,

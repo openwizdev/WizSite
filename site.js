@@ -1,10 +1,16 @@
 if (typeof navigator.sendBeacon === 'function') {
-  const countActions = new Set(['install-copy', 'github', 'star', 'book-call', 'market', 'drivers', 'docs', 'x']);
+  const countActions = new Set(['install-copy', 'github', 'star', 'book-call', 'help-setup', 'market', 'drivers', 'docs', 'x']);
   document.addEventListener('click', event => {
     const action = event.target.closest?.('[data-count]')?.dataset.count;
     if (countActions.has(action)) navigator.sendBeacon('/api/count', action);
   });
 }
+document.addEventListener('click', event => {
+  const link = event.target.closest?.('a[data-book]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  location.assign('/book/');
+});
 
 async function showStars() {
   const response = await fetch('https://api.github.com/repos/openwizdev/OpenWiz');
@@ -940,6 +946,19 @@ function browseMarket() {
   };
 
   search.addEventListener('input', apply);
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && search.value) {
+      event.preventDefault();
+      search.value = '';
+      apply();
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+    event.preventDefault();
+    search.focus();
+  });
   tools.addEventListener('change', apply);
   clear.addEventListener('click', () => {
     tag = '';

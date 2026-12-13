@@ -374,7 +374,7 @@ function stage(listing) {
 function card(listing) {
   const tags = listing.tags.map(tag => `<li>${link(`#tag-${tag}`, tag)}</li>`).join('');
   const extra = (listing.links ?? []).slice(listing.stage === 'being-built' ? 1 : 0);
-  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" aria-labelledby="name-${listing.id}">`
+  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" data-status="${listing.status}" aria-labelledby="name-${listing.id}">`
     + '<div class="market-card-top">'
     + `<p class="market-kicker">${esc(kindWord(listing))}</p>`
     + `<h3 id="name-${listing.id}">${esc(listing.name)}</h3>`
