@@ -658,11 +658,11 @@ MARKET_SLOT = '<template data-slot="market"></template>'
 MARKET_REPO = 'https://github.com/openwizdev/WizMarket'
 DRIVERS_LINKS = ('/drivers/', '/drivers')
 DRIVERS_DATA = 'drivers/drivers.json'
-DRIVER_RELEASE = ('0.1.1', 'v0.1.1')
+DRIVER_RELEASE = ('0.1.2', 'v0.1.2')
 DRIVER_KINDS = {'host': ('Hosts', 'Where your agents run. Each host has its own driver.'),
                 'harness': ('Harnesses', 'Which agent you already use. Each runs on the local driver, on your computer or a VPS.')}
 DRIVER_LADDER = {
-    'shipped': ('Shipped in 0.1.1', 'In the release. Its driver passed the five-check test on its real host.'),
+    'shipped': ('Shipped in 0.1.2', 'In the release. Its driver passed the five-check test on its real host.'),
     'live': ('Live-checked', 'Passed the five-check test on its real host. Merged, not in a release yet.'),
     'merged': ('Merged', 'On OpenWiz main, waiting on its live check. Not in a release yet.'),
     'review': ('In review', 'An open pull request.'),
@@ -745,7 +745,7 @@ DRIVER_REASONS = {
 }
 DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
 DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
-DRIVER_START_NOTE = ("In OpenWiz 0.1.1, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
+DRIVER_START_NOTE = ("In OpenWiz 0.1.2, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
                      'no Cloudroom needed. Cloudroom is optional; on boat.dev you start builders by hand.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
                     'not a partnership, and not what runs today: each row says its state.')
@@ -2750,7 +2750,7 @@ def check_driver_start(main):
         and re.search(r'<button class="btn install" type="button" disabled data-count="install-copy">Copy</button>', start[0]), \
         'the start part has the install box, its Copy button shipped disabled until site.js runs'
     notes = [plain(n) for n in re.findall(r'<p class="start-note">([\s\S]*?)</p>', start[0])]
-    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.1 runs agents, and how: {DRIVER_START_NOTE!r}'
+    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.2 runs agents, and how: {DRIVER_START_NOTE!r}'
     assert main.index('class="host-marks"') < main.index('class="start"'), 'what runs today comes before how to start it'
     assert re.findall(r'<a href="([^"]+)">', re.search(r'<p class="voyage-jump">([\s\S]*?)</p>', hero)[1]) == ['#all', '#kit'], \
         'the hero jumps to every host and harness, and to what the five checks prove'
