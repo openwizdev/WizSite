@@ -334,20 +334,22 @@ async function signIn(page, world) {
 }
 
 async function releaseSwitchAlone() {
+  const root = fileURLToPath(ROOT).replace(/\/$/, '');
+  const text = await readFile(join(root, 'index.html'), 'utf8');
+  const switches = text.match(/data-install="(coming-soon|live)"/g) || [];
+  assert(switches.length === 1, `the landing has no single install switch: ${JSON.stringify(switches)}`);
+  if (switches[0] === 'data-install="live"') {
+    return 'the landing already reads live, so the outer run already covers the live state; no nested copy ran';
+  }
   const temp = await mkdtemp(join(tmpdir(), 'switch-copy-'));
   try {
-    const root = fileURLToPath(ROOT).replace(/\/$/, '');
     const copy = join(temp, 'site');
     await cp(root, copy, { recursive: true, filter: src => src === root || !['.git', 'dist', 'node_modules', '__pycache__'].includes(basename(src)) });
     await symlink(join(root, 'node_modules'), join(copy, 'node_modules'));
     const git = spawnSync('git', ['init', '-q'], { cwd: copy });
     assert(git.status === 0, 'git init failed in the copy');
     await writeFile(join(copy, '.git/info/exclude'), '/node_modules\n');
-    const landing = join(copy, 'index.html');
-    const text = await readFile(landing, 'utf8');
-    const switches = text.match(/data-install="(coming-soon|live)"/g) || [];
-    assert(switches.length === 1, `the landing has no single install switch: ${JSON.stringify(switches)}`);
-    await writeFile(landing, text.replace(switches[0], 'data-install="live"'));
+    await writeFile(join(copy, 'index.html'), text.replace(switches[0], 'data-install="live"'));
     const failed = [];
     for (const step of ['build', 'check', 'test', 'test:functions', 'test:app']) {
       const run = spawnSync('npm', ['run', step], { cwd: copy, env: { ...process.env, WIZSITE_SWITCH_COPY: '1' }, encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -2402,7 +2404,11 @@ async function main() {
     await browser.close();
   }
   if (!process.env.WIZSITE_SWITCH_COPY) {
-    await check('#1573 the release switch alone passes CI: a copy with only data-install set to live passes every CI step', releaseSwitchAlone);
+    let covered;
+    await check('#1573 the release switch alone passes CI: a copy with only data-install set to live passes every CI step', async () => {
+      covered = await releaseSwitchAlone();
+    });
+    if (covered) results.push(`${results.pop()} (${covered})`);
   }
   console.log(results.join('\n'));
   const failed = results.filter(line => line.startsWith('FAIL')).length;
