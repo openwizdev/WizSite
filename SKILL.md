@@ -18,6 +18,6 @@ This file is only the way in. It installs nothing itself and adds no steps of it
 Good to know before you start:
 
 - Supported: macOS (Apple silicon, or Intel on this computer or boat.dev; CloudRoom has no Intel Mac build), or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later. It needs Python 3.9 or later, git and the GitHub CLI (gh).
-- CloudRoom is optional. Never present it as required. In OpenWiz 0.1.1, install, GitHub sign-in, planning and a first fleet all work without CloudRoom, on this computer or boat.dev, with the Claude Code or Codex the user is already signed in to; CloudRoom is installed and signed in to only if you pick it.
+- CloudRoom is optional. Never present it as required. In OpenWiz 0.1.2, install, GitHub sign-in, planning and a first fleet all work without CloudRoom, on this computer or boat.dev, with the Claude Code or Codex the user is already signed in to; CloudRoom is installed and signed in to only if you pick it.
 - Never ask for a key or token in chat.
-- For people, every step and command is in the install guide: https://github.com/openwizdev/OpenWiz/blob/v0.1.1/docs/install.md
+- For people, every step and command is in the install guide: https://github.com/openwizdev/OpenWiz/blob/v0.1.2/docs/install.md
