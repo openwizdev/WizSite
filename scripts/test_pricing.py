@@ -93,7 +93,12 @@ assert.deepEqual(software.offers.map(({ name, price, priceCurrency }) => [name, 
     def test_check_pins_the_tier_perks_and_cadence(self):
         cases = {
             'the four plans': ('<li>The same OpenWiz as Free.</li>', ''),
-            'the release cadence line': ('A new OpenWiz version ships every Friday.', 'A new OpenWiz version ships soon.'),
+            'promises stay off the pricing page: .class="price-cadence"': (
+                '<div class="price-grid">',
+                '<p class="price-cadence">A new OpenWiz version ships every week.</p><div class="price-grid">'),
+            'promises stay off the pricing page: .Friday': ('<h1>Pricing</h1>', '<h1>Pricing</h1><p>New every Friday.</p>'),
+            'promises stay off the pricing page: .Thursday': (
+                'bill you themselves.</p>', 'bill you themselves. Archmage gets the Thursday-night beta.</p>'),
         }
         for message, (old, new) in cases.items():
             with self.subTest(message), tempfile.TemporaryDirectory() as temp:
