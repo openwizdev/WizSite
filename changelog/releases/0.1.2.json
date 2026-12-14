@@ -1,0 +1,23 @@
+{
+  "name": "0.1.2",
+  "semver": "0.1.2",
+  "date": "2026-12-13",
+  "headline": "A safer install and update, and many more places to run your builders.",
+  "areas": [
+    {"name": "What's new for you", "bullets": [
+      "Updating from 0.1.1 is the same install line and keeps your previous build on disk; then run install skills again so your agents get WizSkills 0.5.1 and its stronger privacy guards.",
+      "Preflight now stops when awk is missing, instead of reporting ready and failing at your first fleet.",
+      "The README's first command works right after install, and the opt-in install link says plainly whether your shell will find openwiz by name.",
+      "Many more places to run builders: new local harness rows (Gemini CLI, Goose, Amp, Copilot CLI, Kimi Code, Qwen Code and more), cloud drivers (Cursor cloud agents, GitHub Codespaces, OpenHands Cloud and more), and a cap on how many agents run on your computer at once.",
+      "Live-checked on an earlier 0.1.2 candidate build on Linux x86_64; nothing was live-checked on a Mac or on ARM64 Linux, and the new harness rows, cloud drivers and commands are tested on synthetic fixtures only."
+    ]},
+    {"name": "Under the hood", "bullets": [
+      "New command: openwiz usage reads your turned-on drivers' usage meters and budget pace, running only drivers you own and passing them no GitHub credentials.",
+      "New commands: openwiz settings shows, sets and undoes home settings; openwiz context lists what each installed agent loads; openwiz loop fire runs a cron or systemd loop once.",
+      "A driver from outside OpenWiz installs only after its package checks pass and you say yes, and runs its checks in a private temporary home with size limits on its archive and output.",
+      "The agent token helper and GitHub App setup revoke a token they refuse, keep an owner-only copy until a revoke succeeds, and refuse an App installation that covers all of your repositories.",
+      "install download checks its folder before any network request, and every integrity failure in the install line or a packaged update gives the same plain refusal."
+    ]}
+  ],
+  "notes": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.2"
+}

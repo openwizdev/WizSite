@@ -398,7 +398,7 @@ class Ship(unittest.TestCase):
             self.assertEqual(self.build(root, 'off'), today)
             shipped = self.build(root, 'on')
             entries = Entries(shipped.split('<!-- releases:start -->')[1].split('<!-- releases:end -->')[0]).entries
-            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', '0.1.1', '0.1.0'])
+            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', '0.1.2', '0.1.1', '0.1.0'])
             self.assertEqual(sum(len(area['bullets']) for area in entries[0]['areas']), 60)
             self.assertEqual(shipped.split('<!-- releases:start -->')[0], today.split('<!-- releases:start -->')[0])
             page = root / 'dist/changelog/index.html'
@@ -437,7 +437,7 @@ class Ship(unittest.TestCase):
                         self.assertLessEqual(seen['scroll'], width)
                         self.assertLessEqual(seen['right'], width)
                         self.assertGreaterEqual(seen['left'], 0)
-                        self.assertEqual((seen['lines'], seen['areas']), (78, 8))
+                        self.assertEqual((seen['lines'], seen['areas']), (88, 10))
                         self.assertGreaterEqual(seen['font'], 15)
             finally:
                 server.shutdown()
