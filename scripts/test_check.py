@@ -524,6 +524,19 @@ class Checks(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'missing build output'):
                     check_site(root)
 
+    def test_guide_says_a_local_first_fleet_runs_in_its_session_in_0_1_2(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            path = root / 'guides/run-many-coding-agents/index.html'
+            always = ('On this computer, your first fleet\u2019s builders and reviewers start with your own login, '
+                      'and a scheduled job you approve once wakes your fleet every 10 minutes.')
+            changed, count = re.subn(r'On this computer, your first fleet\u2019s builders and reviewers[^.]*\.', always, path.read_text())
+            self.assertEqual(count, 2, 'the step and its HowTo JSON-LD')
+            path.write_text(changed)
+            with self.assertRaisesRegex(AssertionError, 'local first fleet'):
+                check_site(root)
+
     def test_guide_page_discovery_and_rules(self):
         guide = 'guides/run-many-coding-agents/index.html'
         with tempfile.TemporaryDirectory() as temp:
@@ -1738,6 +1751,10 @@ echo <name>
             'answer to Where do my agents run': lambda f: f.replace(FAQ_WHERE, 'Wherever you choose: your own computer or a VPS, Cloudroom, or boat.dev. Each has a driver that passed the same five-check test.', 1),
             'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', '', 1),
             'answer to Where do my agents run  ': lambda f: f.replace(FAQ_WHERE, 'Anywhere.', 1).replace('OpenWiz is free and open source', FAQ_WHERE + ' OpenWiz is free and open source', 1),
+            'answer to Where do my agents run   ': lambda f: f.replace(FAQ_WHERE, "Builders run where you choose: this computer, with the Claude Code or Codex "
+                "you're signed in to, boat.dev, or CloudRoom. Each is a driver that passed the same five-check test. Since OpenWiz 0.1.1, your first fleet's "
+                'builders and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet every 10 minutes. '
+                'In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', 1),
             'team answer': lambda f: f.replace('Your first fleet ships on it.', 'Your first fleet runs in a day.', 1),
             'the same visit and click notice': lambda f: f.replace(check.COUNT_NOTICE, 'Visits are counted.', 1),
             'heading and its line': lambda f: f.replace('The short ones are here.', 'More.', 1),
