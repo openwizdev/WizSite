@@ -426,11 +426,13 @@ SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are 
                   'Each tier supports the project and includes the same software as Free.')
 FAQ_COST = ('OpenWiz is free and open source (Apache-2.0). ' + SUPPORTER_COST +
             ' See Pricing. You still pay only for the models and machines you already use.')
+LOCAL_WAKE = ('a scheduled job that wakes your fleet every 10 minutes is offered, and installed on your yes, only if that '
+              'session ends before the work is done')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
              "or CloudRoom. Each is a driver that passed the same five-check test. Since OpenWiz 0.1.1, your first fleet's builders "
-             'and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet '
-             'every 10 minutes. In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic '
-             'fleet ran in CloudRoom.')
+             'and reviewers on this computer start with your own login. In OpenWiz 0.1.2, that first fleet runs in your current '
+             'session, and ' + LOCAL_WAKE + '. In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, '
+             'and the automatic fleet ran in CloudRoom.')
 
 
 def with_footer(html):
@@ -1809,6 +1811,8 @@ def check_discovery(root, pages):
     assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
         'the guide JSON-LD must match its description and link to the application'
     assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names no release after OpenWiz 0.1.2'
+    assert LOCAL_WAKE in plain(guide_main) and 'wakes your fleet every 10 minutes.' not in plain(guide_main), \
+        'the guide says a local first fleet runs in its session, with the 10-minute job offered only after'
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
         'the overview links the guide'
 
