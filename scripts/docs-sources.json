@@ -2,7 +2,7 @@
   "sources": [
     {
       "repository": "openwizdev/OpenWiz",
-      "revision": "e533da4253d6a1ccd531a4ece865d9872baa8985",
+      "revision": "d7ca66949edc93da6a5f7fdd35fefeb9e5bf33cf",
       "pages": [
         {"source": "README.md", "route": "/docs/", "title": "OpenWiz"},
         {"source": "docs/bench.md", "route": "/docs/bench/"},
