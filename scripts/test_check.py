@@ -524,6 +524,19 @@ class Checks(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'missing build output'):
                     check_site(root)
 
+    def test_guide_says_a_local_first_fleet_runs_in_its_session_in_0_1_2(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            path = root / 'guides/run-many-coding-agents/index.html'
+            always = ('On this computer, your first fleet\u2019s builders and reviewers start with your own login, '
+                      'and a scheduled job you approve once wakes your fleet every 10 minutes.')
+            changed, count = re.subn(r'On this computer, your first fleet\u2019s builders and reviewers[^.]*\.', always, path.read_text())
+            self.assertEqual(count, 2, 'the step and its HowTo JSON-LD')
+            path.write_text(changed)
+            with self.assertRaisesRegex(AssertionError, 'local first fleet'):
+                check_site(root)
+
     def test_guide_page_discovery_and_rules(self):
         guide = 'guides/run-many-coding-agents/index.html'
         with tempfile.TemporaryDirectory() as temp:
@@ -535,7 +548,7 @@ class Checks(unittest.TestCase):
                 (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
                 (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
                 (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
-                (guide, r'These steps are for OpenWiz 0\.1\.1', 'These steps are for OpenWiz 0.1.2', 'names only OpenWiz 0.1.0 and 0.1.1'),
+                (guide, r'These steps are for OpenWiz 0\.1\.2', 'These steps are for OpenWiz 0.1.3', 'names no release after OpenWiz 0.1.2'),
                 ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
                 ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
                 ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
@@ -1405,7 +1418,7 @@ echo <name>
             ('index.html', note, note.replace('macOS on Apple silicon or Intel', 'macOS')),
             ('index.html', note, note.replace('No CloudRoom needed: ', '')),
             ('index.html', note, note.replace(" " + INSTALL_ARM_HTML, "")),
-            ('index.html', note, note.replace('#what-the-agent-does', '#openwiz-010')),
+            ('index.html', note, note.replace('#what-happens-in-order', '#openwiz-010')),
             ('index.html', note, note.replace(link, 'CloudRoom')),
             ('index.html', note, note.replace('https://cloudroom.dev', 'https://cloudroom.dev/x')),
             ('index.html', note, note.replace(' rel="noreferrer"', '')),
@@ -1427,24 +1440,24 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz <small>0.1.1</small></p>'
+        label = '<p class="install-version">OpenWiz <small>0.1.2</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
         self.assertEqual(len(shipped), 1, 'one install switch')
         hint = '<p class="install-hint">'
         breaks = [
-            (label, label.replace('0.1.1', '0.1.0')),
+            (label, label.replace('0.1.2', '0.1.1')),
             (label, label.replace('OpenWiz', 'OpenWiz 0.02')),
             (label, label.replace('OpenWiz', 'OpenWiz 0.01')),
             (label, ''),
             (label, label + label),
-            (hint, '<p>0.1.1</p>' + hint),
-            ('</main>', '<p>Now 0.1.1</p></main>'),
-            ('</main>', '<p>OpenWiz <small>0.1.1</small></p></main>'),
+            (hint, '<p>0.1.2</p>' + hint),
+            ('</main>', '<p>Now 0.1.2</p></main>'),
+            ('</main>', '<p>OpenWiz <small>0.1.2</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz <small>0.1.1</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz <small>0.1.2</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1738,6 +1751,10 @@ echo <name>
             'answer to Where do my agents run': lambda f: f.replace(FAQ_WHERE, 'Wherever you choose: your own computer or a VPS, Cloudroom, or boat.dev. Each has a driver that passed the same five-check test.', 1),
             'answer to Where do my agents run ': lambda f: f.replace(' In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', '', 1),
             'answer to Where do my agents run  ': lambda f: f.replace(FAQ_WHERE, 'Anywhere.', 1).replace('OpenWiz is free and open source', FAQ_WHERE + ' OpenWiz is free and open source', 1),
+            'answer to Where do my agents run   ': lambda f: f.replace(FAQ_WHERE, "Builders run where you choose: this computer, with the Claude Code or Codex "
+                "you're signed in to, boat.dev, or CloudRoom. Each is a driver that passed the same five-check test. Since OpenWiz 0.1.1, your first fleet's "
+                'builders and reviewers on this computer start with your own login, and a scheduled job you approve once wakes your fleet every 10 minutes. '
+                'In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, and the automatic fleet ran in CloudRoom.', 1),
             'team answer': lambda f: f.replace('Your first fleet ships on it.', 'Your first fleet runs in a day.', 1),
             'the same visit and click notice': lambda f: f.replace(check.COUNT_NOTICE, 'Visits are counted.', 1),
             'heading and its line': lambda f: f.replace('The short ones are here.', 'More.', 1),
