@@ -1838,7 +1838,7 @@ echo <name>
                 ('drivers/index.html', '</main>', '<p hidden>Later.</p></main>', 'without a script|waits for a script'),
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
-                ('drivers/index.html', 'In OpenWiz 0.1.1, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.1 runs agents'),
+                ('drivers/index.html', 'In OpenWiz 0.1.2, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.2 runs agents'),
                 ('drivers/index.html', '<code class="install-line">Install OpenWiz</code>', '<code class="install-line">Install OpenWiz now</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
