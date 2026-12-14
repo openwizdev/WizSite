@@ -2750,7 +2750,7 @@ def check_driver_start(main):
         and re.search(r'<button class="btn install" type="button" disabled data-count="install-copy">Copy</button>', start[0]), \
         'the start part has the install box, its Copy button shipped disabled until site.js runs'
     notes = [plain(n) for n in re.findall(r'<p class="start-note">([\s\S]*?)</p>', start[0])]
-    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.1 runs agents, and how: {DRIVER_START_NOTE!r}'
+    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.2 runs agents, and how: {DRIVER_START_NOTE!r}'
     assert main.index('class="host-marks"') < main.index('class="start"'), 'what runs today comes before how to start it'
     assert re.findall(r'<a href="([^"]+)">', re.search(r'<p class="voyage-jump">([\s\S]*?)</p>', hero)[1]) == ['#all', '#kit'], \
         'the hero jumps to every host and harness, and to what the five checks prove'
