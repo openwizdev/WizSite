@@ -23,6 +23,21 @@ function safePath(path) {
     && posix.normalize(path) === path && !path.split('/').includes('..');
 }
 
+const validEdits = edits => Array.isArray(edits) && edits.length > 0
+  && edits.every(edit => edit !== null && typeof edit === 'object' && !Array.isArray(edit)
+    && Object.keys(edit).sort().join() === 'find,replace' && typeof edit.find === 'string' && edit.find !== '' && typeof edit.replace === 'string')
+  && new Set(edits.map(({ find }) => find)).size === edits.length;
+
+function applyEdits(markdown, page, source) {
+  let text = markdown;
+  for (const { find, replace } of page.edits ?? []) {
+    const count = text.split(find).length - 1;
+    if (count !== 1) refuse(`${pin(source)}: ${page.source}: an edit's text is found ${count} times at its pin, not once: ${find}`);
+    text = text.replace(find, () => replace);
+  }
+  return text;
+}
+
 export function checkManifest(sources) {
   if (!Array.isArray(sources) || !sources.length) refuse('the manifest needs a list of sources');
   const routes = new Set();
@@ -36,6 +51,7 @@ export function checkManifest(sources) {
       if (!ROUTE.test(page.route ?? '')) refuse(`${repository}: invalid docs route: ${page.route}`);
       if (routes.has(page.route)) refuse(`two pages use the route ${page.route}`);
       if (page.title !== undefined && (typeof page.title !== 'string' || !page.title.trim())) refuse(`${repository}: invalid title for ${page.source}`);
+      if (page.edits !== undefined && !validEdits(page.edits)) refuse(`${repository}: invalid edits for ${page.source}`);
       routes.add(page.route);
     }
   }
@@ -233,13 +249,14 @@ export async function buildDocs(sources, checkoutOf) {
       } catch {
         refuse(`${pin(source)}: ${page.source} is missing at its pin`);
       }
-      const { title, html } = render(markdown, href => destination(href, page.source, source, routes));
+      const { title, html } = render(applyEdits(markdown, page, source), href => destination(href, page.source, source, routes));
       pages.set(page.route, {
         title: page.title ?? (title || posix.basename(page.source, '.md')),
         article: html,
         repository: source.repository,
         revision: source.revision,
         source: page.source,
+        edits: page.edits?.length ?? 0,
       });
     }
   }
@@ -255,7 +272,7 @@ export function renderPage(template, page) {
   const github = `https://github.com/${page.repository}/blob/${page.revision}/${page.source}`;
   return fill(template, {
     title: escape(`${page.title} · OpenWiz docs`),
-    source: `<p class="docs-source">From <a href="${escape(github)}">${escape(page.repository)}/${escape(page.source)}</a> at <code>${page.revision.slice(0, 12)}</code></p>`,
+    source: `<p class="docs-source">From <a href="${escape(github)}">${escape(page.repository)}/${escape(page.source)}</a> at <code>${page.revision.slice(0, 12)}</code>${page.edits ? `, with ${page.edits} edit${page.edits === 1 ? '' : 's'} by openwiz.dev listed in scripts/docs-sources.json` : ''}</p>`,
     article: `<article class="docs-article" data-docs-repository="${escape(page.repository)}" data-docs-revision="${page.revision}">\n${page.article}\n</article>`,
   });
 }

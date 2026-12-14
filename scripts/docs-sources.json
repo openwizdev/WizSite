@@ -2,9 +2,16 @@
   "sources": [
     {
       "repository": "openwizdev/OpenWiz",
-      "revision": "e533da4253d6a1ccd531a4ece865d9872baa8985",
+      "revision": "d7ca66949edc93da6a5f7fdd35fefeb9e5bf33cf",
       "pages": [
-        {"source": "README.md", "route": "/docs/", "title": "OpenWiz"},
+        {"source": "README.md", "route": "/docs/", "title": "OpenWiz", "edits": [
+          {"find": "OpenWiz 0.1.1 (\"OpenWiz 0.02\") is the current release, published 2026-12-01: the [release](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.1) installs", "replace": "OpenWiz 0.1.2 is the current release, published 2026-12-13: the [release](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.2) installs"},
+          {"find": "[0.1.1 install guide](https://github.com/openwizdev/OpenWiz/blob/v0.1.1/docs/install.md#what-the-agent-does)", "replace": "[0.1.2 install guide](https://github.com/openwizdev/OpenWiz/blob/v0.1.2/docs/install.md#what-happens-in-order)"},
+          {"find": "The previous release is OpenWiz 0.1.0 (\"OpenWiz 0.01\").", "replace": "The previous release is OpenWiz 0.1.1 (\"OpenWiz 0.02\")."},
+          {"find": "OpenWiz 0.1.1 (\"OpenWiz 0.02\") is the current release ([v0.1.1]", "replace": "OpenWiz 0.1.1 (\"OpenWiz 0.02\") is the previous release ([v0.1.1]"},
+          {"find": "The [install guide](docs/install.md) describes its steps.", "replace": "The [install guide](docs/install.md#update-to-a-new-release) describes updating from it to 0.1.2."},
+          {"find": "OpenWiz 0.1.0 (\"OpenWiz 0.01\") is the previous release.", "replace": "OpenWiz 0.1.0 (\"OpenWiz 0.01\") is the release before 0.1.1."}
+        ]},
         {"source": "docs/bench.md", "route": "/docs/bench/"},
         {"source": "docs/ci.md", "route": "/docs/ci/"},
         {"source": "docs/cli.md", "route": "/docs/cli/"},
