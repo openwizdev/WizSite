@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildDocs, readManifest, saveCheckout } from '../scripts/docs-build.mjs';
+import { buildDocs, checkManifest, readManifest, renderPage, saveCheckout } from '../scripts/docs-build.mjs';
 
 const fixture = new URL('./docs-source-fixtures/', import.meta.url);
 const corpus = fileURLToPath(new URL('source/', fixture));
@@ -198,4 +198,58 @@ test('saving a checkout refuses a missing revision or one without the docs-comma
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+});
+
+test('a page edit replaces its exact text once before rendering, and the source line says the page was edited', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'docs-build-edit-'));
+  try {
+    await writeFile(join(dir, 'README.md'), `# Edit\n\nRelease 9.9.8 is current. Use the [9.9.8 guide](https://github.com/${cases.repository}/blob/v9.9.8/guide.md#old-step).\n\nKeep 9.9.8 history here.\n`);
+    const edits = [
+      { find: 'Release 9.9.8 is current.', replace: 'Release 9.9.9 is current.' },
+      { find: `[9.9.8 guide](https://github.com/${cases.repository}/blob/v9.9.8/guide.md#old-step)`, replace: '[9.9.9 guide](guide.md#new-step)' },
+    ];
+    const pages = await buildDocs([{ ...source, pages: [{ source: 'README.md', route: '/docs/edit/', edits }] }], () => dir);
+    const page = pages.get('/docs/edit/');
+    assert.equal(page.article.split('\n')[1],
+      `<p>Release 9.9.9 is current. Use the <a href="https://github.com/${cases.repository}/blob/${cases.revision}/guide.md#new-step">9.9.9 guide</a>.</p>`);
+    assert.equal(page.article.split('\n')[2], '<p>Keep 9.9.8 history here.</p>');
+    assert.equal(page.edits, 2);
+    const html = renderPage('<template data-slot="docs-source"></template>', page);
+    assert.equal(html, `<p class="docs-source">From <a href="https://github.com/${cases.repository}/blob/${cases.revision}/README.md">${cases.repository}/README.md</a> at <code>${cases.revision.slice(0, 12)}</code>, with 2 edits by openwiz.dev listed in scripts/docs-sources.json</p>`);
+    const plain = (await buildDocs([source], () => corpus)).get('/docs/example/');
+    assert.equal(plain.edits, 0);
+    assert.doesNotMatch(renderPage('<template data-slot="docs-source"></template>', plain), /edit/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a page edit whose text is missing or repeated at the pin fails the build, and the build writes nothing', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'docs-build-edit-bad-'));
+  try {
+    await writeFile(join(dir, 'README.md'), '# Edit\n\nTwice. Twice.\n');
+    const before = await readdir(dir);
+    for (const [find, count] of [['Absent text.', 0], ['Twice.', 2]]) {
+      const pages = [{ source: 'README.md', route: '/docs/edit/', edits: [{ find, replace: 'New.' }] }];
+      await assert.rejects(buildDocs([{ ...source, pages }], () => dir), {
+        message: `docs-build: ${cases.repository}@${cases.revision}: README.md: an edit's text is found ${count} times at its pin, not once: ${find}`,
+      });
+    }
+    assert.deepEqual(await readdir(dir), before);
+    assert.equal(await readFile(join(dir, 'README.md'), 'utf8'), '# Edit\n\nTwice. Twice.\n');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('the manifest refuses a page edit that is not a list of distinct exact find and replace texts', () => {
+  const page = edits => [{ ...source, pages: [{ source: 'README.md', route: '/docs/edit/', edits }] }];
+  const why = `docs-build: ${cases.repository}: invalid edits for README.md`;
+  for (const edits of [
+    null, 'find', [], {}, [null], [['a', 'b']], [{ find: 'a' }], [{ replace: 'b' }],
+    [{ find: '', replace: 'b' }], [{ find: 'a', replace: 1 }], [{ find: 1, replace: 'b' }],
+    [{ find: 'a', replace: 'b', extra: 'c' }], [{ find: 'a', replace: 'b' }, { find: 'a', replace: 'c' }],
+  ]) assert.throws(() => checkManifest(page(edits)), { message: why }, JSON.stringify(edits));
+  assert.doesNotThrow(() => checkManifest(page([{ find: 'a', replace: '' }, { find: 'b', replace: 'c' }])));
+  assert.doesNotThrow(() => checkManifest(source.pages ? [source] : []));
 });
