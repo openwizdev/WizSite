@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildDocs, checkManifest, readManifest, renderPage, saveCheckout } from '../scripts/docs-build.mjs';
+import { buildDocs, checkManifest, pageFile, readManifest, renderPage, saveCheckout } from '../scripts/docs-build.mjs';
 
 const fixture = new URL('./docs-source-fixtures/', import.meta.url);
 const corpus = fileURLToPath(new URL('source/', fixture));
@@ -155,6 +155,34 @@ test('the manifest pins every source to a full commit and gives each page one do
     assert.match(revision, /^[0-9a-f]{40}$/);
   }
   await assert.rejects(readManifest(new URL('docs-sources-bad.json', `file://${tmpdir()}/`)), /docs-build: cannot read/);
+});
+
+test('the manifest routes OpenWiz\'s docs/run-card.md to /docs/run-card/, and that entry builds the page from its own pin', async () => {
+  const route = '/docs/run-card/';
+  const manifest = await readManifest(new URL('../scripts/docs-sources.json', import.meta.url));
+  const owners = manifest.filter(({ pages }) => pages.some(page => page.route === route));
+  assert.equal(owners.length, 1, `${owners.length} manifest sources route ${route}`);
+  const [entry] = owners;
+  const routed = entry.pages.filter(page => page.route === route);
+  assert.equal(entry.repository, 'openwizdev/OpenWiz');
+  assert.deepEqual(routed.map(page => page.source), ['docs/run-card.md']);
+  const dir = await mkdtemp(join(tmpdir(), 'docs-build-run-card-'));
+  try {
+    await mkdir(join(dir, 'docs'));
+    await writeFile(join(dir, 'docs', 'run-card.md'), '# Synthetic card\n\nBack to the [manual](../README.md).\n');
+    const asked = [];
+    const pages = await buildDocs([{ ...entry, pages: routed }], source => { asked.push(source.revision); return dir; });
+    assert.deepEqual(asked, [entry.revision]);
+    assert.deepEqual([...pages.keys()], [route]);
+    const page = pages.get(route);
+    assert.equal(page.title, 'Synthetic card');
+    assert.deepEqual(hrefs(page.article), [`https://github.com/openwizdev/OpenWiz/blob/${entry.revision}/README.md`]);
+    assert.equal(pageFile(route), 'docs/run-card/index.html');
+    assert.equal(renderPage('<template data-slot="docs-source"></template>', page),
+      `<p class="docs-source">From <a href="https://github.com/openwizdev/OpenWiz/blob/${entry.revision}/docs/run-card.md">openwizdev/OpenWiz/docs/run-card.md</a> at <code>${entry.revision.slice(0, 12)}</code></p>`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('saving a checkout refuses a missing revision or one without the docs-commands check, and keeps an existing saved checkout', async () => {
