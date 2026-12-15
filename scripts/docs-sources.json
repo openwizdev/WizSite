@@ -26,6 +26,13 @@
       ]
     },
     {
+      "repository": "openwizdev/OpenWiz",
+      "revision": "dd333d510377fcc91f688c94efaeabb7ce366c8c",
+      "pages": [
+        {"source": "docs/run-card.md", "route": "/docs/run-card/"}
+      ]
+    },
+    {
       "repository": "openwizdev/WizSkills",
       "revision": "e7ddd8db04396cd17ff96fcbf29d448460f872c2",
       "pages": [
