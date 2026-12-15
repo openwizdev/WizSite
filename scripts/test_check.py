@@ -1839,11 +1839,16 @@ echo <name>
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
                 ('drivers/index.html', 'In OpenWiz 0.1.3, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.3 runs agents'),
+                ('drivers/index.html', 'on boat.dev, a scheduled job installed on your yes starts or wakes the orchestrator, which starts builders.', 'on boat.dev you start builders by hand.', 'where 0.1.3 runs agents'),
                 ('drivers/index.html', '<code class="install-line">Install OpenWiz</code>', '<code class="install-line">Install OpenWiz now</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
                 ('changelog/index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'Changelog top bar needs one Drivers')):
             self.broken(name, old, new, error)
+        start_note = re.search(r'<p class="start-note">([\s\S]*?)</p>', (ROOT / 'dist/drivers/index.html').read_text())[1]
+        self.assertNotIn('start builders by hand', start_note)
+        for token in ('boat.dev', 'scheduled job', 'on your yes', 'orchestrator', 'builders'):
+            self.assertIn(token, start_note)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
             shutil.copytree(ROOT / 'dist', root)
