@@ -745,7 +745,8 @@ DRIVER_REASONS = {
 DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
 DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
 DRIVER_START_NOTE = ("In OpenWiz 0.1.3, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
-                     'no Cloudroom needed. Cloudroom is optional; on boat.dev you start builders by hand.')
+                     'no Cloudroom needed. Cloudroom is optional; on boat.dev, a scheduled job installed on your yes starts or wakes '
+                     'the orchestrator, which starts builders.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
                     'not a partnership, and not what runs today: each row says its state.')
 DRIVER_UNSHIPPED_CLAIM = re.compile(r'\b(?:supported|supports?|released|passed|passes|available|ready|works|ships?|shipped|soon|today|live)\b', re.I)
