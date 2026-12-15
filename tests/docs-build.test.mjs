@@ -281,3 +281,57 @@ test('the manifest refuses a page edit that is not a list of distinct exact find
   assert.doesNotThrow(() => checkManifest(page([{ find: 'a', replace: '' }, { find: 'b', replace: 'c' }])));
   assert.doesNotThrow(() => checkManifest(source.pages ? [source] : []));
 });
+
+test('every fenced code block renders between email_off markers with its text unchanged, and nothing outside code blocks changes', async () => {
+  const article = await articleOf('docs-build-email-off-', [
+    '# Run card',
+    '',
+    'Prose skill@0.3.0 and `inline@0.3.0` stay outside markers.',
+    '',
+    '```',
+    'skill@0.3.0',
+    'build-ticket@0.3.0',
+    '```',
+    '',
+    '```sh',
+    'echo review-pr@0.3.0',
+    '```',
+    '',
+    '```',
+    '```',
+    '',
+    '```',
+    '<!--/email_off-->',
+    '```',
+    '',
+    '> ```',
+    '> quoted@0.3.0',
+    '> ```',
+    '',
+    '- Keep list@0.3.0 plain.',
+  ]);
+  const expectedArticle = [
+    '<h1 id="run-card">Run card</h1>',
+    '<p>Prose skill@0.3.0 and <code>inline@0.3.0</code> stay outside markers.</p>',
+    '<!--email_off--><pre tabindex="0"><code>skill@0.3.0\nbuild-ticket@0.3.0\n</code></pre><!--/email_off-->',
+    '<!--email_off--><pre tabindex="0"><code class="language-sh">echo review-pr@0.3.0\n</code></pre><!--/email_off-->',
+    '<!--email_off--><pre tabindex="0"><code></code></pre><!--/email_off-->',
+    '<!--email_off--><pre tabindex="0"><code>&lt;!--/email_off--&gt;\n</code></pre><!--/email_off-->',
+    '<blockquote><!--email_off--><pre tabindex="0"><code>quoted@0.3.0\n</code></pre><!--/email_off--></blockquote>',
+    '<ul><li>Keep list@0.3.0 plain.</li></ul>',
+  ].join('\n');
+  assert.equal(article, expectedArticle);
+  assert.equal([...article.matchAll(/<!--email_off-->/g)].length, 5);
+  assert.equal([...article.matchAll(/<!--\/email_off-->/g)].length, 5);
+  const rendered = renderPage('<template data-slot="docs-source"></template>\n<template data-slot="docs-article"></template>', {
+    title: 'Run card',
+    article,
+    repository: cases.repository,
+    revision: cases.revision,
+    source: 'docs/run-card.md',
+    edits: 0,
+  });
+  assert.equal([...rendered.matchAll(/<!--email_off-->/g)].length, 5);
+  assert.equal([...rendered.matchAll(/<!--\/email_off-->/g)].length, 5);
+  assert.match(rendered, /<p class="docs-source">From <a href="[^"]+">[^<]+<\/a> at <code>[0-9a-f]{12}<\/code><\/p>/);
+});
