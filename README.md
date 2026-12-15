@@ -4,7 +4,7 @@ Part of [OpenWiz](https://openwiz.dev), the open source agent factory.
 
 **[openwiz.dev](https://openwiz.dev) and [its app](https://openwiz.dev/app/) for [OpenWiz](https://github.com/openwizdev/OpenWiz), the open source agent factory that runs fleets of coding agents.** OpenWiz [0.1.1](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.1) is the current release. The static site runs on Cloudflare Pages with functions for sign-in, Ask a Wiz and click counting. The app signs in with GitHub and shows your factory from your repository. With `?v2=on`, it can also post the answer and steer comments you confirm.
 
-To install OpenWiz ([v0.1.2](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.2)), paste this into your coding agent: `Install OpenWiz`
+To install OpenWiz ([v0.1.3](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.3)), paste this into your coding agent: `Install OpenWiz`
 
 ## Pages
 
