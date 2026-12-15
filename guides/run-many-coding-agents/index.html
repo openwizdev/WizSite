@@ -23,9 +23,9 @@
   </ul>
 
   <h2>Running a fleet with OpenWiz, step by step</h2>
-  <p>These steps are for OpenWiz 0.1.2, the current release; OpenWiz 0.1.1 is the previous one. You need macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later, a GitHub repository and a coding agent you already use.</p>
+  <p>These steps are for OpenWiz 0.1.3, the current release; OpenWiz 0.1.2 is the previous one. You need macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later, a GitHub repository and a coding agent you already use.</p>
   <ol class="guide-steps">
-    <li><strong>Install OpenWiz.</strong> On macOS or x86_64 Linux, paste <code>Install OpenWiz</code> into Claude Code, Codex or another coding agent. It shows every change first and waits for your yes. On ARM64 Linux, install from <a href="https://github.com/openwizdev/OpenWiz/blob/v0.1.2/docs/install.md#what-happens-in-order">the install guide</a> for now, because the install skill your agent follows still turns ARM Linux away.</li>
+    <li><strong>Install OpenWiz.</strong> On macOS or x86_64 Linux, paste <code>Install OpenWiz</code> into Claude Code, Codex or another coding agent. It shows every change first and waits for your yes. On ARM64 Linux, install from <a href="https://github.com/openwizdev/OpenWiz/blob/v0.1.3/docs/install.md#what-happens-in-order">the install guide</a> for now, because the install skill your agent follows still turns ARM Linux away.</li>
     <li><strong>Choose where your agents run.</strong> After the install, your agent asks once: this computer, with the Claude Code or Codex you’re signed in to; boat.dev; or CloudRoom, which is installed and signed in to only if you pick it.</li>
     <li><strong>Plan the work.</strong> Pick a repository and say what you want. Your agent grills you with a few questions, writes the spec for you to confirm and splits it into tickets on GitHub. Nothing starts until you approve the plan.</li>
     <li><strong>Start the builders.</strong> With CloudRoom, the automatic fleet runs there: builders and reviewers start and wake on their own. On this computer, your first fleet’s builders and reviewers start with your own login and run in your current session; a scheduled job that wakes your fleet every 10 minutes is offered, and installed on your yes, only if that session ends before the work is done. In OpenWiz 0.1.0, without CloudRoom, you started each ticket’s builder by hand on this computer or on boat.dev.</li>
@@ -34,7 +34,7 @@
   </ol>
 
   <h2>Where the agents run</h2>
-  <p>A driver connects OpenWiz to the machine that runs your agents. OpenWiz 0.1.2 carries drivers for your own computer or VPS, CloudRoom and boat.dev, and each answers the same four commands: <code>version</code>, <code>start</code>, <code>wake</code> and <code>stop</code>. Your agents keep using their own signed-in tools, and OpenWiz never touches a login. See the <a href="/drivers/">driver list</a> for which drivers passed the test kit.</p>
+  <p>A driver connects OpenWiz to the machine that runs your agents. OpenWiz 0.1.3 carries drivers for your own computer or VPS, CloudRoom and boat.dev, and each answers the same four commands: <code>version</code>, <code>start</code>, <code>wake</code> and <code>stop</code>. Your agents keep using their own signed-in tools, and OpenWiz never touches a login. See the <a href="/drivers/">driver list</a> for which drivers passed the test kit.</p>
 
   <h2>What it costs</h2>
   <p>OpenWiz is free and released under the Apache License 2.0. Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter tiers. Each tier supports the project and includes the same software as Free. See <a href="/pricing/">Pricing</a>. You pay only for the models and machines you use: your Claude Code or Codex plan, and any host you pick. boat.dev bills per second while a sandbox runs, and CloudRoom’s charges are its own, on your plan with it.</p>

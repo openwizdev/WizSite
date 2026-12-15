@@ -366,7 +366,7 @@ TEAM_STEPS = (('Connect', 'We connect OpenWiz to your repository and the coding 
               ('Ship', 'Your agents build it, a second agent reviews it, and the pull request opens on your repository. '
                        'Merging is your call.'))
 TEAM_PARTS = ('On the call', 'What you’re setting up', 'One small change. One call.')
-TEAM_FACTS = ('OpenWiz 0.1.2 is out: open source, Apache-2.0.',
+TEAM_FACTS = ('OpenWiz 0.1.3 is out: open source, Apache-2.0.',
               'It never touches a login and runs no server of ours.',
               'Which drivers passed their live check: the Drivers page.',
               'One person built it, with fleets of agents.')
@@ -385,7 +385,7 @@ COUNT_NOTICE = ('openwiz.dev counts visits with Cloudflare Web Analytics and sel
                 'without cookies or personal data.')
 X_ACCOUNT = 'https://x.com/openwiz'
 CLOUDROOM_LINK = 'https://cloudroom.dev'
-INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/v0.1.2/docs/install.md'
+INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/v0.1.3/docs/install.md'
 INSTALL_GUIDE_ARM = INSTALL_GUIDE + '#what-happens-in-order'
 INSTALL_ARM = 'On ARM64 Linux, install from the install guide for now, because the install skill your agent follows still turns ARM Linux away.'
 INSTALL_ARM_HTML = INSTALL_ARM.replace('the install guide', f'<a href="{INSTALL_GUIDE_ARM}" rel="noreferrer">the install guide</a>')
@@ -396,12 +396,12 @@ INSTALL_LINKS = (
 BOOK_PAGE = 'book/index.html'
 BOOK_CAL_LINK = 'https://cal.com/openwiz-jake/setup'
 INSTALL_PLATFORMS = 'For macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later.'
-INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.1.2 you install it and run your first fleet on your own computer, with the Claude Code "
+INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.1.3 you install it and run your first fleet on your own computer, with the Claude Code "
                 "or Codex you're already signed in to. CloudRoom is installed and signed in to only if you pick it. "
                 + INSTALL_PLATFORMS + ' ' + INSTALL_ARM)
 INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
 INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
-INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.1.2 you install it and run your first fleet '
+INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.1.3 you install it and run your first fleet '
                      "on your own computer, with the Claude Code or Codex you're already signed in to. "
                      '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a> is installed and signed in to only if you pick it. '
                      + INSTALL_PLATFORMS + ' ' + INSTALL_ARM_HTML + '</p>'
@@ -430,7 +430,7 @@ LOCAL_WAKE = ('a scheduled job that wakes your fleet every 10 minutes is offered
               'session ends before the work is done')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
              "or CloudRoom. Each is a driver that passed the same five-check test. Since OpenWiz 0.1.1, your first fleet's builders "
-             'and reviewers on this computer start with your own login. In OpenWiz 0.1.2, that first fleet runs in your current '
+             'and reviewers on this computer start with your own login. In OpenWiz 0.1.3, that first fleet runs in your current '
              'session, and ' + LOCAL_WAKE + '. In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, '
              'and the automatic fleet ran in CloudRoom.')
 
@@ -462,7 +462,7 @@ ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
 GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
-GUIDE_NEVER = re.compile(r'\b0\.1\.(?:[3-9]|\d\d)|\b0\.0[3-9]\b')
+GUIDE_NEVER = re.compile(r'\b0\.1\.(?:[4-9]|\d\d)|\b0\.0[3-9]\b')
 NOT_FOUND = '404.html'
 COUNTERS_PAGE = 'counters/index.html'
 COUNTERS_SLOT = '<template data-slot="counters"></template>'
@@ -657,11 +657,11 @@ MARKET_SLOT = '<template data-slot="market"></template>'
 MARKET_REPO = 'https://github.com/openwizdev/WizMarket'
 DRIVERS_LINKS = ('/drivers/', '/drivers')
 DRIVERS_DATA = 'drivers/drivers.json'
-DRIVER_RELEASE = ('0.1.2', 'v0.1.2')
+DRIVER_RELEASE = ('0.1.3', 'v0.1.3')
 DRIVER_KINDS = {'host': ('Hosts', 'Where your agents run. Each host has its own driver.'),
                 'harness': ('Harnesses', 'Which agent you already use. Each runs on the local driver, on your computer or a VPS.')}
 DRIVER_LADDER = {
-    'shipped': ('Shipped in 0.1.2', 'In the release. Its driver passed the five-check test on its real host.'),
+    'shipped': ('Shipped in 0.1.3', 'In the release. Its driver passed the five-check test on its real host.'),
     'live': ('Live-checked', 'Passed the five-check test on its real host. Merged, not in a release yet.'),
     'merged': ('Merged', 'On OpenWiz main, waiting on its live check. Not in a release yet.'),
     'review': ('In review', 'An open pull request.'),
@@ -744,8 +744,9 @@ DRIVER_REASONS = {
 }
 DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
 DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
-DRIVER_START_NOTE = ("In OpenWiz 0.1.2, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
-                     'no Cloudroom needed. Cloudroom is optional; on boat.dev you start builders by hand.')
+DRIVER_START_NOTE = ("In OpenWiz 0.1.3, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
+                     'no Cloudroom needed. Cloudroom is optional; on boat.dev, a scheduled job installed on your yes starts or wakes '
+                     'the orchestrator, which starts builders.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
                     'not a partnership, and not what runs today: each row says its state.')
 DRIVER_UNSHIPPED_CLAIM = re.compile(r'\b(?:supported|supports?|released|passed|passes|available|ready|works|ships?|shipped|soon|today|live)\b', re.I)
@@ -1809,7 +1810,7 @@ def check_discovery(root, pages):
     assert how_to.get('name') == GUIDE_H1 and re.findall(r'<h1>([\s\S]*?)</h1>', guide_main) == [GUIDE_H1], 'the guide h1 and HowTo name'
     assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
         'the guide JSON-LD must match its description and link to the application'
-    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names no release after OpenWiz 0.1.2'
+    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names no release after OpenWiz 0.1.3'
     assert LOCAL_WAKE in plain(guide_main) and 'wakes your fleet every 10 minutes.' not in plain(guide_main), \
         'the guide says a local first fleet runs in its session, with the 10-minute job offered only after'
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
@@ -2350,7 +2351,7 @@ INSTALL_LINE = 'Install OpenWiz'
 INSTALL_HINT = 'Paste this into your AI helper'
 INSTALL_BUTTON = {'coming-soon': 'Copy · coming soon', 'live': 'Copy'}
 INSTALL_SWITCH = ('coming-soon', 'live')
-INSTALL_VERSION = 'OpenWiz 0.1.2'
+INSTALL_VERSION = 'OpenWiz 0.1.3'
 
 
 def landing_state():
@@ -2749,7 +2750,7 @@ def check_driver_start(main):
         and re.search(r'<button class="btn install" type="button" disabled data-count="install-copy">Copy</button>', start[0]), \
         'the start part has the install box, its Copy button shipped disabled until site.js runs'
     notes = [plain(n) for n in re.findall(r'<p class="start-note">([\s\S]*?)</p>', start[0])]
-    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.2 runs agents, and how: {DRIVER_START_NOTE!r}'
+    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.3 runs agents, and how: {DRIVER_START_NOTE!r}'
     assert main.index('class="host-marks"') < main.index('class="start"'), 'what runs today comes before how to start it'
     assert re.findall(r'<a href="([^"]+)">', re.search(r'<p class="voyage-jump">([\s\S]*?)</p>', hero)[1]) == ['#all', '#kit'], \
         'the hero jumps to every host and harness, and to what the five checks prove'

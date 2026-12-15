@@ -548,7 +548,7 @@ class Checks(unittest.TestCase):
                 (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
                 (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
                 (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
-                (guide, r'These steps are for OpenWiz 0\.1\.2', 'These steps are for OpenWiz 0.1.3', 'names no release after OpenWiz 0.1.2'),
+                (guide, r'These steps are for OpenWiz 0\.1\.3', 'These steps are for OpenWiz 0.1.4', 'names no release after OpenWiz 0.1.3'),
                 ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
                 ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
                 ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
@@ -1440,24 +1440,24 @@ echo <name>
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz <small>0.1.2</small></p>'
+        label = '<p class="install-version">OpenWiz <small>0.1.3</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
         self.assertEqual(len(shipped), 1, 'one install switch')
         hint = '<p class="install-hint">'
         breaks = [
-            (label, label.replace('0.1.2', '0.1.1')),
+            (label, label.replace('0.1.3', '0.1.2')),
             (label, label.replace('OpenWiz', 'OpenWiz 0.02')),
             (label, label.replace('OpenWiz', 'OpenWiz 0.01')),
             (label, ''),
             (label, label + label),
-            (hint, '<p>0.1.2</p>' + hint),
-            ('</main>', '<p>Now 0.1.2</p></main>'),
-            ('</main>', '<p>OpenWiz <small>0.1.2</small></p></main>'),
+            (hint, '<p>0.1.3</p>' + hint),
+            ('</main>', '<p>Now 0.1.3</p></main>'),
+            ('</main>', '<p>OpenWiz <small>0.1.3</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz <small>0.1.2</small>. -->', f'<!-- {label} -->', '']
+        relocations = ['<!-- OpenWiz <small>0.1.3</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1838,12 +1838,17 @@ echo <name>
                 ('drivers/index.html', '</main>', '<p hidden>Later.</p></main>', 'without a script|waits for a script'),
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
-                ('drivers/index.html', 'In OpenWiz 0.1.2, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.2 runs agents'),
+                ('drivers/index.html', 'In OpenWiz 0.1.3, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.3 runs agents'),
+                ('drivers/index.html', 'on boat.dev, a scheduled job installed on your yes starts or wakes the orchestrator, which starts builders.', 'on boat.dev you start builders by hand.', 'where 0.1.3 runs agents'),
                 ('drivers/index.html', '<code class="install-line">Install OpenWiz</code>', '<code class="install-line">Install OpenWiz now</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),
                 ('changelog/index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'Changelog top bar needs one Drivers')):
             self.broken(name, old, new, error)
+        start_note = re.search(r'<p class="start-note">([\s\S]*?)</p>', (ROOT / 'dist/drivers/index.html').read_text())[1]
+        self.assertNotIn('start builders by hand', start_note)
+        for token in ('boat.dev', 'scheduled job', 'on your yes', 'orchestrator', 'builders'):
+            self.assertIn(token, start_note)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
             shutil.copytree(ROOT / 'dist', root)
