@@ -173,7 +173,7 @@ export function render(markdown, link) {
       while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
       i += 1;
       const language = /^[A-Za-z0-9_+-]+$/.test(fence[2]) ? ` class="language-${fence[2]}"` : '';
-      html.push(`<pre tabindex="0"><code${language}>${escape(body.map(text => `${text}\n`).join(''))}</code></pre>`);
+      html.push(`<!--email_off--><pre tabindex="0"><code${language}>${escape(body.map(text => `${text}\n`).join(''))}</code></pre><!--/email_off-->`);
       continue;
     }
     const heading = line.match(/^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/);
