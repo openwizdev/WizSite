@@ -1540,20 +1540,20 @@ def split_reach(built):
 
 def check_ref(root, source, ref, pages, favicons=(), market=None, _cache=None):
     if _cache is None:
-        return verify_ref(root.resolve(), source, ref, pages, favicons, market)
+        return verify_ref(root, source, ref, pages, favicons, market)
     if 'root' not in _cache:
         _cache['root'] = root.resolve()
     url = urlsplit(ref)
     if not (url.scheme or url.netloc or url.path.startswith('/')):
-        return verify_ref(_cache['root'], source, ref, pages, favicons, market)
+        return verify_ref(root, source, ref, pages, favicons, market, _cache['root'])
     key = (ref, ref in favicons, bool(favicons), id(market) if market is not None else None,
            id(pages) if '#' in ref else None)
     if key not in _cache:
-        verify_ref(_cache['root'], source, ref, pages, favicons, market)
+        verify_ref(root, source, ref, pages, favicons, market, _cache['root'])
         _cache[key] = (market, pages)
 
 
-def verify_ref(root, source, ref, pages, favicons, market):
+def verify_ref(root, source, ref, pages, favicons, market, resolved_root=None):
     if ref.startswith('data:image/svg+xml,') and not favicons:
         svg = unquote(ref.split(',', 1)[1])
         assert re.fullmatch(r"<svg xmlns='http://www.w3.org/2000/svg' viewBox='[0-9 ]+'><path d='[A-Za-z0-9 .-]+' fill='none' stroke='#[0-9a-f]{6}' stroke-width='[0-9.]+'/></svg>", svg), 'unexpected inline SVG'
@@ -1578,7 +1578,7 @@ def verify_ref(root, source, ref, pages, favicons, market):
     path = unquote(url.path)
     target = (root / path.lstrip('/') if path.startswith('/') else source.parent / path) if path else source
     target = target.resolve()
-    assert target.is_relative_to(root), 'link escapes site root'
+    assert target.is_relative_to(resolved_root or root.resolve()), 'link escapes site root'
     if target.is_dir():
         target /= 'index.html'
     assert target.is_file(), f'missing local target: {ref}'

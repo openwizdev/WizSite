@@ -1,4 +1,3 @@
-"""Run the site checker tests in persistent processes."""
 import argparse
 import multiprocessing
 from multiprocessing.connection import wait
@@ -93,10 +92,18 @@ def run(tests, jobs):
                 pipe.send(following)
                 if following is not None:
                     active[pipe] = following
+        deadline = time.monotonic() + 30
         for pipe, process in workers.items():
-            process.join()
+            process.join(max(0, deadline - time.monotonic()))
+            if process.is_alive():
+                raise RuntimeError('worker shutdown timed out')
             if process.exitcode != 0:
                 raise RuntimeError(f'worker exit {process.exitcode}')
+            try:
+                pipe.recv()
+            except EOFError:
+                continue
+            raise RuntimeError('extra worker report')
         if completed != tests.keys():
             raise RuntimeError('test IDs differ from discovery')
         return success, skipped
@@ -109,7 +116,7 @@ def run(tests, jobs):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Run site checker tests in persistent processes.')
     parser.add_argument('--plan', action='store_true')
     parser.add_argument('-j', type=int, default=os.getenv('SITE_TEST_JOBS', os.cpu_count() or 1))
     args = parser.parse_args()
