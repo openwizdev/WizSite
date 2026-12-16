@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from functools import cache
+from functools import cache, lru_cache
 from hashlib import sha256
 from html import escape, unescape
 from html.parser import HTMLParser
@@ -469,6 +469,7 @@ COUNTERS_SLOT = '<template data-slot="counters"></template>'
 COUNTERS = ('<!-- counters:start -->', '<!-- counters:end -->')
 ABOUT_LINK = '<p class="wrap about-link"><a href="/what-is-openwiz/">What is OpenWiz?</a></p>\n'
 STATIC = {
+    'market/registry.json',
     'index.html', 'changelog/index.html', 'drivers/index.html', 'team/index.html', 'faq/index.html', 'market/index.html', 'pricing/index.html', '_headers', SECURITY_TXT, APP_PAGE, 'app/manifest.webmanifest',
     'SKILL.md', 'fonts/OFL.txt',
     'c76a1a01e62d088edd3789d30d6a4d29.txt',
@@ -560,6 +561,8 @@ def rendered_copy_banned(reader, listing_copy=()):
 
 
 def without_listing_copy(path, text, registry):
+    if path == 'dist/market/registry.json' and text.partition('\n')[2].encode() == registry.read_bytes():
+        path = font_chars.MARKET_REGISTRY
     if path == font_chars.MARKET_REGISTRY:
         try:
             data = json.loads(text.partition('\n')[2])
@@ -570,7 +573,7 @@ def without_listing_copy(path, text, registry):
             return text
         data['listings'] = blank_strings(listings)
         return path + '\n' + json.dumps(data, ensure_ascii=False)
-    if path in LISTING_MIRRORS or LISTING_PAGE.fullmatch(path):
+    if (path in LISTING_MIRRORS or LISTING_PAGE.fullmatch(path)) and any(word in text.lower() for word in BANNED_COPY):
         forms = {form for render in rendered_listing_text(registry)
                  for form in (render, listing_html(render), listing_wrapped(render), listing_markdown(render),
                               json.dumps(render)[1:-1], json.dumps(render, ensure_ascii=False)[1:-1])}
@@ -1362,10 +1365,22 @@ def check_vector(data):
     assert MARK in svg and OLD_MARK not in svg, 'logo SVG must use the new mark (dark cream)'
 
 
-def market_urls(path):
+def market_get_it(url):
+    parts = urlsplit(url)
+    if parts.hostname == 'openwiz.dev' and parts.port in (None, 443):
+        return url
+    base, sep, fragment = url.partition('#')
+    path, _, query = base.partition('?')
+    params = [pair for pair in query.split('&') if unquote(pair.partition('=')[0]) != 'ref'] if query else []
+    return path + '?' + '&'.join([*params, 'ref=openwiz']) + sep + fragment
+
+
+def market_urls(path, *, cards=False):
     found = set()
     for listing in json.loads(path.read_text())['listings']:
         found.add(listing['url'])
+        if cards:
+            found.add(market_get_it(listing['url']))
         found.update(link['url'] for link in listing.get('links', ()))
         found.update(proof['url'] for proof in listing.get('proof', {}).values())
         package = listing.get('package')
@@ -1409,6 +1424,11 @@ def listing_page_paths(registry):
     return {f"market/{listing['id']}/index.html" for listing in json.loads(registry.read_text())['listings']}
 
 
+@lru_cache(maxsize=2048)
+def listing_target(html):
+    return Page(html)
+
+
 def check_listing_pages(root, registry, names, targets):
     data = json.loads(registry.read_text())
     commit = data['commit']
@@ -1420,7 +1440,7 @@ def check_listing_pages(root, registry, names, targets):
         path = root / rel
         assert path.is_file(), f'missing listing page: {rel}'
         raw = path.read_text()
-        page = Page(raw)
+        page = targets[path]
         assert not set(page.refs) & {f'/{name}' for name in HASHED}, f'{rel}: unfingerprinted style or script'
         assert page.stylesheets == expected_styles, f'{rel} must apply exactly {expected_styles}, got {page.stylesheets}'
         assert not Outline(raw).styles, f'{rel} must not use inline <style> blocks'
@@ -2002,8 +2022,9 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     discovery = discovery_registry()
     mirrors = discovery_mirrors(discovery)
     sitemap_files = set(section_sitemap_urls(discovery))
-    listing_registry = registry if all((root / rel).is_file() for rel in listing_page_paths(registry)) else ROOT / 'market/registry.json'
-    listing_pages = listing_page_paths(listing_registry)
+    assert (root / 'market/registry.json').is_file(), 'missing market/registry.json'
+    assert (root / 'market/registry.json').read_bytes() == registry.read_bytes(), 'export differs: market/registry.json'
+    listing_pages = listing_page_paths(registry)
     assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages | set(docs_pages()), \
         'unexpected or missing build output'
     deploy_commit = (root / 'deploy-commit.txt').read_text(encoding='utf-8')
@@ -2014,7 +2035,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     check_discovery(root, parsed)
     pages = {root / name: parsed[name] for name in SITE_PAGES}
     targets = {root / name: parsed[name] for name in discovery}
-    targets.update({root / name: Page((root / name).read_text()) for name in listing_pages})
+    targets.update({root / name: listing_target((root / name).read_text()) for name in listing_pages})
     targets.update({root / name: Page((root / name).read_text()) for name in docs_pages()})
     for name in discovery.keys() - set(ALL_PAGES):
         path = root / name
@@ -2069,7 +2090,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     for path, page in pages.items():
         if path == root / MARKET_PAGE:
             fixed, section = (Page(part) for part in split_market(path.read_text()))
-            market = market_urls(registry)
+            market = market_urls(registry, cards=True)
             assert not section.books, f'a booking link outside the team page: {path.name}'
             for count, href in ((section.x_links, X_ACCOUNT), (section.cloudroom_links, CLOUDROOM_LINK), (section.report_links, REPORT_LINK), *[(n, u) for u, n in section.install_links.items()]):
                 assert not count or href in market, 'unexpected external URL'
@@ -2190,7 +2211,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         reader = Text(html)
         assert not any(re.search(r'\b(?:Openwiz|openWiz|Open Wiz|OPENWIZ)\b', text)
                        for text in [reader.joined(), reader.spaced(), *reader.shown]), f'OpenWiz spelling in {name}'
-    listing_copy = rendered_listing_text(listing_registry)
+    listing_copy = rendered_listing_text(registry)
     for path in pages:
         rel = path.relative_to(root).as_posix()
         reader = Text(docs[rel])
@@ -2286,8 +2307,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     assert main and sha256(main[0].encode()).hexdigest() == CHANGELOG_MAIN, 'changelog content changed; review explicitly before updating its snapshot'
     for name, page in parsed.items():
         check_page_delivery(root, name, indexable=discovery[name]['indexable'], page=page, report=report_delivery)
-    if listing_registry == registry:
-        check_listing_pages(root, listing_registry, names, targets)
+    check_listing_pages(root, registry, names, targets)
     check_docs_pages(root, names, targets)
 
 

@@ -371,21 +371,30 @@ function stage(listing) {
   return `<p class="market-stage" data-stage="being-built">Being built: ${link(work.url, work.label)}</p>`;
 }
 
-function card(listing) {
-  const tags = listing.tags.map(tag => `<li>${link(`#tag-${tag}`, tag)}</li>`).join('');
-  const extra = (listing.links ?? []).slice(listing.stage === 'being-built' ? 1 : 0);
-  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" data-status="${listing.status}" aria-labelledby="name-${listing.id}">`
+function getItUrl(url) {
+  if (new URL(url).origin === 'https://openwiz.dev') return url;
+  const [base, fragment = ''] = url.split(/(#.*)/s);
+  const [path, query = ''] = base.split(/\?(.*)/s);
+  const params = query ? query.split('&').filter(pair => !new URLSearchParams('?' + pair).has('ref')) : [];
+  return path + '?' + [...params, 'ref=openwiz'].join('&') + fragment;
+}
+
+function card(listing, firstByTag) {
+  const tags = listing.tags.map(tag => {
+    const target = firstByTag.has(tag) ? '' : ` id="tag-${tag}"`;
+    firstByTag.add(tag);
+    return `<li${target}>${link(`#tag-${tag}`, tag)}</li>`;
+  }).join('');
+  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" data-status="${listing.status}" aria-label="${esc(listing.name)}">`
     + '<div class="market-card-top">'
     + `<p class="market-kicker">${esc(kindWord(listing))}</p>`
-    + `<h3 id="name-${listing.id}">${esc(listing.name)}</h3>`
+    + `<h3>${esc(listing.name)}</h3>`
     + '</div>'
-    + `<p class="market-summary">${esc(listing.summary)}</p>`
+    + (listing.stage === 'being-built' ? `<p class="market-summary">${esc(listing.summary)}</p>` : '')
     + `<div class="market-flags">${status(listing)}${stage(listing)}</div>`
-    + `<dl><dt>Plugs into</dt><dd>${esc(listing.plugs_into)}</dd>`
-    + (listing.login ? `<dt>Login</dt><dd>${esc(listing.login)}</dd>` : '')
-    + `<dt>Publisher</dt><dd>${esc(listing.publisher)}</dd></dl>`
+    + `<dl><dt>Publisher</dt><dd>${esc(listing.publisher)}</dd></dl>`
     + `<ul class="market-tags" aria-label="Tags">${tags}</ul>`
-    + `<p class="market-links">${[link(listing.url, 'Get it'), ...extra.map(l => link(l.url, l.label))].join('')}</p>`
+    + `<p class="market-links">${link(getItUrl(listing.url), 'Get it')}<a href="/market/${listing.id}/">Details</a></p>`
     + '</article>';
 }
 
@@ -424,15 +433,13 @@ export function render(index) {
     + pill(kindLink('skill'), ofKind('skill'), ofKind('skill') === 1 ? 'skill' : 'skills')
     + pill('#by-tag', ofKind('other'), 'more')
     + '</ul>';
-  const browse = `<nav class="market-browse" aria-label="Browse by tag"><h2>Browse by tag</h2><ul>${tags.map(tag => `<li>${link(`#tag-${tag}`, `${tag} (${count(tag)})`)}</li>`).join('')}</ul></nav>`;
+  const firstByTag = new Set();
+  const browse = `<nav id="by-tag" class="market-browse" aria-label="Browse by tag"><h2>Browse by tag</h2><ul>${tags.map(tag => `<li>${link(`#tag-${tag}`, `${tag} (${count(tag)})`)}</li>`).join('')}</ul></nav>`;
   const all = `<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>`
     + stats
     + `<p class="market-count">From WizMarket at commit <code>${index.commit.slice(0, 12)}</code>.</p>`
-    + `<div class="market-cards">${listings.map(card).join('')}</div></section>`;
-  const byTag = `<section class="market-by-tag" aria-labelledby="by-tag"><h2 id="by-tag">By tag</h2>${tags.map(tag => `<section class="market-tag" id="tag-${tag}" aria-labelledby="heading-tag-${tag}"><h3 id="heading-tag-${tag}">${esc(tag)}</h3><ul>`
-    + listings.filter(listing => listing.tags.includes(tag)).map(listing => `<li>${link(`#listing-${listing.id}`, listing.name)} <span>${STATUS_LABELS[listing.status]}</span></li>`).join('')
-    + '</ul></section>').join('')}</section>`;
-  return all + browse + byTag;
+    + `<div class="market-cards">${listings.map(listing => card(listing, firstByTag)).join('')}</div></section>`;
+  return all + browse;
 }
 
 export function withMarket(page, section) {

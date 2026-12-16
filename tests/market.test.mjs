@@ -86,24 +86,26 @@ test('Get it sets one outside referral without changing other parameters, fragme
 });
 
 test('every listing of the fixture snapshot renders with its status, tags and links', () => {
-  const { code, stderr, html } = build(fixture('contract-index.json'));
+  const { code, stderr, html, checked: details } = build(fixture('contract-index.json'), dir =>
+    Object.fromEntries(Object.keys(CONTRACT_LISTINGS).map(id => [id, readFileSync(join(dir, 'dist/market', id, 'index.html'), 'utf8')])));
   assert.equal(code, 0, stderr);
   const found = cards(html);
   assert.deepEqual(Object.keys(found), Object.keys(CONTRACT_LISTINGS), 'one card per listing, sorted by id');
   for (const [id, want] of Object.entries(CONTRACT_LISTINGS)) {
     const card = found[id];
     const links = hrefs(card);
-    assert.match(card, new RegExp(`<h3 id="name-${id}">${want.name}</h3>`), `${id}: its name`);
+    assert.ok(card.includes(`<h3>${want.name}</h3>`), `${id}: its name`);
+    assert.ok(card.includes(`aria-label="${want.name}"`), `${id}: accessible card name`);
     assert.match(card, new RegExp(`data-status="${want.status}"`), `${id}: its status`);
     assert.ok(text(card).includes(want.status === 'verified' ? 'Verified' : 'Listed A link, not proven.'), `${id}: its status in words`);
-    for (const tag of want.tags) assert.ok(links.includes(`#tag-${tag}`), `${id}: its tag ${tag} links to the tag`);
-    assert.equal((card.match(/<ul class="market-tags"[\s\S]*?<\/ul>/)[0].match(/<li>/g) || []).length, want.tags.length, `${id}: only its own tags`);
+    assert.deepEqual(links.filter(href => href.startsWith('#tag-')), want.tags.map(tag => '#tag-' + tag), `${id}: exactly its tags`);
     for (const proof of want.proofs) assert.ok(links.includes(proof), `${id}: a link to its proof ${proof}`);
     assert.equal(links.filter(href => href.includes('/receipts/') || href.includes('/tree/')).length, want.proofs.length, `${id}: no other proof link`);
     assert.match(card, new RegExp(`data-stage="${want.stage}"`), `${id}: its stage`);
     if (want.work) assert.ok(text(card).includes('Being built:') && links.includes(want.work), `${id}: its being-built link`);
-    assert.ok(links.includes(want.url), `${id}: its URL`);
-    for (const more of want.more ?? []) assert.ok(links.includes(more), `${id}: its other links`);
+    assert.ok(links.includes(want.url + '?ref=openwiz'), `${id}: its URL`);
+    assert.ok(links.includes('/market/' + id + '/'), `${id}: details link`);
+    for (const more of want.more ?? []) assert.ok(hrefs(details[id]).includes(more), `${id}: its other links`);
   }
   assert.ok(text(found['example-driver']).includes('Kit receipt: 5 of 5 checks on its real host, 2026-11-01'), 'a receipt names its date');
   assert.ok(text(found['example-skill']).includes(`Its check passed at example-owner/example-skills@${'c'.repeat(12)}`), 'a skill names its pinned source');
@@ -119,11 +121,37 @@ test('a non-verified listing never shows verified', () => {
     assert.doesNotMatch(card, /data-status="verified"|>Verified</, `${id}: no verified badge`);
     assert.ok(!hrefs(card).some(href => href.includes('/receipts/') || href.includes('/tree/')), `${id}: no proof link`);
   }
-  const byTag = main(html).match(/<section class="market-by-tag"[\s\S]*<\/section>/)[0];
-  assert.doesNotMatch(byTag, /Verified/, 'the tag lists say listed too');
   assert.match(found['example-listed-driver'], /Example &lt;b&gt;listed&lt;\/b&gt; driver &amp; co/, 'names are escaped, not markup');
-  assert.ok(hrefs(found['example-listed-driver']).includes('https://example.com/listed-driver?a=1&b=2'), 'URLs are kept exactly as written');
+  assert.ok(hrefs(found['example-listed-driver']).includes('https://example.com/listed-driver?a=1&b=2&ref=openwiz'), 'the query survives referral attribution');
   assert.ok(text(found['example-listed-skill']).includes('Being built: Ticket'), 'the first link is the work link');
+});
+
+test('a missing or duplicate listing input preserves the last served index until a successful retry', t => {
+  const site = siteCopy();
+  t.after(() => rmSync(site, { recursive: true, force: true }));
+  const source = join(site, 'market/registry.json');
+  const served = join(site, 'dist/market/registry.json');
+  const neighbor = join(site, 'market/saved.txt');
+  const run = () => spawnSync(process.execPath, ['build.mjs'], { cwd: site, encoding: 'utf8', timeout: 60_000 });
+  mkdirSync(dirname(served), { recursive: true });
+  writeFileSync(served, fixture('empty-index.json'));
+  writeFileSync(neighbor, 'untouched');
+  const data = JSON.parse(fixture('contract-index.json'));
+  const duplicate = JSON.stringify({ ...data, listings: [data.listings[0], data.listings[0]] });
+  for (const [input, error] of [[null, /ENOENT/], [duplicate, /sorted by id, each once/]]) {
+    if (input === null) rmSync(source);
+    else writeFileSync(source, input);
+    const failed = run();
+    assert.equal(failed.status, 1, failed.stderr);
+    assert.match(failed.stderr, error);
+    assert.equal(readFileSync(served, 'utf8'), fixture('empty-index.json'));
+    assert.equal(readFileSync(neighbor, 'utf8'), 'untouched');
+  }
+  writeFileSync(source, fixture('contract-index.json'));
+  const retry = run();
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(readFileSync(served, 'utf8'), fixture('contract-index.json'));
+  assert.equal(readFileSync(neighbor, 'utf8'), 'untouched');
 });
 
 test('a malformed snapshot fails the build', () => {
@@ -232,12 +260,13 @@ test('the page reads without JavaScript: plain anchors, every target on the page
   const local = hrefs(body).filter(href => href.startsWith('#'));
   assert.ok(local.length > 0);
   for (const href of local) assert.ok(ids.has(href.slice(1)), `missing anchor target ${href}`);
+  const found = Object.entries(cards(html));
   for (const tag of ['cli', 'driver', 'example', 'example-host', 'harness', 'mcp-server', 'skill']) {
-    const section = body.match(new RegExp(`<section class="market-tag" id="tag-${tag}"[\\s\\S]*?</section>`));
-    assert.ok(section, `a section for the tag ${tag}`);
-    const listed = hrefs(section[0]).map(href => href.replace('#listing-', '')).sort();
+    const listed = found.filter(([, card]) => hrefs(card).includes(`#tag-${tag}`)).map(([id]) => id).sort();
+    const target = found.find(([, card]) => card.includes(`id="tag-${tag}"`));
+    assert.ok(target && listed.includes(target[0]), `the ${tag} fragment reaches a matching card`);
     const want = Object.entries(CONTRACT_LISTINGS).filter(([, l]) => l.tags.includes(tag)).map(([id]) => id).sort();
-    assert.deepEqual(listed, want, `the ${tag} section lists exactly its listings`);
+    assert.deepEqual(listed, want, `the ${tag} filter selects exactly its listings`);
   }
   const publish = body.match(/<section class="market-publish"[\s\S]*?<\/section>/g) ?? [];
   assert.equal(publish.length, 1, 'one Publish your own paragraph');
@@ -256,7 +285,16 @@ test('the site builds its market page from the real snapshot', () => {
   assert.equal(checked, true, 'the served index equals the source snapshot byte for byte');
   assert.equal(code, 0, stderr);
   const index = JSON.parse(registry);
-  assert.deepEqual(Object.keys(cards(html)), index.listings.map(listing => listing.id), 'one card for every listing in market/registry.json');
+  const found = cards(html);
+  assert.equal((html.match(/<article class="market-card"/g) ?? []).length, index.listings.length);
+  assert.deepEqual(Object.keys(found).sort(), index.listings.map(listing => listing.id), 'one card for every listing in market/registry.json');
+  for (const listing of index.listings) {
+    const card = found[listing.id];
+    assert.ok(card.includes(`data-status="${listing.status}"`));
+    const href = new URL(decode(card.match(/href="([^"]+)"[^>]*>Get it<\/a>/)[1]));
+    if (href.origin !== 'https://openwiz.dev') assert.deepEqual(href.searchParams.getAll('ref'), ['openwiz']);
+    assert.equal(href.origin, new URL(listing.url).origin);
+  }
   assert.notEqual(registry, fixture('contract-index.json'), 'the deployed snapshot is not the synthetic fixture');
   assert.notEqual(index.commit, C, 'the deployed snapshot is not at the synthetic commit');
 });
