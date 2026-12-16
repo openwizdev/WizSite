@@ -90,7 +90,7 @@ test('every listing of the fixture snapshot renders with its status, tags and li
     Object.fromEntries(Object.keys(CONTRACT_LISTINGS).map(id => [id, readFileSync(join(dir, 'dist/market', id, 'index.html'), 'utf8')])));
   assert.equal(code, 0, stderr);
   const found = cards(html);
-  assert.deepEqual(Object.keys(found), Object.keys(CONTRACT_LISTINGS), 'one card per listing, sorted by id');
+  assert.deepEqual(Object.keys(found), ['example-driver', 'example-driver-kit', 'example-skill', 'example-harness', 'example-tool', 'example-tracker-harness'], 'catches: id order displaces verified names');
   for (const [id, want] of Object.entries(CONTRACT_LISTINGS)) {
     const card = found[id];
     const links = hrefs(card);
@@ -433,7 +433,7 @@ test('market-sync runs no code from the checkout and reads its commit, not its w
   assert.ok(!ran[0].startsWith(repo.work), `the index command ran outside the checkout, not in ${ran[0]}`);
 });
 
-test('a mixed v3 index renders every category and status in the supplied driver rank order', async () => {
+test('a mixed v3 index renders every category and status (catches: rank overriding verification)', async () => {
   const { parse } = await import('../scripts/market.mjs');
   const index = parse(fixture('v3/index.json'));
   const { code, stderr, html, checked } = build(fixture('v3/index.json'), checkSite);
@@ -463,7 +463,7 @@ test('a mixed v3 index renders every category and status in the supplied driver 
   const reversed = build(JSON.stringify(index));
   assert.equal(reversed.code, 0, reversed.stderr);
   const drivers = Object.keys(cards(reversed.html)).filter(id => ['listed-driver', 'unverified-driver', 'verified-pinned'].includes(id));
-  assert.deepEqual(drivers, ['listed-driver', 'verified-pinned', 'unverified-driver'], 'only the supplied rank changed');
+  assert.deepEqual(drivers, ['verified-pinned', 'listed-driver', 'unverified-driver'], 'rank cannot change the storefront');
 });
 
 test('v3 rejects an unknown field, an escaped duplicate and private text inside new blocks', async () => {
@@ -512,4 +512,55 @@ test('a failed canonical index read preserves the registry and the same sync can
   const rendered = build(retried.out);
   assert.equal(rendered.code, 0, rendered.stderr);
   assert.ok(hrefs(cards(rendered.html)['verified-pinned']).some(href => href.includes('/blob/' + head + '/receipts/verified-pinned/')));
+});
+
+test('storefront catches: Featured promotes a listed pin or offers an unpinned install', async () => {
+  const { parse, render } = await import('../scripts/market.mjs');
+  const index = parse(fixture('v3/index.json'));
+  const selected = ['listed-driver', 'verified-pinned', 'example-driver'];
+  const page = render(index, selected);
+  const featured = page.match(/<section class="market-featured"[\s\S]*?<\/section>/)?.[0] ?? '';
+  const picks = [...featured.matchAll(/<article [^>]*data-listing="([^"]+)"[\s\S]*?<\/article>/g)];
+  assert.deepEqual(picks.map(match => match[1]), selected, 'hand-ordered Featured cards');
+  const grid = cards('<main>' + page + '</main>');
+  for (const [card, id] of [...picks, ...Object.entries(grid).map(([id, html]) => [html, id])]) {
+    const row = index.listings.find(item => item.id === id);
+    assert.equal(card.match(/class="market-badge">([^<]+)/)?.[1], row.status === 'verified' ? '✓ Verified' : 'Listed', id);
+    if (row.status !== 'verified') assert.ok(!card.includes('✓'), id);
+    assert.ok(text(card).includes(row.summary));
+    assert.deepEqual(text(card).match(/openwiz market install [\w-]+/g) ?? [],
+      id === 'verified-pinned' ? ['openwiz market install verified-pinned'] : [], id);
+    if (id !== 'verified-pinned') assert.ok(text(card).includes('Listed · view source'), id);
+    assert.ok(card.includes(`alt="Wiz for ${row.name}"`));
+    assert.match(card, /loading="lazy"/);
+    assert.equal(card.match(/src="([^"]+)"/)[1], grid[id].match(/src="([^"]+)"/)[1]);
+  }
+  assert.doesNotMatch(render(index, []), /market-featured/);
+});
+
+test('storefront catches: a missing or ambiguous Featured read destroys the last page before retry', t => {
+  const site = siteCopy();
+  t.after(() => rmSync(site, { recursive: true, force: true }));
+  const file = join(site, 'market/featured.json');
+  const page = join(site, 'dist/market/index.html');
+  const saved = join(site, 'market/saved.txt');
+  const run = () => spawnSync(process.execPath, ['build.mjs'], { cwd: site, encoding: 'utf8', timeout: 60000 });
+  mkdirSync(dirname(page), { recursive: true });
+  writeFileSync(page, 'previous');
+  writeFileSync(saved, 'unrelated');
+  rmSync(file, { force: true });
+  for (const input of [null, '', '{}', '["local","local"]', '[42]']) {
+    if (input !== null) writeFileSync(file, input);
+    const failed = run();
+    assert.equal(failed.status, 1, 'reject incomplete Featured input');
+    assert.match(failed.stderr, /featured.json/);
+    assert.equal(readFileSync(page, 'utf8'), 'previous');
+    assert.equal(readFileSync(saved, 'utf8'), 'unrelated');
+  }
+  writeFileSync(file, '["example-tool"]');
+  writeFileSync(join(site, 'market/registry.json'), fixture('contract-index.json'));
+  const retry = run();
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(readFileSync(page, 'utf8'), /market-featured[^]*?data-listing="example-tool"/);
+  assert.equal(readFileSync(saved, 'utf8'), 'unrelated');
 });

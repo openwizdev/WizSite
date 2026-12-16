@@ -1,0 +1,6 @@
+node --test --test-name-pattern=storefront tests/market.test.mjs
+ℹ fail 2
+  AssertionError [ERR_ASSERTION]: hand-ordered Featured cards
+  AssertionError [ERR_ASSERTION]: reject incomplete Featured input
+scripts/check.py check_privacy on approved blue cut
+AssertionError: unreviewed art or recording
