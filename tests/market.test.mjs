@@ -68,6 +68,23 @@ function cards(html) {
   return found;
 }
 
+test('Get it sets one outside referral without changing other parameters, fragments or local links', async () => {
+  const { render } = await import('../scripts/market.mjs');
+  const index = JSON.parse(fixture('contract-index.json'));
+  const listing = index.listings[0];
+  for (const [url, expected] of [
+    ['https://example.com', 'https://example.com?ref=openwiz'],
+    ['https://example.com/path?a=%20&ref=old&ref=again#info', 'https://example.com/path?a=%20&ref=openwiz#info'],
+    ['https://openwiz.dev/market/#a', 'https://openwiz.dev/market/#a'],
+    ['https://openwiz.dev.example.com/#a', 'https://openwiz.dev.example.com/?ref=openwiz#a'],
+  ]) {
+    listing.url = url;
+    const card = cards('<main>' + render(index) + '</main>')[listing.id];
+    assert.equal(decode(card.match(/href="([^"]+)"[^>]*>Get it<\/a>/)[1]), expected);
+    assert.equal(listing.url, url);
+  }
+});
+
 test('every listing of the fixture snapshot renders with its status, tags and links', () => {
   const { code, stderr, html } = build(fixture('contract-index.json'));
   assert.equal(code, 0, stderr);
@@ -232,7 +249,11 @@ test('the page reads without JavaScript: plain anchors, every target on the page
 
 test('the site builds its market page from the real snapshot', () => {
   const registry = readFileSync(join(ROOT, 'market/registry.json'), 'utf8');
-  const { code, stderr, html } = build(registry);
+  const { code, stderr, html, checked } = build(registry, dir => {
+    const file = join(dir, 'dist/market/registry.json');
+    return existsSync(file) && readFileSync(file, 'utf8') === registry;
+  });
+  assert.equal(checked, true, 'the served index equals the source snapshot byte for byte');
   assert.equal(code, 0, stderr);
   const index = JSON.parse(registry);
   assert.deepEqual(Object.keys(cards(html)), index.listings.map(listing => listing.id), 'one card for every listing in market/registry.json');
