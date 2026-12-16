@@ -560,6 +560,14 @@ def rendered_copy_banned(reader, listing_copy=()):
                for reading in readings for word in BANNED_COPY)
 
 
+@lru_cache(maxsize=8)
+def listing_forms(registry, mtime_ns, size, ctime_ns, inode):
+    forms = {form for render in rendered_listing_text(registry)
+             for form in (render, listing_html(render), listing_wrapped(render), listing_markdown(render),
+                          json.dumps(render)[1:-1], json.dumps(render, ensure_ascii=False)[1:-1])}
+    return tuple(sorted(forms, key=lambda form: (-len(form), form)))
+
+
 def without_listing_copy(path, text, registry):
     if path == 'dist/market/registry.json' and text.partition('\n')[2].encode() == registry.read_bytes():
         path = font_chars.MARKET_REGISTRY
@@ -574,10 +582,13 @@ def without_listing_copy(path, text, registry):
         data['listings'] = blank_strings(listings)
         return path + '\n' + json.dumps(data, ensure_ascii=False)
     if (path in LISTING_MIRRORS or LISTING_PAGE.fullmatch(path)) and any(word in text.lower() for word in BANNED_COPY):
-        forms = {form for render in rendered_listing_text(registry)
-                 for form in (render, listing_html(render), listing_wrapped(render), listing_markdown(render),
-                              json.dumps(render)[1:-1], json.dumps(render, ensure_ascii=False)[1:-1])}
-        return font_chars.without_listing_text(text, sorted(forms, key=lambda form: (-len(form), form)))
+        registry = Path(registry)
+        try:
+            stat = registry.stat()
+        except OSError:
+            return text
+        forms = listing_forms(str(registry), stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns, stat.st_ino)
+        return font_chars.without_listing_text(text, forms)
     return text
 
 
@@ -788,6 +799,7 @@ class Page(HTMLParser):
         self.picture_sources, self.image_sources = None, []
         self.render_stylesheets, self.blocking_scripts = [], []
         self.inline_style_bytes, self.in_screen_style = 0, False
+        self.styles = self.in_style = False
         self.videos = []
         self.tracks = []
         self.video_tracks = []
@@ -829,7 +841,8 @@ class Page(HTMLParser):
         if tag == 'picture':
             self.picture_sources = None
         if tag == 'style':
-            self.in_screen_style = False
+            self.styles |= self.in_style
+            self.in_style = self.in_screen_style = False
         if tag == 'head':
             self.in_head = False
         if tag == 'title' and self.title is not None:
@@ -939,6 +952,7 @@ class Page(HTMLParser):
                 and attrs.get('href') and screen_media(attrs.get('media'))):
             self.render_stylesheets.append(attrs['href'])
         if tag == 'style':
+            self.in_style = True
             self.in_screen_style = screen_media(attrs.get('media'))
         if tag == 'script' and blocks_rendering(attrs, self.in_head):
             self.blocking_scripts.append(attrs.get('src') or 'inline')
@@ -1429,7 +1443,7 @@ def listing_target(html):
     return Page(html)
 
 
-def check_listing_pages(root, registry, names, targets):
+def check_listing_pages(root, registry, names, targets, *, _cache=None, _files=None):
     data = json.loads(registry.read_text())
     commit = data['commit']
     market = market_urls(registry)
@@ -1439,18 +1453,19 @@ def check_listing_pages(root, registry, names, targets):
         rel = f'market/{listing_id}/index.html'
         path = root / rel
         assert path.is_file(), f'missing listing page: {rel}'
-        raw = path.read_text()
+        raw_bytes = path.read_bytes() if _files is None else _files[path]
+        raw = raw_bytes.decode('utf-8')
         page = targets[path]
         assert not set(page.refs) & {f'/{name}' for name in HASHED}, f'{rel}: unfingerprinted style or script'
         assert page.stylesheets == expected_styles, f'{rel} must apply exactly {expected_styles}, got {page.stylesheets}'
-        assert not Outline(raw).styles, f'{rel} must not use inline <style> blocks'
+        assert not page.styles, f'{rel} must not use inline <style> blocks'
         assert not page.inline_scripts, f'{rel} must not use inline scripts'
         installable = listing_installable(listing)
         expected_scripts = [f'/{names["site.js"]}'] + ([f'/{names["market/copy.js"]}'] if installable else [])
         assert page.scripts == expected_scripts, f'{rel}: unexpected scripts {page.scripts}'
         assert page.gsap == [f'/{names[GSAP]}'] and page.refs.count(f'/{names[GSAP]}') == 1, f'{rel}: missing pinned GSAP data-gsap'
-        check_market_refs(root, path, page, targets, market)
-        check_privacy('dist/' + rel, path.read_bytes(), registry)
+        check_market_refs(root, path, page, targets, market, _cache=_cache)
+        check_privacy('dist/' + rel, raw_bytes, registry)
         hrefs = {a['href'] for a in page.links if a.get('href')}
         receipt = listing.get('proof', {}).get('receipt')
         if receipt:
@@ -1469,13 +1484,13 @@ def check_listing_pages(root, registry, names, targets):
             assert not any(b.get('data-wiz-copy') for b in page.buttons), f'{rel}: link-only listing must not render copy button'
 
 
-def check_market_refs(root, path, page, pages, market):
+def check_market_refs(root, path, page, pages, market, _cache=None):
     resources = list(page.refs)
     for href in (a['href'] for a in page.links if a.get('href')):
         resources.remove(href)
-        check_ref(root, path, href, pages, page.favicons, market)
+        check_ref(root, path, href, pages, page.favicons, market, _cache=_cache)
     for ref in resources:
-        check_ref(root, path, ref, pages, page.favicons)
+        check_ref(root, path, ref, pages, page.favicons, _cache=_cache)
 
 
 MARKET_TAGS = {'section', 'nav', 'h2', 'h3', 'p', 'code', 'ul', 'li', 'div', 'article', 'dl', 'dt', 'dd', 'span', 'a'}
@@ -1523,7 +1538,22 @@ def split_reach(built):
     return before + REACH_SLOT + after, section
 
 
-def check_ref(root, source, ref, pages, favicons=(), market=None):
+def check_ref(root, source, ref, pages, favicons=(), market=None, _cache=None):
+    if _cache is None:
+        return verify_ref(root.resolve(), source, ref, pages, favicons, market)
+    if 'root' not in _cache:
+        _cache['root'] = root.resolve()
+    url = urlsplit(ref)
+    if not (url.scheme or url.netloc or url.path.startswith('/')):
+        return verify_ref(_cache['root'], source, ref, pages, favicons, market)
+    key = (ref, ref in favicons, bool(favicons), id(market) if market is not None else None,
+           id(pages) if '#' in ref else None)
+    if key not in _cache:
+        verify_ref(_cache['root'], source, ref, pages, favicons, market)
+        _cache[key] = (market, pages)
+
+
+def verify_ref(root, source, ref, pages, favicons, market):
     if ref.startswith('data:image/svg+xml,') and not favicons:
         svg = unquote(ref.split(',', 1)[1])
         assert re.fullmatch(r"<svg xmlns='http://www.w3.org/2000/svg' viewBox='[0-9 ]+'><path d='[A-Za-z0-9 .-]+' fill='none' stroke='#[0-9a-f]{6}' stroke-width='[0-9.]+'/></svg>", svg), 'unexpected inline SVG'
@@ -1548,7 +1578,7 @@ def check_ref(root, source, ref, pages, favicons=(), market=None):
     path = unquote(url.path)
     target = (root / path.lstrip('/') if path.startswith('/') else source.parent / path) if path else source
     target = target.resolve()
-    assert target.is_relative_to(root.resolve()), 'link escapes site root'
+    assert target.is_relative_to(root), 'link escapes site root'
     if target.is_dir():
         target /= 'index.html'
     assert target.is_file(), f'missing local target: {ref}'
@@ -1703,7 +1733,7 @@ def check_answer_data(name, html, data, canonical):
     assert expected and data.get('@graph') == expected, f'{name}: answer JSON-LD must match the visible steps and questions'
 
 
-def check_answer_refs(root, path, page, pages):
+def check_answer_refs(root, path, page, pages, _cache=None):
     main = re.search(r'<main\b[^>]*>([\s\S]*?)</main>', path.read_text())[1]
     resources = list(page.refs)
     for link in Page(main).links:
@@ -1715,7 +1745,7 @@ def check_answer_refs(root, path, page, pages):
                 and 'noreferrer' in link.get('rel', '').split()), f'{path.name}: invalid answer citation'
         resources.remove(url)
     for ref in resources:
-        check_ref(root, path, ref, pages, page.favicons)
+        check_ref(root, path, ref, pages, page.favicons, _cache=_cache)
 
 
 def check_discovery(root, pages):
@@ -1982,11 +2012,12 @@ def docs_pages(manifest=DOCS_SOURCES):
             for source in sources for page in source['pages']}
 
 
-def check_docs_pages(root, names, targets, manifest=DOCS_SOURCES):
+def check_docs_pages(root, names, targets, manifest=DOCS_SOURCES, *, _cache=None, _files=None):
     for name, (repository, revision) in docs_pages(manifest).items():
         path = root / name
-        html = path.read_text()
-        page = Page(html)
+        raw_bytes = path.read_bytes() if _files is None else _files[path]
+        html = raw_bytes.decode('utf-8')
+        page = listing_target(html) if _files is None else targets[path]
         expected = [f'/{names["tokens.css"]}', f'/{names["site.css"]}', f'/{names[DOCS_STYLE]}']
         assert page.stylesheets == expected, f'{name} must apply exactly {expected}, got {page.stylesheets}'
         assert page.scripts == [f'/{names["site.js"]}'] and not page.inline_scripts, f'{name}: a docs page runs only site.js'
@@ -2009,11 +2040,11 @@ def check_docs_pages(root, names, targets, manifest=DOCS_SOURCES):
                         f'{name}: a source repository link off its pin: {ref}'
                 continue
             assert ref.startswith(('#', '/docs/')), f'{name}: a docs link leaves the docs: {ref}'
-            check_ref(root, path, ref, targets)
+            check_ref(root, path, ref, targets, _cache=_cache)
         for ref in page.refs:
             if not urlsplit(ref).scheme and not ref.startswith('#'):
-                check_ref(root, path, ref, targets)
-        check_privacy('dist/' + name, path.read_bytes())
+                check_ref(root, path, ref, targets, _cache=_cache)
+        check_privacy('dist/' + name, raw_bytes)
 
 
 def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report_delivery=False):
@@ -2031,17 +2062,18 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     assert re.fullmatch(r'[0-9a-f]{40}\n', deploy_commit), 'invalid deploy-commit.txt'
     assert deploy_commit == expected_deploy_commit() + '\n', 'deploy-commit.txt does not match built commit'
     docs = {name: (root / name).read_text() for name in discovery}
-    parsed = {name: Page(html) for name, html in docs.items()}
+    _cache = {}
+    parsed = {name: listing_target(html) for name, html in docs.items()}
     check_discovery(root, parsed)
     pages = {root / name: parsed[name] for name in SITE_PAGES}
     targets = {root / name: parsed[name] for name in discovery}
-    targets.update({root / name: listing_target((root / name).read_text()) for name in listing_pages})
-    targets.update({root / name: Page((root / name).read_text()) for name in docs_pages()})
+    generated = {root / name: (root / name).read_bytes() for name in listing_pages | docs_pages().keys()}
+    targets.update({path: listing_target(data.decode('utf-8')) for path, data in generated.items()})
     for name in discovery.keys() - set(ALL_PAGES):
         path = root / name
         page = parsed[name]
         for ref in page.refs:
-            check_ref(root, path, ref, targets, page.favicons)
+            check_ref(root, path, ref, targets, page.favicons, _cache=_cache)
         check_privacy('dist/' + name, path.read_bytes())
         if name in mirrors:
             mirror = mirrors[name]
@@ -2053,7 +2085,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         expected = [f'/{names["tokens.css"]}', f'/{names["site.css"]}'] + ([f'/{names[PAGE_STYLES[rel]]}'] if rel in PAGE_STYLES else []) \
             + ([f'/{names[LOADER_STYLE]}'] if rel in LOADER_PAGES else [])
         assert page.stylesheets == expected, f'{rel} must apply exactly {expected}, got {page.stylesheets}'
-        assert not Outline(path.read_text()).styles, f'{rel} must not use inline <style> blocks'
+        assert not page.styles, f'{rel} must not use inline <style> blocks'
         assert page.gsap == [f'/{names[GSAP]}'] and page.refs.count(f'/{names[GSAP]}') == 1, \
             f'{rel} must name the pinned GSAP once, as site.js\'s data-gsap (site.js loads it after the load event), never as a <script> or preload'
     site_js = (root / names['site.js']).read_text()
@@ -2094,7 +2126,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
             assert not section.books, f'a booking link outside the team page: {path.name}'
             for count, href in ((section.x_links, X_ACCOUNT), (section.cloudroom_links, CLOUDROOM_LINK), (section.report_links, REPORT_LINK), *[(n, u) for u, n in section.install_links.items()]):
                 assert not count or href in market, 'unexpected external URL'
-            check_market_refs(root, path, section, targets, market)
+            check_market_refs(root, path, section, targets, market, _cache=_cache)
             check_market_markup(split_market(path.read_text())[1])
             page = fixed
         assert page.social and all(s.startswith(SITE_URL) and s.removeprefix(SITE_URL).split('?')[0] in (STATIC | SHARE_IMAGE_PINS.keys())
@@ -2103,12 +2135,12 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         assert page.x_links == (2 if path == root / ABOUT_PAGE else 1), f'one X link per page, the footer\'s: {path.relative_to(root)} has {page.x_links}'
         answer_page = path.relative_to(root).as_posix() in ANSWER_PAGES
         if answer_page:
-            check_answer_refs(root, path, page, targets)
+            check_answer_refs(root, path, page, targets, _cache=_cache)
         elif path == root / MARKET_PAGE:
-            check_market_refs(root, path, page, targets, frozenset())
+            check_market_refs(root, path, page, targets, frozenset(), _cache=_cache)
         else:
             for ref in page.refs:
-                check_ref(root, path, ref, targets, page.favicons)
+                check_ref(root, path, ref, targets, page.favicons, _cache=_cache)
         fixed = Page(re.sub(r'<main\b[^>]*>[\s\S]*?</main>', '', path.read_text())) if answer_page else page
         assert fixed.cloudroom_links == (1 if path == root / 'index.html' else 0), \
             f'CloudRoom link, the landing install box\'s only: {path.relative_to(root)} has {fixed.cloudroom_links}'
@@ -2120,10 +2152,10 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         assert page.launch_posts == (1 if path == root / 'index.html' else 0), \
             f'the launch post link, the landing launch video\'s only: {path.relative_to(root)} has {page.launch_posts}'
         for ref in css_refs(path.read_text()):
-            check_ref(root, path, ref, pages)
+            check_ref(root, path, ref, pages, _cache=_cache)
     for path in (root / names[name] for name in ('tokens.css', 'site.css', *PAGE_STYLES.values())):
         for ref in css_refs(path.read_text()):
-            check_ref(root, path, ref, pages)
+            check_ref(root, path, ref, pages, _cache=_cache)
     check_app(root, names, pages)
     for name in FONT_HASHES:
         data = (root / names.get(name, name)).read_bytes()
@@ -2307,8 +2339,8 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     assert main and sha256(main[0].encode()).hexdigest() == CHANGELOG_MAIN, 'changelog content changed; review explicitly before updating its snapshot'
     for name, page in parsed.items():
         check_page_delivery(root, name, indexable=discovery[name]['indexable'], page=page, report=report_delivery)
-    check_listing_pages(root, registry, names, targets)
-    check_docs_pages(root, names, targets)
+    check_listing_pages(root, registry, names, targets, _cache=_cache, _files=generated)
+    check_docs_pages(root, names, targets, _cache=_cache, _files=generated)
 
 
 class Outline(HTMLParser):
