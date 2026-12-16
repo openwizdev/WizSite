@@ -101,12 +101,18 @@ class MarketBrowser(unittest.TestCase):
                         results[scripted ? 'search works with script' : 'search is hidden without script'] = await page.run(`(() => {
                             const search = document.querySelector('#market-q');
                             if (!${scripted}) return search.getClientRects().length === 0;
+                            const cards = [...document.querySelectorAll('.market-card')];
+                            const name = cards.at(-1).querySelector('h3').textContent;
+                            search.value = name.toUpperCase();
+                            search.dispatchEvent(new Event('input', { bubbles: true }));
+                            const matches = cards.filter(card => !card.classList.contains('is-out'));
+                            const found = matches.includes(cards.at(-1)) && matches.length < cards.length;
                             search.value = 'a search with no matching listing';
                             search.dispatchEvent(new Event('input', { bubbles: true }));
                             const empty = document.querySelector('.market-none').getClientRects().length > 0;
                             search.value = '';
                             search.dispatchEvent(new Event('input', { bubbles: true }));
-                            return search.getClientRects().length > 0 && empty;
+                            return search.getClientRects().length > 0 && found && empty;
                         })()`);
                         for (const width of [320, 360, 375]) {
                             await page.size(width, 800, true);
@@ -1635,14 +1641,35 @@ echo <name>
                 with self.assertRaisesRegex(AssertionError, message.strip()):
                     check_site(root)
 
+    def test_market_index_must_match_the_snapshot_even_after_a_partial_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'dist'
+            shutil.copytree(ROOT / 'dist', root)
+            served = root / 'market/registry.json'
+            served.write_bytes((ROOT / 'market/registry.json').read_bytes()[:-1])
+            with self.assertRaisesRegex(AssertionError, 'export differs: market/registry.json'):
+                check_site(root)
+            served.unlink()
+            with self.assertRaisesRegex(AssertionError, 'missing market/registry.json'):
+                check_site(root)
+
     def test_market_links_only_the_registry_and_wizmarket(self):
         registry = ROOT / 'tests/market-fixtures/check-index.json'
+        site = tempfile.TemporaryDirectory()
+        self.addCleanup(site.cleanup)
+        checkout = Path(site.name) / 'site'
+        shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns('.git', 'dist', 'node_modules'))
+        (checkout / 'node_modules').symlink_to(ROOT / 'node_modules')
+        shutil.copyfile(registry, checkout / 'market/registry.json')
+        subprocess.run(['node', 'build.mjs'], cwd=checkout, check=True, capture_output=True)
+        shutil.copyfile(ROOT / 'dist/deploy-commit.txt', checkout / 'dist/deploy-commit.txt')
         listed = json.loads(registry.read_text())['listings'][0]['links'][0]['url']
         prose = json.loads(registry.read_text())['listings'][0]['summary']
         cloudroom = 'https://cloudroom.dev'
         for place, html, error in (
                 ('generated', f'<a href="{escape(listed)}">x</a>', None),
                 ('generated', f'<a href="{cloudroom}">x</a>', None),
+                ('generated', f'<a href="{cloudroom}?ref=other">x</a>', 'unexpected external URL'),
                 ('generated', '<a href="https://github.com/openwizdev/WizMarket/tree/main/listings">x</a>', None),
                 ('fixed', '<a href="https://github.com/openwizdev/WizMarket/blob/main/contracts/listing.v1.md">x</a>', None),
                 ('generated', f'<img src="{escape(listed)}" alt="x">', 'unexpected external URL'),
@@ -1669,18 +1696,7 @@ echo <name>
                 ('drivers', '<a href="https://github.com/openwizdev/WizMarket">x</a>', 'unexpected repository link')):
             with self.subTest(place=place, html=html), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp) / 'dist'
-                shutil.copytree(ROOT / 'dist', root)
-                market_path = root / 'market/index.html'
-                rendered = subprocess.run(['node', '--input-type=module', '-e', """
-                    import { readFileSync } from 'node:fs';
-                    import { render, withMarket } from './scripts/market.mjs';
-                    const page = readFileSync(process.argv[1], 'utf8');
-                    const index = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-                    const slot = '<template data-slot="market"></template>';
-                    const stripped = page.replace(/<!-- market:start -->[\\s\\S]*<!-- market:end -->/, slot);
-                    process.stdout.write(withMarket(stripped, render(index)));
-                """, str(market_path), str(registry)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-                market_path.write_text(rendered)
+                shutil.copytree(checkout / 'dist', root)
                 path = root / ('drivers/index.html' if place == 'drivers' else 'market/index.html')
                 mark = '<!-- market:end -->' if place == 'generated' else '</main>'
                 path.write_text(path.read_text().replace(mark, html + mark, 1))

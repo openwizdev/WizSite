@@ -191,17 +191,40 @@ test('the counters page shows totals only, never a row per visitor', () => {
   assert.throws(() => withCounters(page, section), /counters page/);
 });
 
+const trackers = /google-analytics|googletagmanager|gtag\(|cloudflareinsights|plausible\.io|usefathom|matomo|mixpanel|segment\.(?:com|io)|hotjar|posthog|clarity\.ms|doubleclick|facebook\.net|fingerprintjs/i;
+
+function namesTracker(text, summary) {
+  if (summary && trackers.test(summary)) {
+    const escaped = summary.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    text = text.replace(`<meta name="description" content="${escaped}">`, '')
+      .replace(`<meta property="og:description" content="${escaped}">`, '')
+      .replace(`<p class="lead">${escaped}</p>`, '');
+  }
+  return trackers.test(text);
+}
+
+test('a listing may describe a counter but a tracker script or pixel still fails', () => {
+  const summary = 'Reports from Matomo';
+  const lead = `<p class="lead">${summary}</p>`;
+  assert.equal(namesTracker(lead, summary), false);
+  assert.equal(namesTracker(lead, 'Different listing'), true);
+  assert.equal(namesTracker(lead + '<script src="/matomo.js"></script>', summary), true);
+  assert.equal(namesTracker(lead + '<img src="https://example.com/matomo">', summary), true);
+});
+
 test('the built site serves the counters page, unindexed, and no page sets a cookie or loads a tracker script', async () => {
   const dist = join(root, 'dist');
   if (!existsSync(join(dist, 'index.html'))) execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'ignore' });
   const built = (await readdir(dist, { recursive: true })).filter(name => /\.(html|js)$/.test(name)).sort();
   const html = built.filter(name => name.endsWith('.html'));
   assert.ok(html.includes('counters/index.html') && html.includes('index.html') && html.length >= 12, html.join(', '));
-  const trackers = /google-analytics|googletagmanager|gtag\(|cloudflareinsights|plausible\.io|usefathom|matomo|mixpanel|segment\.(?:com|io)|hotjar|posthog|clarity\.ms|doubleclick|facebook\.net|fingerprintjs/i;
+  const registry = JSON.parse(await readFile(join(root, 'market/registry.json'), 'utf8'));
+  const summaries = new Map(registry.listings.map(row => [`market/${row.id}/index.html`, row.summary]));
   for (const name of built) {
     const text = await readFile(join(dist, name), 'utf8');
     assert.ok(!/document\s*\.\s*cookie|cookieStore|http-equiv\s*=\s*["']?set-cookie/i.test(text), `${name} sets a cookie`);
-    assert.ok(!trackers.test(text), `${name} names a tracker`);
+    assert.ok(!namesTracker(text, summaries.get(name)), `${name} names a tracker`);
     if (!name.endsWith('.html')) continue;
     for (const [, attributes] of text.matchAll(/<script\b([^>]*)>/g)) {
       const src = attributes.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/)?.[1];
