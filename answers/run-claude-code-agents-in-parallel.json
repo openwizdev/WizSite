@@ -4,29 +4,33 @@
   "query": "run multiple Claude Code agents in parallel",
   "title": "Run Claude Code agents in parallel | OpenWiz",
   "description": "Run two Claude Code sessions in separate Git worktrees and use OpenWiz to plan, track and review their work as separate tickets.",
-  "answer": "Run multiple Claude Code agents in parallel by opening two terminals in the same Git repository and starting Claude Code with a different `--worktree` name in each. Use OpenWiz to plan separate tickets and track them on GitHub. With the local setup in OpenWiz 0.1.0, you start each builder yourself.",
+  "answer": "Run multiple Claude Code agents in parallel by giving each session a separate Git worktree. You can open two terminals with different `--worktree` names or let OpenWiz start builders for independent tickets in an approved plan.",
   "sections": [
     {
       "heading": "Give each session its own ticket",
-      "body": "Choose two small tasks that can start from the same commit and touch different files. For example, give one agent the README and ask the other to add a test for existing behavior. Anthropic's [guide to parallel sessions](https://code.claude.com/docs/en/common-workflows#run-parallel-sessions-with-worktrees) shows how each worktree gives a session a separate checkout and branch."
+      "body": "Choose two small tasks that can start from the same commit and touch different files. For example, give one agent the README and ask the other to add a test for existing behavior. Anthropic's [guide to parallel sessions](https://code.claude.com/docs/en/common-workflows#run-parallel-sessions-with-worktrees) shows how each worktree gives a session a separate checkout and branch. If you prefer to run the sessions directly, use `claude --worktree readme-update` in one terminal and `claude --worktree add-tests` in the other. The steps below use an OpenWiz fleet instead."
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "steps": [
     {
       "name": "Install OpenWiz and choose this computer",
-      "text": "Have Python 3.9 or later, Git and the GitHub CLI installed. Sign in to `gh` and Claude Code, then tell Claude Code `Install OpenWiz`. Choose this computer and finish setup using the 0.1.0 install guide in Sources. When the guide asks you to restart Claude Code, start a new session and say `continue the OpenWiz install`."
+      "text": "Have Python 3.9 or later, Git and the GitHub CLI installed. Sign in to `gh` and Claude Code, then tell Claude Code `Install OpenWiz`. Choose this computer and connect GitHub."
     },
     {
       "name": "Approve a plan with independent tickets",
-      "text": "Choose a GitHub repository you can write to, with at least one commit. Ask your setup agent to plan two independent tasks for that repository. Confirm the spec and approve the plan before starting either builder."
+      "text": "Choose a GitHub repository you can write to, with at least one commit. Ask your setup agent to plan two independent tasks for that repository. Confirm the spec and approve the plan."
     },
     {
-      "name": "Start two Claude Code sessions",
-      "text": "From your project checkout, run `claude --worktree readme-update` in one terminal and `claude --worktree add-tests` in a second. Give each session its own GitHub ticket link and ask it to work only on that ticket's assigned files."
+      "name": "Launch the fleet",
+      "text": "Check that both tickets are ready and use Claude Code builders. Approve the launch preview and follow each builder’s status on its GitHub ticket."
     },
     {
-      "name": "Review the work separately",
-      "text": "Have each session give you its changes and test results for its own ticket and ask it to open a separate pull request. Review each diff and its checks before deciding whether to merge."
+      "name": "Check each pull request",
+      "text": "Follow each ticket to its pull request. Check that the tests cover that ticket and that a separate reviewer checked the latest commit."
     }
   ],
   "faq": [
@@ -36,7 +40,7 @@
     },
     {
       "question": "Do I need CloudRoom for two Claude Code sessions?",
-      "answer": "You can run both sessions on your own computer. OpenWiz 0.1.0 starts its automatic fleet in CloudRoom, so with the local setup you launch each builder and review each pull request yourself."
+      "answer": "No. You can run both sessions on your own computer, including when OpenWiz starts them for you."
     }
   ],
   "sources": [
@@ -51,20 +55,25 @@
       "checked": "2026-11-28"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/README.md#L14-L24",
-      "supports": "Install phrase, prerequisites, local host choice, plan approval and the manual builder and review limits in OpenWiz 0.1.0.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/README.md#L37-L43",
-      "supports": "OpenWiz keeps specs and tickets in GitHub issues.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/docs/install.md#L129-L207",
-      "supports": "OpenWiz 0.1.0 install procedure, restart message and manual local builder workflow.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28"
+  "checked": "2026-12-16"
 }

@@ -9,24 +9,28 @@
     {
       "heading": "What runs where",
       "body": "Run OpenWiz and the coding agent on the same machine where you want the work to happen. Use GitHub for specs and tickets, and sign in to the coding agent on the machine itself. If you use Claude Code, its [data flow documentation](https://code.claude.com/docs/en/data-usage#local-claude-code-data-flow-and-dependencies) explains what its local client sends over the network for model requests."
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "steps": [
     {
       "name": "Prepare the machine that will do the work",
-      "text": "Use a supported Mac or an x86-64 Linux machine with glibc 2.34 or later for OpenWiz 0.1.0. On that machine, have Python 3.9 or later and Git installed. Sign in to the GitHub CLI with `gh auth login`, and open a signed-in Claude Code or Codex session."
+      "text": "Install Python 3.9 or later, Git and the GitHub CLI. Sign in with `gh auth login` and open a signed-in Claude Code or Codex session."
     },
     {
       "name": "Install and choose this computer",
-      "text": "Tell the coding agent `Install OpenWiz` and choose this computer when it asks where builders should run. Follow the 0.1.0 install guide in Sources. After setup installs the skills, restart the agent and say `continue the OpenWiz install`."
+      "text": "Tell the coding agent `Install OpenWiz` and choose this computer. Check the proposed changes before approving each one."
     },
     {
       "name": "Plan one small change",
       "text": "Pick a GitHub repository you can write to. Ask the agent to plan a small change there, such as clarifying one paragraph in the README. Confirm the spec and approve the plan before starting the builder."
     },
     {
-      "name": "Start and review the builder on your machine",
-      "text": "Open a new Claude Code or Codex session from a working copy of the repository on that machine. Give the session the approved ticket link and ask it to make the change, run the relevant checks and open a pull request. Review the diff and test results yourself."
+      "name": "Follow the local builder through review",
+      "text": "Approve the launch preview. Open the ticket on GitHub and follow the builder’s pull request to see the diff, test results and independent review."
     }
   ],
   "faq": [
@@ -40,40 +44,35 @@
     },
     {
       "question": "Will OpenWiz start local builders automatically?",
-      "answer": "In OpenWiz 0.1.0 the automatic fleet runs in CloudRoom. With the local setup you start each builder and review its pull request yourself."
+      "answer": "Yes. After launch approval, the fleet starts ready work in your session. You can also opt into a scheduled check for work while the session is closed."
     }
   ],
   "sources": [
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/README.md#L12-L24",
-      "supports": "OpenWiz 0.1.0 supported platforms, install phrase and prerequisites, signed-in agent choice, plan approval and manual local builder and review limits.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/README.md#L37-L43",
-      "supports": "GitHub work records, drivers for the user's computer or VPS, the agent's own login and no OpenWiz-hosted server.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/CHANGELOG.md#L5-L14",
-      "supports": "OpenWiz 0.1.0 can run builders on the computer or VPS where Claude Code or Codex is already signed in.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/docs/install.md#L21-L26",
-      "supports": "Run `gh auth login` and use the signed-in coding agent for the local host.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/f14b3c1f659dd5fea45e1672fc3d159b04f306a9/docs/install.md#L129-L207",
-      "supports": "OpenWiz 0.1.0 install procedure, restart message and manual local builder workflow.",
-      "checked": "2026-11-28"
-    },
-    {
       "url": "https://code.claude.com/docs/en/data-usage#local-claude-code-data-flow-and-dependencies",
       "supports": "Claude Code runs locally and sends data over the network for model requests.",
       "checked": "2026-11-28"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28"
+  "checked": "2026-12-16"
 }

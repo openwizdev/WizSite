@@ -8,7 +8,7 @@
   "sections": [
     {
       "heading": "At a glance",
-      "body": "| | OpenWiz | OpenHands |\n| --- | --- | --- |\n| Open source and licence | Open source under Apache-2.0. [OpenWiz README](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md). | Agent Canvas is open source under MIT. The pricing page lists separate Teams and Enterprise plans. [OpenHands pricing](https://www.openhands.dev/pricing), checked 2026-11-28. |\n| Where agents run | On your computer or VPS, in a boat.dev sandbox, or in a CloudRoom thread. [OpenWiz 0.1.0 changelog](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/CHANGELOG.md#010--2026-11-21). | Agent Canvas can use a local backend, Docker, a VM or an OpenHands Cloud sandbox. [Agent Canvas overview](https://docs.openhands.dev/openhands/usage/agent-canvas/overview), checked 2026-11-28. |\n| Which agents | The local driver runs Claude Code or Codex using your existing sign-in. [OpenWiz 0.1.0 changelog](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/CHANGELOG.md#010--2026-11-21). | OpenHands runs agents built with its Software Agent SDK. Agent Canvas can also connect Claude Code or Codex via the Agent Client Protocol. [OpenHands introduction](https://docs.openhands.dev/overview/introduction), checked 2026-11-28. |\n| How work is tracked | GitHub issues hold specs, tickets and agent status. Pull requests and reviews stay on GitHub. [How OpenWiz works](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md). | Agent Canvas tracks each session as a conversation with message history, tool calls and file changes. It can also start work from GitHub Issues, Jira or Linear. [Agent Canvas conversations](https://docs.openhands.dev/openhands/usage/agent-canvas/conversations), checked 2026-11-28. [Issue to Pull Request Automation](https://docs.openhands.dev/openhands/usage/agent-canvas/prebuilt/issue-to-pr), checked 2026-11-28. |\n| Review | In 0.1.0 the CloudRoom fleet routes green pull requests to a separate reviewer when available. With local or boat.dev builders, you review pull requests yourself. [How OpenWiz works](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md). | Agent Canvas offers a prebuilt automation that watches GitHub pull requests and has an OpenHands agent review them. [GitHub PR Review Assistant](https://docs.openhands.dev/openhands/usage/agent-canvas/prebuilt/github-pr-review), checked 2026-11-28. |\n| Price | The software is free. You pay your own model and host charges. [OpenWiz README](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md). | The open source edition is free to self-host and uses your own model key. OpenHands Cloud is free with conversation limits. Self-hosted Teams starts at $500/month and Enterprise pricing is custom. [OpenHands pricing](https://www.openhands.dev/pricing), checked 2026-11-28. [OpenHands Cloud overview](https://docs.openhands.dev/overview/introduction), checked 2026-11-28. |"
+      "body": "| | OpenWiz | OpenHands |\n| --- | --- | --- |\n| Open source and licence | Open source under Apache-2.0. [OpenWiz README](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md). | Agent Canvas is open source under MIT. The pricing page lists separate Teams and Enterprise plans. [OpenHands pricing](https://www.openhands.dev/pricing), checked 2026-11-28. |\n| Where agents run | [Automatic fleets](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start) run on your computer, on boat.dev or in CloudRoom. | Agent Canvas can use a local backend, Docker, a VM or an OpenHands Cloud sandbox. [Agent Canvas overview](https://docs.openhands.dev/openhands/usage/agent-canvas/overview), checked 2026-11-28. |\n| Which agents | Use your signed-in [Claude Code or Codex](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start) locally. | OpenHands runs agents built with its Software Agent SDK. Agent Canvas can also connect Claude Code or Codex via the Agent Client Protocol. [OpenHands introduction](https://docs.openhands.dev/overview/introduction), checked 2026-11-28. |\n| How work is tracked | GitHub issues hold specs, tickets and agent status. Pull requests and reviews stay on GitHub. [How OpenWiz works](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md). | Agent Canvas tracks each session as a conversation with message history, tool calls and file changes. It can also start work from GitHub Issues, Jira or Linear. [Agent Canvas conversations](https://docs.openhands.dev/openhands/usage/agent-canvas/conversations), checked 2026-11-28. [Issue to Pull Request Automation](https://docs.openhands.dev/openhands/usage/agent-canvas/prebuilt/issue-to-pr), checked 2026-11-28. |\n| Review | The fleet sends pull requests with passing checks to a separate reviewer, including for local and boat.dev work. [How OpenWiz works](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md). | Agent Canvas offers a prebuilt automation that watches GitHub pull requests and has an OpenHands agent review them. [GitHub PR Review Assistant](https://docs.openhands.dev/openhands/usage/agent-canvas/prebuilt/github-pr-review), checked 2026-11-28. |\n| Price | The software is free. You pay your own model and host charges. [OpenWiz README](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md). | The open source edition is free to self-host and uses your own model key. OpenHands Cloud is free with conversation limits. Self-hosted Teams starts at $500/month and Enterprise pricing is custom. [OpenHands pricing](https://www.openhands.dev/pricing), checked 2026-11-28. [OpenHands Cloud overview](https://docs.openhands.dev/overview/introduction), checked 2026-11-28. |"
     },
     {
       "heading": "Where OpenHands fits better",
@@ -16,7 +16,11 @@
     },
     {
       "heading": "Where OpenWiz fits better",
-      "body": "Choose OpenWiz when you want to organize a fleet around an approved spec and its tickets, with decisions, agent status, pull requests and reviews recorded in GitHub. [How OpenWiz works](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md)."
+      "body": "Choose OpenWiz when you want to organize a fleet around an approved spec and its tickets, with decisions, agent status, pull requests and reviews recorded in GitHub. [How OpenWiz works](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md)."
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "faq": [
@@ -30,21 +34,6 @@
     }
   ],
   "sources": [
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md",
-      "supports": "OpenWiz is an open source agent factory under Apache-2.0. The software is free, and users cover their own model and host charges.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md",
-      "supports": "GitHub records specs, tickets, pull requests and reviews. In OpenWiz 0.1.0 the CloudRoom fleet can route pull requests to separate reviewers. Local and boat.dev pull requests are reviewed by hand.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/CHANGELOG.md#010--2026-11-21",
-      "supports": "OpenWiz 0.1.0 offers builders on your computer or VPS, on boat.dev, or in CloudRoom. The local driver uses Claude Code or Codex with your own sign-in.",
-      "checked": "2026-11-28"
-    },
     {
       "url": "https://docs.openhands.dev/overview/introduction",
       "supports": "OpenHands provides Agent Canvas for agent conversations and a Python SDK for building or embedding agents. Canvas connects Claude Code and Codex through ACP. OpenHands Cloud is free with conversation limits.",
@@ -74,9 +63,29 @@
       "url": "https://docs.openhands.dev/openhands/usage/agent-canvas/prebuilt/issue-to-pr",
       "supports": "OpenHands can start agent work from ready issues in GitHub Issues, Jira or Linear.",
       "checked": "2026-11-28"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28",
+  "checked": "2026-12-16",
   "other": {
     "name": "OpenHands",
     "homepage": "https://www.openhands.dev/"
