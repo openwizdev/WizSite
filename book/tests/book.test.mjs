@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { launch, open, SITE, World } from '../../tests/v2/browser.mjs';
 
 const base = 'https://cal.com/openwiz-jake/setup';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -33,3 +34,33 @@ test('catches: lost choices, extra parameters or an overlong goal in the calenda
   const url = new URL(calUrl(base, { who: 'Me', budget: 'Free', goal: ' Ship #1 & #2 ' }));
   assert.deepEqual([...url.searchParams], [['notes', 'Who: Me\nBudget: Free\nUses: \n30-day goal: Ship #1 & #2']]);
 });
+
+for (const [group, step] of [['who', 1], ['budget', 2]]) {
+  test(`catches: arrow keys advancing the ${group} question before Next`, async t => {
+    const browser = await launch();
+    t.after(() => browser.close());
+    const world = new World();
+    const script = readFileSync(new URL('../book.js', import.meta.url));
+    world.answer = async request => {
+      if (request.url === SITE + '/book/') return { status: 200, type: 'html', raw: html };
+      if (request.url === SITE + '/book/book.js') return { status: 200, type: 'js', raw: script };
+      return null;
+    };
+    const page = await open(browser, world);
+    await page.go(SITE + '/book/');
+    await page.until('document.querySelector("#book-form")', 'booking form');
+    if (group === 'budget') {
+      await page.run('document.querySelector("[name=who]").checked = true');
+      await page.run('document.querySelector("[data-next]").click()');
+    }
+    await page.run(`document.querySelector("[name=${group}]").focus()`);
+    for (const [key, index] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowDown', 3], ['ArrowUp', 2]]) {
+      await page.key(key);
+      assert.equal(await page.run('document.querySelector("[data-step-label]").textContent'), `Step ${step} of 4`);
+      assert.ok(await page.run(`document.querySelectorAll("[name=${group}]")[${index}].matches(":checked:focus")`));
+    }
+    await page.run('document.querySelector("[data-next]").focus()');
+    await page.key('Enter');
+    assert.equal(await page.run('document.activeElement.id'), `q${step + 1}-title`);
+  });
+}
