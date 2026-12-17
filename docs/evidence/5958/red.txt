@@ -4,3 +4,5 @@ node --test --test-name-pattern=storefront tests/market.test.mjs
   AssertionError [ERR_ASSERTION]: reject incomplete Featured input
 scripts/check.py check_privacy on approved blue cut
 AssertionError: unreviewed art or recording
+node --test --test-name-pattern='a duplicate driver' tests/market.test.mjs
+  AssertionError [ERR_ASSERTION]: duplicate driver

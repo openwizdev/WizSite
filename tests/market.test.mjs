@@ -68,7 +68,7 @@ function cards(html) {
   return found;
 }
 
-test('Get it sets one outside referral without changing other parameters, fragments or local links', async () => {
+test('Source link sets one outside referral without changing other parameters, fragments or local links', async () => {
   const { render } = await import('../scripts/market.mjs');
   const index = JSON.parse(fixture('contract-index.json'));
   const listing = index.listings[0];
@@ -80,7 +80,7 @@ test('Get it sets one outside referral without changing other parameters, fragme
   ]) {
     listing.url = url;
     const card = cards('<main>' + render(index) + '</main>')[listing.id];
-    assert.equal(decode(card.match(/href="([^"]+)"[^>]*>Get it<\/a>/)[1]), expected);
+    assert.equal(decode(card.match(/href="([^"]+)"[^>]*>(?:Get it|Listed · view source)<\/a>/)[1]), expected);
     assert.equal(listing.url, url);
   }
 });
@@ -97,7 +97,7 @@ test('every listing of the fixture snapshot renders with its status, tags and li
     assert.ok(card.includes(`<h3>${want.name}</h3>`), `${id}: its name`);
     assert.ok(card.includes(`aria-label="${want.name}"`), `${id}: accessible card name`);
     assert.match(card, new RegExp(`data-status="${want.status}"`), `${id}: its status`);
-    assert.ok(text(card).includes(want.status === 'verified' ? 'Verified' : 'Listed A link, not proven.'), `${id}: its status in words`);
+    assert.ok(text(card).includes(want.status === 'verified' ? 'Verified' : 'Listed · view source'), `${id}: its status in words`);
     assert.deepEqual(links.filter(href => href.startsWith('#tag-')), want.tags.map(tag => '#tag-' + tag), `${id}: exactly its tags`);
     for (const proof of want.proofs) assert.ok(links.includes(proof), `${id}: a link to its proof ${proof}`);
     assert.equal(links.filter(href => href.includes('/receipts/') || href.includes('/tree/')).length, want.proofs.length, `${id}: no other proof link`);
@@ -291,7 +291,9 @@ test('the site builds its market page from the real snapshot', () => {
   for (const listing of index.listings) {
     const card = found[listing.id];
     assert.ok(card.includes(`data-status="${listing.status}"`));
-    const href = new URL(decode(card.match(/href="([^"]+)"[^>]*>Get it<\/a>/)[1]));
+    assert.equal(card.match(/class="market-badge">([^<]+)/)?.[1], listing.status === 'verified' ? 'Verified' : 'Listed');
+    assert.equal(card.includes(`openwiz market install ${listing.id}`), Boolean(listing.package && listing.status === 'verified' && listing.stage === 'available' && !listing.id.startsWith('-')));
+    const href = new URL(decode(card.match(/href="([^"]+)"[^>]*>(?:Get it|Listed · view source)<\/a>/)[1]));
     if (href.origin !== 'https://openwiz.dev') assert.deepEqual(href.searchParams.getAll('ref'), ['openwiz']);
     assert.equal(href.origin, new URL(listing.url).origin);
   }
@@ -525,9 +527,10 @@ test('storefront catches: Featured promotes a listed pin or offers an unpinned i
   const grid = cards('<main>' + page + '</main>');
   for (const [card, id] of [...picks, ...Object.entries(grid).map(([id, html]) => [html, id])]) {
     const row = index.listings.find(item => item.id === id);
-    assert.equal(card.match(/class="market-badge">([^<]+)/)?.[1], row.status === 'verified' ? '✓ Verified' : 'Listed', id);
-    if (row.status !== 'verified') assert.ok(!card.includes('✓'), id);
-    assert.ok(text(card).includes(row.summary));
+    assert.equal(card.match(/class="market-badge">([^<]+)/)?.[1], row.status === 'verified' ? 'Verified' : 'Listed', id);
+    if (row.status !== 'verified') assert.doesNotMatch(card, /✓|data-status="verified"/, id);
+    else assert.match(card, /data-status="verified"/, id);
+    if (card.includes('class="market-pick"')) assert.ok(text(card).includes(row.summary));
     assert.deepEqual(text(card).match(/openwiz market install [\w-]+/g) ?? [],
       id === 'verified-pinned' ? ['openwiz market install verified-pinned'] : [], id);
     if (id !== 'verified-pinned') assert.ok(text(card).includes('Listed · view source'), id);
@@ -563,4 +566,40 @@ test('storefront catches: a missing or ambiguous Featured read destroys the last
   assert.equal(retry.status, 0, retry.stderr);
   assert.match(readFileSync(page, 'utf8'), /market-featured[^]*?data-listing="example-tool"/);
   assert.equal(readFileSync(saved, 'utf8'), 'unrelated');
+});
+
+test('storefront catches: category tags collapse into one default Wiz or change across renders', async () => {
+  const { render } = await import('../scripts/market.mjs');
+  const index = JSON.parse(fixture('contract-index.json'));
+  const row = index.listings.find(item => item.id === 'example-tool');
+  for (const [tags, color] of [
+    [['core'], 'crimson'], [['kernel'], 'crimson'], [['driver'], 'blue'], [['ci'], 'emerald'],
+    [['quality'], 'emerald'], [['review'], 'emerald'], [['skill'], 'purple'],
+    [['privacy'], 'terracotta'], [['security'], 'terracotta'], [['tool'], 'cream'],
+  ]) {
+    row.tags = tags;
+    for (const picks of [[], [row.id]]) {
+      const card = cards('<main>' + render(index, picks) + '</main>')[row.id];
+      assert.ok(card.includes(`src="../art/wiz/wiz-${color}-cut.webp"`), tags.join());
+    }
+  }
+});
+
+test('storefront catches: a duplicate driver, stale receipt or incompatible pin advertises a refused install', async () => {
+  const { parse, render } = await import('../scripts/market.mjs');
+  for (const [reason, change] of [
+    ['duplicate driver', (item, other) => { other.package.driver = item.package.driver; }],
+    ['stale receipt', item => { item.package.commit = 'e'.repeat(40); }],
+    ['harness', item => { item.category = 'harness'; }],
+    ['not available', item => { item.stage = 'being-built'; item.links = [{ label: 'Work', url: 'https://example.com' }]; }],
+    ['flag', item => { item.id = '-flag'; }],
+    ['overflow', item => { item.package.version = '18446744073709551616.0.0'; }],
+  ]) {
+    const index = parse(fixture('v3/index.json'));
+    const item = index.listings.find(row => row.id === 'verified-pinned');
+    change(item, index.listings.find(row => row.id === 'listed-driver'));
+    const html = render(index, [item.id]);
+    assert.doesNotMatch(html, /openwiz market install/, reason);
+    assert.ok(text(cards('<main>' + html + '</main>')[item.id]).includes('Listed · view source'), reason);
+  }
 });
