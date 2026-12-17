@@ -62,7 +62,7 @@ function setup(form) {
   prev.addEventListener('click', () => show(current - 1));
   next.addEventListener('click', advance);
   form.addEventListener('click', event => {
-    if (event.target.matches('input[type="radio"]')) advance();
+    if (event.detail > 0 && event.target.matches('input[type="radio"]')) advance();
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
