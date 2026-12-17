@@ -1,0 +1,16 @@
+node --test --test-name-pattern=storefront tests/market.test.mjs
+ℹ fail 2
+  AssertionError [ERR_ASSERTION]: hand-ordered Featured cards
+  AssertionError [ERR_ASSERTION]: reject incomplete Featured input
+scripts/check.py check_privacy on approved blue cut
+AssertionError: unreviewed art or recording
+node --test --test-name-pattern='a duplicate driver' tests/market.test.mjs
+  AssertionError [ERR_ASSERTION]: duplicate driver
+PYTHONPATH=scripts python3 -B -m unittest test_check.MarketBrowser
+FAIL: test_browsing_controls_in_the_built_page (test_check.MarketBrowser.test_browsing_controls_in_the_built_page) (behaviour='More scrolls into view at 320px with script')
+FAIL: test_browsing_controls_in_the_built_page (test_check.MarketBrowser.test_browsing_controls_in_the_built_page) (behaviour='More scrolls into view at 360px with script')
+FAIL: test_browsing_controls_in_the_built_page (test_check.MarketBrowser.test_browsing_controls_in_the_built_page) (behaviour='More scrolls into view at 375px with script')
+FAIL: test_browsing_controls_in_the_built_page (test_check.MarketBrowser.test_browsing_controls_in_the_built_page) (behaviour='More scrolls into view at 320px without script')
+FAIL: test_browsing_controls_in_the_built_page (test_check.MarketBrowser.test_browsing_controls_in_the_built_page) (behaviour='More scrolls into view at 360px without script')
+FAIL: test_browsing_controls_in_the_built_page (test_check.MarketBrowser.test_browsing_controls_in_the_built_page) (behaviour='More scrolls into view at 375px without script')
+FAILED (failures=6)

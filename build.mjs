@@ -78,11 +78,19 @@ const hashed = ['tokens.css', 'site.css', 'changelog/changelog.css', 'market/mar
 const brand = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'brand/openwiz-lockup.svg', 'brand/og.png'];
 const appBrand = ['app/mark.svg', 'app/icon.svg', 'app/icon.ico', 'app/icon-180.png', 'app/icon-light.svg', 'app/icon-light-180.png', 'app/icon-light-192.png', 'app/icon-light-512.png', 'app/wiz-reviewer.svg'];
 const clips = (await readdir(new URL('clips/', root)).catch(() => [])).filter(name => /\.mp4$/.test(name)).sort().map(name => `clips/${name}`);
-const files = ['market/registry.json', '_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt', ...clips];
+const sprites = (await readdir(new URL('art/wiz/', root))).map(name => `art/wiz/${name}`);
+if (sprites.length !== 6 || sprites.some(path => !/^art\/wiz\/wiz-(blue|cream|crimson|emerald|purple|terracotta)-cut\.webp$/.test(path))) {
+  throw new Error('Expected the six market sprites in art/wiz/');
+}
+const files = [...sprites, 'market/featured.json', 'market/registry.json', '_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt', ...clips];
 const releases = await readReleases();
 const feed = renderFeed(releases, live);
 console.log(`Changelog releases: ${summary(releases, live)}`);
 const registry = await readRegistry();
+const featured = await readFile(new URL('market/featured.json', root), 'utf8');
+let picks;
+try { picks = JSON.parse(featured); } catch { throw new Error('Invalid market/featured.json'); }
+const marketSection = renderMarket(registry, picks);
 const drivers = await readDrivers();
 console.log(`Market: ${marketSummary(registry)}`);
 const reach = await readReach();
@@ -159,7 +167,7 @@ for (const entry of pages) {
   if (page !== 'app/index.html') html = withFaq(withFooter(withCta(html)));
   if (page === 'index.html') html = withReach(html, renderReach(reach, registry));
   if (page === 'changelog/index.html') html = withReleases(html, render(releases, live));
-  if (page === 'market/index.html') html = withMarket(html, renderMarket(registry));
+  if (page === 'market/index.html') html = withMarket(html, marketSection);
   if (page === 'drivers/index.html') html = withDrivers(html, drivers);
   if (page === 'pricing/index.html') html = withCheckout(html);
   if (page === countersPage) html = withCounters(html, renderCounters(counters));
