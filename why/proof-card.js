@@ -37,3 +37,43 @@ export function parseRedactedCard(text) {
       !validDays(start, 'days from first start to first merge: ')) return refused;
   return text;
 }
+
+function fields(value, keys) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+}
+
+const missing = new Set([
+  'unknown: missing task',
+  'unknown: no paired attempts',
+  'unknown: missing or invalid attempts',
+]);
+const countArm = /^(?:\d+|unknown: missing or invalid (?:result|tokens))$/;
+const timeArm = /^(?:\d+(?:\.\d+)?(?:e[+-]\d+)?|unknown: missing or invalid wall_minutes)$/;
+
+function metric(value, arm) {
+  if (missing.has(value)) return true;
+  if (typeof value !== 'string') return false;
+  const pair = /^single: (.+) · fleet: (.+)$/.exec(value);
+  return pair && arm.test(pair[1]) && arm.test(pair[2]);
+}
+
+export function parseHeadToHead(json) {
+  if (!fields(json, ['schema', 'hash', 'results_commit', 'link', 'method', 'metrics'])) return null;
+  const { schema, hash, results_commit, link, method, metrics } = json;
+  if (schema !== 'openwiz.head-to-head.v1' ||
+      typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash) ||
+      typeof results_commit !== 'string' || !/^[0-9a-f]{40}$/.test(results_commit) ||
+      method !== 'Paired attempts under identical caps. Count passes, take median wall minutes and sum tokens and attempts.') return null;
+  if (typeof link !== 'string' || !/^https:\/\/[^/\s@?#]+\/[^\s?#]+$/.test(link) ||
+      /[\\\x00-\x1f]|saved|cheaper|faster/i.test(link)) return null;
+  try {
+    new URL(link);
+  } catch {
+    return null;
+  }
+  if (!fields(metrics, ['passes', 'wall_minutes', 'tokens', 'attempts']) ||
+      !metric(metrics.wall_minutes, timeArm) || !metric(metrics.passes, countArm) ||
+      !metric(metrics.tokens, countArm) || !metric(metrics.attempts, countArm)) return null;
+  return json;
+}

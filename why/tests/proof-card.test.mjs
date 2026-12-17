@@ -45,8 +45,8 @@ const receipt = JSON.parse(fixture('comparison.json'));
 test('catches: replacing an unknown metric or arm with zero', () => {
   const mixed = { ...receipt, metrics: { ...receipt.metrics, passes: 'unknown: missing task',
     tokens: 'single: 0 · fleet: unknown: missing or invalid tokens' } };
-  assert.deepEqual(parseHeadToHead?.(mixed), mixed);
-  assert.deepEqual(parseHeadToHead?.(receipt), receipt);
+  assert.deepEqual(parseHeadToHead?.(structuredClone(mixed)), mixed);
+  assert.deepEqual(parseHeadToHead?.(structuredClone(receipt)), receipt);
 });
 
 test('catches: displaying numbers without a valid receipt and method', () => {
@@ -55,7 +55,7 @@ test('catches: displaying numbers without a valid receipt and method', () => {
     { ...rest, results_commit }, { ...rest, link }, { ...receipt, extra: 1 },
     { ...receipt, schema: 'other' }, { ...receipt, method: '' }, { ...receipt, hash: '0' },
     { ...receipt, results_commit: ' ' }, ...['', 'javascript:alert(1)', 'https://a@b/c',
-      'https://example.com/faster', 'https://example.com/'].map(link => ({ ...receipt, link })),
+      'https://invalid:bad/path', 'https://example.com/'].map(link => ({ ...receipt, link })),
     ...[{}, { ...receipt.metrics, passes: 0 }, { ...receipt.metrics, tokens: 'unknown' },
       { ...receipt.metrics, attempts: 'single: 1 · fleet: -1' }].map(metrics => ({ ...receipt, metrics }))]) {
     assert.equal(parseHeadToHead?.(bad), null);
