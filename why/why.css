@@ -1,0 +1,67 @@
+.why {
+  max-width: 930px;
+  padding-block: clamp(36px, 6vw, 88px);
+  color: var(--ow-color-text-primary);
+  font: 1rem/1.5 var(--ow-font-sans);
+}
+.why .eyebrow, .why tbody button {
+  color: var(--ow-color-live);
+  font: 600 .8rem var(--ow-font-mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.why h1 { margin: 12px 0;
+  font: 620 clamp(2.2rem, 6vw, 4.5rem)/1.05 var(--ow-font-sans);
+  letter-spacing: -.055em; }
+.why p { margin: 0; color: var(--ow-color-text-secondary); }
+.why .intro { max-width: 60ch; font-size: 1.15rem; }
+#walk, .viewer, #numbers {
+  margin-top: 32px;
+  background: var(--ow-color-sheet);
+  border: 1px solid var(--ow-color-hairline);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.why table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.why :is(td, th) { padding: 18px 24px; text-align: left; }
+.why td { border-top: 1px solid var(--ow-color-hairline); }
+.why th { background: var(--ow-color-panel); }
+.why th:last-child { color: var(--ow-color-attention); }
+.why :is(td, th) + * { border-left: 1px solid var(--ow-color-hairline); }
+.why button { background: transparent; border: 0; padding: 0; cursor: pointer; }
+.why tbody button { width: 6rem; text-align: left; min-height: 32px; }
+.why tr:has([aria-current]) { background: var(--ow-color-live-tint); box-shadow: inset 3px 0 var(--ow-color-live); }
+#pause { margin: 10px 24px; color: var(--ow-color-text-secondary); font: inherit; }
+.why :focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 3px; }
+#pending { margin-top: 14px; font-size: .9rem; }
+.viewer, #numbers { padding: 24px; }
+.viewer { display: grid; grid-template-columns: 2fr 3fr; gap: 20px; }
+.why h2 { margin: 0 0 8px; font-size: 1.5rem; }
+#card, .why pre {
+  font: .9rem/1.5 var(--ow-font-mono);
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#card {
+  width: 100%;
+  display: block;
+  background: var(--ow-color-canvas);
+  border: 1px solid var(--ow-color-control-edge);
+  border-radius: 8px;
+  padding: 12px;
+  resize: vertical;
+}
+.viewer > div { min-width: 0; }
+#output:empty { margin: 0; }
+.why .actions { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 24px; }
+.why a { color: var(--ow-color-attention); }
+@media (max-width: 720px) {
+  .why :is(td, th), .viewer, #numbers { padding: 14px; }
+  .why tbody button { display: block; width: auto; }
+  .viewer { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .why tbody button { cursor: default; }
+  #pause { display: none; }
+}
