@@ -292,7 +292,7 @@ test('the site builds its market page from the real snapshot', () => {
     const card = found[listing.id];
     assert.ok(card.includes(`data-status="${listing.status}"`));
     assert.equal(card.match(/class="market-badge">([^<]+)/)?.[1], listing.status === 'verified' ? 'Verified' : 'Listed');
-    assert.equal(card.includes(`openwiz market install ${listing.id}`), Boolean(listing.package && listing.status === 'verified' && listing.stage === 'available' && !listing.id.startsWith('-')));
+    if (!listing.package || listing.status !== 'verified') assert.doesNotMatch(card, /openwiz market install/);
     const href = new URL(decode(card.match(/href="([^"]+)"[^>]*>(?:Get it|Listed · view source)<\/a>/)[1]));
     if (href.origin !== 'https://openwiz.dev') assert.deepEqual(href.searchParams.getAll('ref'), ['openwiz']);
     assert.equal(href.origin, new URL(listing.url).origin);

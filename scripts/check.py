@@ -24,7 +24,16 @@ TODO_RUN = (
     ('openwizdev.github.io/todo-demo',),
 )
 TODO_APP = '/art/todo-app.webp'
+MARKET_SPRITES = {
+    'art/wiz/wiz-blue-cut.webp': '3e67b81f747031fc959a7135699be14dc02b48aacb8de3fff6c37ff4f9ef60dd',
+    'art/wiz/wiz-cream-cut.webp': '834c1f878c44d08504a8d19f4e92b0678e138628a58ffedd2bb90da5497cd5a4',
+    'art/wiz/wiz-crimson-cut.webp': '7eb68cffa7aedd28435d8bf8aa0c5fd3d2710aba11792bdf0840728b9106fca6',
+    'art/wiz/wiz-emerald-cut.webp': '99e1b37efe5eceab1286be65b88ef821d509350a2c0c613d6389fba9f9535c37',
+    'art/wiz/wiz-purple-cut.webp': '448b3dd4e2de396f63a621565144546acb1f24514dc0a2b4b25297c01926ee36',
+    'art/wiz/wiz-terracotta-cut.webp': 'aca17a72beb94ae252572c26092e9a46843f6a93208ac6f94aef9f0392b2b639',
+}
 ART_HASHES = {
+    **MARKET_SPRITES,
     'art/era-2-grill.webp': 'efaf213c3f389c8feb2f9d0436e94b1f9241d0ecf3cc3e793385d34f11cd11dd',
     'art/family-01.webp': '14532efb522eb7129ced9e1093f4b0321b1f00459301f059f2d9b5a8c2a7161f',
     'art/family-02.webp': '0c64fa6a32853b694b7c2b09c2f8a2d296ca878c464b57ba9d0aae101aed81d2',
@@ -97,6 +106,8 @@ SHARE_IMAGES = {
 SHARE_IMAGE_PINS = dict(SHARE_IMAGES.values())
 SHARE_META = re.compile(r'<meta (?:property="og:image(?::(?:alt|width|height))?"|name="twitter:image") content="[^"]*">')
 DOC_HASHES = {
+    'docs/evidence/5958/market-1440.png': '7f179cc48f65527811c5f596cba50209603809f1c1cbb4a93d9ba6f751faaf39',
+    'docs/evidence/5958/market-390.png': 'a693f89d4db770721b4be7a4ee9daf44dbbfc727a67ff698f8ebc87addea5a65',
     'docs/driver-card-reference-desktop.png': 'bf0879a7f765ebd185ce1035ae05f97a0f070cd94ff5fa25fb2c0dcd7aa52e89',
     'docs/driver-card-reference-phone.png': '1bd72c9774a4bcc27ca7156d3ab6b44002325582af53974038116bcc8f9b7dfe',
     'docs/driver-card-reference.png': 'd90400079a6ec4787a48928541db2a0794fdc66a63305201d3f9119be24de812',
@@ -469,7 +480,7 @@ COUNTERS_SLOT = '<template data-slot="counters"></template>'
 COUNTERS = ('<!-- counters:start -->', '<!-- counters:end -->')
 ABOUT_LINK = '<p class="wrap about-link"><a href="/what-is-openwiz/">What is OpenWiz?</a></p>\n'
 STATIC = {
-    'market/registry.json',
+    'market/registry.json', 'market/featured.json',
     'index.html', 'changelog/index.html', 'drivers/index.html', 'team/index.html', 'faq/index.html', 'market/index.html', 'pricing/index.html', '_headers', SECURITY_TXT, APP_PAGE, 'app/manifest.webmanifest',
     'SKILL.md', 'fonts/OFL.txt',
     'c76a1a01e62d088edd3789d30d6a4d29.txt',
@@ -1499,6 +1510,12 @@ MARKET_ATTRS = {'class', 'id', 'aria-label', 'aria-labelledby', 'data-listing', 
 
 class MarketMarkup(HTMLParser):
     def handle_starttag(self, tag, attrs):
+        if tag == 'img':
+            image = dict(attrs)
+            assert len(attrs) == 5 and set(image) == {'src', 'alt', 'width', 'height', 'loading'}, 'unexpected market image attributes'
+            assert image['src'] in {'../' + name for name in MARKET_SPRITES}, 'unexpected market sprite'
+            assert image['loading'] == 'lazy' and image['alt'].startswith('Wiz for '), 'missing market image label or lazy loading'
+            return
         allowed = MARKET_ATTRS | ({'href', 'rel', 'data-count'} if tag == 'a' else set())
         assert tag in MARKET_TAGS and all(name in allowed for name, _ in attrs), 'unexpected markup in the generated Market section'
         fields = dict(attrs)
@@ -2055,6 +2072,10 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     sitemap_files = set(section_sitemap_urls(discovery))
     assert (root / 'market/registry.json').is_file(), 'missing market/registry.json'
     assert (root / 'market/registry.json').read_bytes() == registry.read_bytes(), 'export differs: market/registry.json'
+    sizes = [(root / name).stat().st_size for name in MARKET_SPRITES]
+    assert max(sizes) <= 25_000 and sum(sizes) <= 120_000, 'market sprite budget exceeded'
+    if report_delivery:
+        print(f'Market sprites: {max(sizes)} B largest, {sum(sizes)} B hero')
     listing_pages = listing_page_paths(registry)
     assert files == STATIC | {SHOWCASE_PAGE} | set(discovery) | set(names.values()) | set(mirrors.values()) | sitemap_files | SHARE_IMAGE_PINS.keys() | listing_pages | set(docs_pages()), \
         'unexpected or missing build output'

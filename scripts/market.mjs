@@ -345,18 +345,13 @@ export const tagsOf = index => [...new Set(index.listings.flatMap(listing => lis
 const KIND_ORDER = ['driver', 'harness', 'skill'];
 const kindOf = listing => KIND_ORDER.find(kind => listing.contract === 'listing.v3'
   ? listing.category === kind : listing.tags.includes(kind)) ?? 'other';
-const kindWord = listing => {
-  const kind = kindOf(listing);
-  const word = listing.contract === 'listing.v3' ? listing.category : kind === 'other' ? listing.tags[0] : kind;
-  return word.charAt(0).toUpperCase() + word.slice(1);
-};
-
 function status(listing) {
   if (listing.status !== 'verified') {
-    let detail = 'A link, not proven.';
+    if (listing.status === 'listed') return '<span class="market-badge">Listed</span>';
+    let detail;
     if (listing.status === 'unverified') detail = `${esc(listing.reason)} (${listing.since})`;
     if (listing.status === 'experimental') detail = esc(listing.gate_result);
-    return `<p class="market-status" data-status="${listing.status}"><span class="market-badge">${STATUS_LABELS[listing.status]}</span> ${detail}</p>`;
+    return `<p class="market-status" data-status="${listing.status}"><span class="market-badge">Listed</span> ${detail}</p>`;
   }
   const proofs = [];
   const { receipt, skill } = listing.proof;
@@ -366,7 +361,7 @@ function status(listing) {
 }
 
 function stage(listing) {
-  if (listing.stage !== 'being-built') return '<p class="market-stage" data-stage="available">Available</p>';
+  if (listing.stage !== 'being-built') return '';
   const work = listing.links[0];
   return `<p class="market-stage" data-stage="being-built">Being built: ${link(work.url, work.label)}</p>`;
 }
@@ -379,44 +374,72 @@ function getItUrl(url) {
   return path + '?' + [...params, 'ref=openwiz'].join('&') + fragment;
 }
 
-function card(listing, firstByTag) {
-  const tags = listing.tags.map(tag => {
+function wizColor(listing) {
+  const kinds = listing.category ? [listing.category] : listing.tags;
+  const has = (...tags) => tags.some(tag => kinds.includes(tag));
+  if (has('core', 'kernel')) return 'crimson';
+  if (has('driver')) return 'blue';
+  if (has('review', 'code-review', 'ci', 'quality')) return 'emerald';
+  if (has('skill')) return 'purple';
+  if (has('security', 'privacy')) return 'terracotta';
+  return 'cream';
+}
+
+function canInstall(listing, driverCounts) {
+  const pin = listing.package;
+  if (!pin || listing.status !== 'verified' || listing.stage !== 'available' || listing.id.startsWith('-')) return false;
+  const kinds = listing.category ? [listing.category] : listing.tags;
+  return kinds.includes('driver') && !kinds.includes('skill')
+    && driverCounts.get(pin.driver) === 1
+    && listing.proof.receipt?.path.endsWith(`-${pin.commit.slice(0, 12)}.txt`)
+    && pin.version.split('.').every(part => part.length <= 20 && BigInt(part) <= 18446744073709551615n);
+}
+
+function card(listing, driverCounts, firstByTag) {
+  const { id, name, summary } = listing;
+  const featured = !firstByTag;
+  const tags = featured ? '' : listing.tags.map(tag => {
     const target = firstByTag.has(tag) ? '' : ` id="tag-${tag}"`;
     firstByTag.add(tag);
-    return `<li${target}>${link(`#tag-${tag}`, tag)}</li>`;
+    return `<a${target} href="#tag-${tag}">${tag}</a>`;
   }).join('');
-  return `<article class="market-card" id="listing-${listing.id}" data-listing="${listing.id}" data-kind="${kindOf(listing)}" data-status="${listing.status}" aria-label="${esc(listing.name)}">`
-    + '<div class="market-card-top">'
-    + `<p class="market-kicker">${esc(kindWord(listing))}</p>`
-    + `<h3>${esc(listing.name)}</h3>`
-    + '</div>'
-    + (listing.stage === 'being-built' ? `<p class="market-summary">${esc(listing.summary)}</p>` : '')
-    + `<div class="market-flags">${status(listing)}${stage(listing)}</div>`
-    + `<dl><dt>Publisher</dt><dd>${esc(listing.publisher)}</dd></dl>`
-    + `<ul class="market-tags" aria-label="Tags">${tags}</ul>`
-    + `<p class="market-links">${link(getItUrl(listing.url), 'Get it')}<a href="/market/${listing.id}/">Details</a></p>`
+  const install = canInstall(listing, driverCounts);
+  const source = link(getItUrl(listing.url), install ? 'Get it' : 'Listed · view source');
+  const identity = featured ? `class="market-pick" data-listing="${id}"` : `class="market-card" id="listing-${id}"`;
+  return `<article ${identity} data-stage="${listing.stage}" data-kind="${kindOf(listing)}" data-status="${listing.status}" aria-label="${esc(name)}">`
+    + `<h3>${esc(name)}</h3><img alt="Wiz for ${esc(name)}" src="../art/wiz/wiz-${wizColor(listing)}-cut.webp" width="100" height="100" loading="lazy">`
+    + (featured || listing.stage === 'being-built' ? `<p class="market-summary">${esc(summary)}</p>` : '')
+    + status(listing) + stage(listing)
+    + (featured ? '' : `<p>By ${esc(listing.publisher)}</p><div class="market-tags">${tags}</div>`)
+    + (install ? `<code>openwiz market install ${id}</code>` : '')
+    + `<p class="market-links">${source}<a href="/market/${id}/">Details</a></p>`
     + '</article>';
 }
 
-export function inMarketRankOrder(listings) {
-  const ranked = new Map();
-  for (const listing of listings) {
-    if (listing.rank === undefined) continue;
-    if (!ranked.has(listing.category)) ranked.set(listing.category, []);
-    ranked.get(listing.category).push(listing);
+export function render(index, featured = []) {
+  if (!Array.isArray(featured) || featured.some(id => typeof id !== 'string' || !ID.test(id))
+      || new Set(featured).size !== featured.length) {
+    throw new Error('market/featured.json needs an array of unique listing ids');
   }
-  const order = new Map([...ranked].map(([category, group]) => [category, group.sort((a, b) => a.rank - b.rank).values()]));
-  return listings.map(listing => listing.rank === undefined ? listing : order.get(listing.category).next().value);
-}
-
-export function render(index) {
   if (!index.listings.length) {
     return '<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>'
       + `<p class="market-count">0 listings, from WizMarket at commit <code>${index.commit.slice(0, 12)}</code>.</p>`
       + '<p class="market-empty">No listings yet. Anyone can be the first: <a href="#publish">publish your own</a>.</p></section>';
   }
   const tags = tagsOf(index);
-  const listings = inMarketRankOrder(index.listings);
+  const driverCounts = new Map();
+  for (const { package: pin } of index.listings) {
+    if (pin) driverCounts.set(pin.driver, (driverCounts.get(pin.driver) ?? 0) + 1);
+  }
+  const byId = new Map(index.listings.map(row => [row.id, row]));
+  const picks = featured.map(id => byId.get(id)).filter(Boolean);
+  const shelf = picks.length
+    ? '<section class="market-featured" aria-labelledby="featured"><h2 id="featured">Featured</h2>'
+      + `<div class="market-shelf">${picks.map(row => card(row, driverCounts)).join('')}</div></section>`
+    : '';
+  const listings = index.listings.slice().sort((a, b) =>
+    Number(b.status === 'verified') - Number(a.status === 'verified')
+    || a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' }));
   const count = tag => index.listings.filter(listing => listing.tags.includes(tag)).length;
   const verified = index.listings.filter(listing => listing.status === 'verified').length;
   const ofKind = kind => index.listings.filter(listing => kindOf(listing) === kind).length;
@@ -436,10 +459,11 @@ export function render(index) {
   const firstByTag = new Set();
   const browse = `<nav id="by-tag" class="market-browse" aria-label="Browse by tag"><h2>Browse by tag</h2><ul>${tags.map(tag => `<li>${link(`#tag-${tag}`, `${tag} (${count(tag)})`)}</li>`).join('')}</ul></nav>`;
   const all = `<section class="market-all" aria-labelledby="all-listings"><h2 id="all-listings">Every listing</h2>`
+    + '<p class="market-count">Verified means a check passed. Listed is a link, not proven.</p>'
     + stats
     + `<p class="market-count">From WizMarket at commit <code>${index.commit.slice(0, 12)}</code>.</p>`
-    + `<div class="market-cards">${listings.map(listing => card(listing, firstByTag)).join('')}</div></section>`;
-  return all + browse;
+    + `<div class="market-cards">${listings.map(listing => card(listing, driverCounts, firstByTag)).join('')}</div></section>`;
+  return shelf + all + browse;
 }
 
 export function withMarket(page, section) {
