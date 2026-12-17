@@ -11,7 +11,7 @@ test('catches: booking answers leaving the page or being stored', () => {
 });
 
 test('catches: a visible form without JavaScript or a missing calendar shortcut', () => {
-  assert.match(html, /<form[^>]*\bhidden\b/);
+  assert.match(html, /<template id="book-intake">\s*<form[^>]*>[\s\S]*<\/form>\s*<\/template>/);
   assert.equal(html.split(`href="${base}" rel="noreferrer" data-count="book-call"`).length, 2);
 });
 
@@ -20,7 +20,7 @@ test('catches: lost choices, extra parameters or an overlong goal in the calenda
   assert.deepEqual(choices('who'), ['Just me (solo builder)', 'My team (2–20+)',
     'An agency or studio (client work)', 'My business: I want the outcome, not the code']);
   assert.deepEqual(choices('budget'), ['Free and open source only', 'Under $100', '$100–$1,000', '$1,000+ or a paid pilot']);
-  const { calUrl } = await import("../book.js");
+  const { calUrl } = await import('../book.js');
   for (const who of choices('who')) {
     for (const budget of choices('budget')) {
       const goal = 'x'.repeat(319) + '🚀';
