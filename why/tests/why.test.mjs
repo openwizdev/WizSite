@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { toMarkdown } from '../../scripts/mirrors.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = file => readFileSync(new URL(file, root), 'utf8');
@@ -101,3 +102,16 @@ test('catches: showing numbers on a missing read or retaining them after a faile
   assert.ok(pre.textContent.includes(data.metrics.passes));
   assert.deepEqual(data, original);
 });
+
+test('catches: unpublished results or empty viewer blocks leaking into Markdown', () => {
+  const mirror = toMarkdown(read('index.html'), 'https://openwiz.dev/why/');
+  assert.match(mirror, /Numbers appear here only with their receipts/);
+  assert.doesNotMatch(mirror, /Timed comparison|View results|```/);
+});
+
+for (const phrase of ['Plan One chat', 'Build One branch', 'Review Self-check', 'Proof Scrollback', '/book/) [Explore']) {
+  test('catches: missing Markdown spacing in ' + phrase, () => {
+    const mirror = toMarkdown(read('index.html'), 'https://openwiz.dev/why/');
+    assert.ok(mirror.includes(phrase), phrase);
+  });
+}
