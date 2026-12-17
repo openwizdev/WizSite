@@ -14,31 +14,35 @@
     <table>
       <thead><tr><th scope="col">One agent session</th><th scope="col">An OpenWiz fleet</th></tr></thead>
       <tbody>
-        <tr><td><button>Plan</button>One chat</td><td>A spec split into tickets</td></tr>
-        <tr><td><button>Build</button>One branch at a time</td><td>Parallel builders on the Claude Code and Codex logins you already have</td></tr>
-        <tr><td><button>Review</button>Self-check</td><td>A reviewer from the other model family posts a verdict</td></tr>
-        <tr><td><button>Proof</button>Scrollback</td><td>A verifiable run receipt</td></tr>
+        <tr><td><button>Plan</button> One chat</td><td>A spec split into tickets</td></tr>
+        <tr><td><button>Build</button> One branch at a time</td><td>Parallel builders on the Claude Code and Codex logins you already have</td></tr>
+        <tr><td><button>Review</button> Self-check</td><td>A reviewer from the other model family posts a verdict</td></tr>
+        <tr><td><button>Proof</button> Scrollback</td><td>A verifiable run receipt</td></tr>
       </tbody>
     </table>
     <button id="pause" hidden>Pause tour</button>
   </section>
   <p id="pending">The timed head-to-head is being measured. Numbers appear here only with their receipts.</p>
-  <section id="numbers" hidden>
-    <h2>Timed comparison</h2>
-    <pre></pre>
-    <a>View results</a>
-  </section>
+  <template id="comparison">
+    <section id="numbers" hidden>
+      <h2>Timed comparison</h2>
+      <pre></pre>
+      <a>View results</a>
+    </section>
+  </template>
   <section class="viewer">
     <div>
       <h2>Check a receipt</h2>
       <p><label for="card">Paste your redacted proof card.</label> It stays in this tab.</p>
     </div>
-    <div>
-      <textarea id="card" rows="4" autocomplete="off" spellcheck="false" placeholder="OpenWiz proof v1 (redacted)"></textarea>
-      <pre role="status" id="output"></pre>
-    </div>
+    <template id="controls">
+      <div>
+        <textarea id="card" rows="4" autocomplete="off" spellcheck="false" placeholder="OpenWiz proof v1 (redacted)"></textarea>
+        <pre role="status" id="output"></pre>
+      </div>
+    </template>
   </section>
-  <p class="actions"><a href="/book/">Book a walkthrough →</a><a href="/market/">Explore the market →</a></p>
+  <p class="actions"><a href="/book/">Book a walkthrough →</a> <a href="/market/">Explore the market →</a></p>
 </main>
 <template data-slot="footer"></template>
 </body></html>

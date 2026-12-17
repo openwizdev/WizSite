@@ -59,6 +59,8 @@ export function showNumbers(panel, pending, data, parse) {
 }
 
 async function setupProof() {
+  const controls = document.querySelector('#controls');
+  controls.replaceWith(controls.content);
   const card = document.querySelector('#card');
   const output = document.querySelector('#output');
   let parser;
@@ -76,7 +78,10 @@ async function setupProof() {
   preview();
   try {
     const { default: data } = await import('./proof.json', { with: { type: 'json' } });
-    showNumbers(document.querySelector('#numbers'), document.querySelector('#pending'), data, parser.parseHeadToHead);
+    const comparison = document.querySelector('#comparison');
+    const panel = comparison.content.querySelector('#numbers');
+    showNumbers(panel, document.querySelector('#pending'), data, parser.parseHeadToHead);
+    if (!panel.hidden) comparison.replaceWith(panel);
   } catch {
     return;
   }
