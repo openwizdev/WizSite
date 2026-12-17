@@ -12,7 +12,11 @@
     },
     {
       "heading": "What you bring to OpenWiz",
-      "body": "OpenWiz does not supply a coding model, host your agents on an OpenWiz server, or manage your model logins. Bring a signed-in coding agent, a GitHub repository and a supported host. The OpenWiz kernel is Apache 2.0. Model and hosting charges are separate. [OpenWiz README](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md)"
+      "body": "OpenWiz does not supply a coding model, host your agents on an OpenWiz server, or manage your model logins. Bring a signed-in coding agent, a GitHub repository and a supported host. The OpenWiz kernel is Apache 2.0. Model and hosting charges are separate. [OpenWiz README](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md)"
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "steps": [
@@ -22,17 +26,17 @@
     },
     {
       "name": "Connect a repository and give the agent one idea",
-      "text": "Connect GitHub and choose a repository. Give your agent a small task, such as adding a missing test, and agree on what counts as done. Follow the steps for your host in the [OpenWiz first-hour guide](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/first-hour.md#what-happens-in-order)."
+      "text": "Connect GitHub and choose a repository. Give your agent a small task, such as adding a missing test, and agree on what counts as done. Follow the steps for your host in the [OpenWiz first-hour guide](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/first-hour.md#what-happens-in-order)."
     },
     {
       "name": "Approve the plan and follow the work",
-      "text": "On OpenWiz 0.1.0 with CloudRoom, confirm the spec, approve the exact ticket plan and approve the launch preview after checking the host and costs. On your computer or boat.dev, review and approve each hand-started builder from its own preview, then review and merge its pull request yourself. Follow the tickets, pull requests and checks on GitHub."
+      "text": "Confirm the spec and approve the ticket plan. Check the host and costs in the launch preview before you approve the run. Follow the tickets, pull requests and reviews on GitHub."
     }
   ],
   "faq": [
     {
       "question": "Can I run OpenWiz on my own computer?",
-      "answer": "Yes. Choose this computer during setup. With OpenWiz 0.1.0, the automatic fleet runs in CloudRoom. If you choose your computer or boat.dev on that release, you start builders yourself and handle review and merge."
+      "answer": "Yes. Choose this computer during setup. OpenWiz can start builders locally and route their pull requests for independent review."
     },
     {
       "question": "Does OpenWiz include model usage?",
@@ -46,20 +50,30 @@
       "checked": "2026-11-28"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md",
-      "supports": "OpenWiz is Apache 2.0, installs from the chat instruction, offers a choice of host, uses existing sign-ins, has no server of its own, and excludes model and host charges.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md",
-      "supports": "GitHub stores fleet records, including specs, tickets, decisions, pull requests, reviews and CI results. The fleet starts builders and routes pull requests for independent review.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/first-hour.md#what-happens-in-order",
-      "supports": "First-fleet setup connects GitHub and turns one idea into tickets. On 0.1.0, CloudRoom uses a fleet launch preview, while local and boat.dev users approve each hand-started builder and handle review and merge themselves.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/first-hour.md#what-happens-in-order",
+      "supports": "Connect a repository, confirm the spec, approve the ticket plan and check the launch preview.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28"
+  "checked": "2026-12-16"
 }

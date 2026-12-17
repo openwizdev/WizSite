@@ -8,11 +8,15 @@
   "sections": [
     {
       "heading": "Side by side",
-      "body": "| | OpenWiz | Conductor |\n| --- | --- | --- |\n| Open source and license | Open source under [Apache 2.0](https://github.com/openwizdev/OpenWiz#links). | Conductor grants access under its [customer terms](https://www.conductor.build/terms). An open source license for the app is unknown. |\n| Where agents run | [Your computer or VPS, Cloudroom, or Boat sandboxes](https://github.com/openwizdev/OpenWiz/blob/main/CHANGELOG.md#010--2026-11-21), depending on the driver. In [0.1.0](https://github.com/openwizdev/OpenWiz#quick-start), the automatic fleet runs in Cloudroom. Local and Boat builders can be started by hand. | [On your Mac or in Conductor Cloud](https://www.conductor.build/docs/cloud/faq). |\n| Which agents | [Claude Code and Codex](https://github.com/openwizdev/OpenWiz/blob/main/CHANGELOG.md#010--2026-11-21) are documented builder options. | [Claude Code, Codex, Cursor and OpenCode](https://www.conductor.build/docs/reference/harnesses). |\n| How work is tracked | [GitHub issues](https://github.com/openwizdev/OpenWiz#how-it-works) hold specs, tickets and agent status notes. | [A workspace and branch per stream of work](https://www.conductor.build/docs/concepts/workflow). [Start a workspace from a GitHub or Linear issue](https://www.conductor.build/docs/concepts/workflow). |\n| Review | A separate [reviewer from a different model family](https://github.com/openwizdev/OpenWiz/blob/main/docs/agents/fleet.md#reviewer-for-claude-built) reviews the exact pull request commit. | [Diff viewer, inline comments, agent review and pull request checks](https://www.conductor.build/docs/concepts/workflow). |\n| Price | [Free to use](https://github.com/openwizdev/OpenWiz#quick-start). You pay your own model and hosting costs. | [Local workspaces are free and agent usage is billed by the provider](https://www.conductor.build/docs/reference/harnesses). [Cloud workspaces require Pro, Teams or Enterprise](https://www.conductor.build/docs/cloud/faq). Current cloud plan prices are unknown. |"
+      "body": "| | OpenWiz | Conductor |\n| --- | --- | --- |\n| Open source and license | Open source under [Apache 2.0](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#links). | Conductor grants access under its [customer terms](https://www.conductor.build/terms). An open source license for the app is unknown. |\n| Where agents run | [Automatic fleets](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start) run on your computer, on boat.dev or in CloudRoom. | [On your Mac or in Conductor Cloud](https://www.conductor.build/docs/cloud/faq). |\n| Which agents | Use your signed-in [Claude Code or Codex](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start) locally. | [Claude Code, Codex, Cursor and OpenCode](https://www.conductor.build/docs/reference/harnesses). |\n| How work is tracked | [GitHub issues](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#how-it-works) hold specs, tickets and agent status notes. | [A workspace and branch per stream of work](https://www.conductor.build/docs/concepts/workflow). [Start a workspace from a GitHub or Linear issue](https://www.conductor.build/docs/concepts/workflow). |\n| Review | A separate [reviewer from a different model family](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/agents/fleet.md#reviewer-for-claude-built) reviews the exact pull request commit. | [Diff viewer, inline comments, agent review and pull request checks](https://www.conductor.build/docs/concepts/workflow). |\n| Price | [Free to use](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start). You pay your own model and hosting costs. | [Local workspaces are free and agent usage is billed by the provider](https://www.conductor.build/docs/reference/harnesses). [Cloud workspaces require Pro, Teams or Enterprise](https://www.conductor.build/docs/cloud/faq). Current cloud plan prices are unknown. |"
     },
     {
       "heading": "Where OpenWiz fits better",
-      "body": "Choose OpenWiz when a spec has several tickets and you want the [work and agent status recorded in GitHub issues](https://github.com/openwizdev/OpenWiz#how-it-works), with a [separate reviewer](https://github.com/openwizdev/OpenWiz/blob/main/docs/agents/fleet.md#reviewer-for-claude-built) for each pull request."
+      "body": "Choose OpenWiz when a spec has several tickets and you want the [work and agent status recorded in GitHub issues](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#how-it-works), with a [separate reviewer](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/agents/fleet.md#reviewer-for-claude-built) for each pull request."
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "faq": [
@@ -22,36 +26,6 @@
     }
   ],
   "sources": [
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/main/README.md",
-      "supports": "OpenWiz is an open source agent factory that coordinates agents from planning through review.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz#links",
-      "supports": "The OpenWiz source is licensed under Apache 2.0.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz#quick-start",
-      "supports": "OpenWiz is free, with separate model and host costs. In version 0.1.0, the automatic fleet runs in Cloudroom and local or Boat builders can be started by hand.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz#how-it-works",
-      "supports": "GitHub issues hold specs, tickets and agent status notes. Drivers connect the factory to different hosts, including a computer or VPS you control.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/main/docs/agents/fleet.md#reviewer-for-claude-built",
-      "supports": "A separate reviewer from another model family reviews the exact pull request commit.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/main/CHANGELOG.md#010--2026-11-21",
-      "supports": "The 0.1.0 release documents builders on your computer or VPS, Cloudroom and Boat, and names Claude Code and Codex.",
-      "checked": "2026-11-28"
-    },
     {
       "url": "https://www.conductor.build/docs/reference/harnesses",
       "supports": "Conductor supports Claude Code, Codex, Cursor and OpenCode. Its local app is free and agent use is billed through the provider.",
@@ -71,9 +45,39 @@
       "url": "https://www.conductor.build/terms",
       "supports": "Conductor publishes customer access terms. Those terms do not identify an open source license for the app.",
       "checked": "2026-11-28"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#links",
+      "supports": "The OpenWiz source is licensed under Apache 2.0.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/agents/fleet.md#reviewer-for-claude-built",
+      "supports": "A separate reviewer from another model family reviews the exact pull request commit.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28",
+  "checked": "2026-12-16",
   "other": {
     "name": "Conductor",
     "homepage": "https://www.conductor.build/"

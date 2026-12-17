@@ -12,13 +12,17 @@
     },
     {
       "heading": "Give each change an independent review",
-      "body": "For example, send a small test change to a Claude Code builder and its pull request to a Codex reviewer. For a change built with Codex, use a Claude Code reviewer. The builder runs the tests and opens the pull request. The reviewer checks the exact commit and leaves findings for the builder. OpenWiz coordinates the handoff. It does not supply either model or sign in to either tool for you. [OpenWiz fleet settings](https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/agents/fleet.md#models)"
+      "body": "For example, send a small test change to a Claude Code builder and its pull request to a Codex reviewer. For a change built with Codex, use a Claude Code reviewer. The builder runs the tests and opens the pull request. The reviewer checks the exact commit and leaves findings for the builder. OpenWiz coordinates the handoff. It does not supply either model or sign in to either tool for you. [OpenWiz fleet settings](https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/agents/fleet.md#models)"
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "steps": [
     {
       "name": "Install OpenWiz and connect GitHub",
-      "text": "From either signed-in tool, say `Install OpenWiz`. For the automatic path below on OpenWiz 0.1.0, choose CloudRoom. Make both tools available on the host and follow setup to connect the GitHub repository."
+      "text": "From either signed-in tool, say `Install OpenWiz`. Choose this computer, make sure both tools are signed in here and connect your GitHub repository."
     },
     {
       "name": "Set the builder and reviewer",
@@ -32,7 +36,7 @@
   "faq": [
     {
       "question": "Can I run both agents on my computer?",
-      "answer": "Yes. On OpenWiz 0.1.0, you start local builders by hand and handle review and merge yourself. The automatic fleet on that release runs in CloudRoom."
+      "answer": "Yes. Choose this computer during setup. Once you approve the launch, OpenWiz can start the builder and send its pull request to the other tool for review."
     },
     {
       "question": "Does a different model family replace CI?",
@@ -51,25 +55,35 @@
       "checked": "2026-11-28"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/agents/fleet.md#models",
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
+    },
+    {
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/agents/fleet.md#models",
       "supports": "OpenWiz configures each role's harness, model and effort in the project. The Claude-built and GPT-built reviewer settings use the other family and review the exact head.",
-      "checked": "2026-11-28"
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md",
-      "supports": "GitHub holds the shared plan and work records. The fleet routes pull requests for review, returns findings to builders and merges approved green work. On 0.1.0 CloudRoom runs the automatic fleet and local work is hand-started.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md#quick-start",
-      "supports": "The install starts in agent chat. Users choose a host and use their own signed-in tools and model accounts.",
-      "checked": "2026-11-28"
-    },
-    {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/first-hour.md#what-happens-in-order",
-      "supports": "First-fleet setup connects GitHub and asks for a confirmed spec, exact-plan approval and launch approval.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/first-hour.md#what-happens-in-order",
+      "supports": "Connect a repository, confirm the spec, approve the ticket plan and check the launch preview.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28"
+  "checked": "2026-12-16"
 }

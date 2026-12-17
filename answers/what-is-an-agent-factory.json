@@ -13,24 +13,28 @@
     {
       "heading": "What you bring",
       "body": "You decide what to build and approve the start. OpenWiz does not provide a hosted server or pay for your model or host usage. Your agents use their own signed-in tools."
+    },
+    {
+      "heading": "Running OpenWiz on your computer",
+      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "steps": [
     {
       "name": "Install OpenWiz and choose a host",
-      "text": "Tell your coding agent: Install OpenWiz. Follow the published 0.1.0 install steps, choose where your agents should run, and connect GitHub. Choose CloudRoom if you want OpenWiz 0.1.0 to run the fleet automatically."
+      "text": "Tell your coding agent `Install OpenWiz`. Choose this computer, boat.dev or CloudRoom and connect GitHub."
     },
     {
       "name": "Give the agent one small idea",
-      "text": "Pick a repository you control and describe a small change. Answer the agent’s questions about what it should do and confirm the summary. On this computer or boat.dev, follow the linked first-hour guide for the manual setup and planning steps."
+      "text": "Pick a repository you control and ask for a CSV export. Answer the agent’s questions about what it should do and confirm the summary."
     },
     {
       "name": "Check the plan and approve the start",
-      "text": "Read the spec and the ticket plan. Check that the tickets cover the result you want. Read the launch preview and give your separate yes to start the fleet or a hand-started builder."
+      "text": "Read the spec and the ticket plan. Check that the tickets cover the result you want. Read the launch preview and give your separate yes to start the fleet."
     },
     {
       "name": "Follow one ticket through review",
-      "text": "Open its GitHub issue and follow it to the pull request, checks, and review. On this computer or boat.dev in 0.1.0, start each builder yourself and review and merge its pull request."
+      "text": "Open the GitHub issue for the CSV export. Follow its pull request to see which fields the builder included, how the tests cover them and what the reviewer found."
     }
   ],
   "faq": [
@@ -40,7 +44,7 @@
     },
     {
       "question": "Do I need CloudRoom?",
-      "answer": "You can install and plan without CloudRoom. In OpenWiz 0.1.0, automatic fleets run in CloudRoom. On this computer or boat.dev, you start builders and handle review and merge yourself."
+      "answer": "No. OpenWiz can run the fleet in your local session. For boat.dev, a scheduled job on your computer checks GitHub for work after you approve its installation."
     },
     {
       "question": "Where can I see what the agents did?",
@@ -49,30 +53,30 @@
   ],
   "sources": [
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/how-openwiz-works.md#L3-L10",
-      "supports": "Fleet definition, GitHub work records, builder and reviewer roles, and automatic and manual workflows in 0.1.0.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/README.md#quick-start",
+      "supports": "Install prompt, agent sign-in, optional CloudRoom, automatic fleets on this computer and boat.dev, and separate model and host costs.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md#L14-L24",
-      "supports": "Install prompt, host choice, plan approval, separate model and host charges, and the manual 0.1.0 workflow outside CloudRoom.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/install.md",
+      "supports": "Supported Mac and Linux processors, glibc requirement and CloudRoom platform limits.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/README.md#L37-L43",
-      "supports": "Agents use their signed-in tools and OpenWiz has no hosted server of its own.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/how-openwiz-works.md",
+      "supports": "GitHub tracks the plan, tickets, pull requests, checks and independent reviews.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/first-hour.md#L17-L56",
-      "supports": "First-hour guide for the install steps, GitHub connection, choosing an idea, approving the plan and launch, and watching work on GitHub.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4",
+      "supports": "OpenWiz 0.1.4 adds ARM64 Linux support to the install skill, installs core skills by default and includes market search, preview and install.",
+      "checked": "2026-12-16"
     },
     {
-      "url": "https://github.com/openwizdev/OpenWiz/blob/09ad084f81023de18f2cd3b9f1967d9abb7f5c89/docs/install.md#L129-L158",
-      "supports": "Published 0.1.0 install instructions and the choice between an automatic CloudRoom fleet and hand-started builders.",
-      "checked": "2026-11-28"
+      "url": "https://github.com/openwizdev/OpenWiz/blob/v0.1.4/docs/first-hour.md",
+      "supports": "Connect a repository, confirm the spec, approve the ticket plan and check the launch preview.",
+      "checked": "2026-12-16"
     }
   ],
-  "checked": "2026-11-28"
+  "checked": "2026-12-16"
 }
