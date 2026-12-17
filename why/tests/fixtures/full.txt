@@ -1,0 +1,9 @@
+OpenWiz proof v1: synthetic/demo
+install: unknown
+first start: unknown
+first review: unknown
+first merge: unknown
+fleet merges: 0
+read: complete (0 merged pull requests read)
+strength: none
+check it: gh pr list --repo synthetic/demo --state merged

@@ -1,0 +1,6 @@
+OpenWiz proof v1 (redacted)
+fleet merges: unknown (no record authors in the fleet settings)
+read: incomplete
+strength: unknown
+days from install to first merge: unknown
+days from first start to first merge: unknown
