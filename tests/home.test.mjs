@@ -232,3 +232,32 @@ test('catches: invented commands in factory stories', async () => {
     assert.match(command, /^openwiz (?:help --agent|fleet 412|models --json|receipt 412|usage --json|fleets --json)$/);
   }
 });
+
+test('catches: homepage guards accepting planted claims, fixed stars or listing totals', async () => {
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('python3', ['-B', '-c', `
+from pathlib import Path
+from check import check_homepage_guards
+root = Path('../dist')
+html = (root / 'index.html').read_text()
+script, = root.glob('site.*.js')
+def validate(text):
+    check_homepage_guards(root, text, None, script.read_text(), {'site.js': script.name})
+validate(html)
+for old, new, reason in [
+    ('<span data-stars hidden></span>', '<span data-stars>42</span>', 'never hard-coded'),
+    ('data-market-count hidden>', 'data-market-count>1030 listings', 'hard-coded listing count'),
+    ('Uses your existing logins', 'Zero-login agent factory', 'banned homepage claim'),
+    ('verifiable run receipts', 'signed run receipts', 'banned homepage claim'),
+    ('verifiable run receipts', 'saves money vs Claude, 50% cheaper ($0)', 'banned homepage claim'),
+]:
+    assert old in html, old
+    try:
+        validate(html.replace(old, new, 1))
+    except AssertionError as error:
+        assert reason in str(error), error
+    else:
+        raise AssertionError(new)
+validate(html)
+`], { cwd: new URL('../scripts/', import.meta.url), timeout: 30000 });
+});
