@@ -1012,54 +1012,87 @@ async function main() {
       await page.close();
     });
 
-    const ago = text => {
-      const now = Date.now();
+    const ago = (text, now = Date.now()) => {
       const at = n => new Date(now - Number(n) * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
       return JSON.parse(text.replace(/"LIVE-(\d+)"/g, (_, n) => JSON.stringify(at(n))).replace(/time: LIVE-(\d+)/g, (_, n) => `time: ${at(n)}`));
     };
     const ap7World = (change = {}) => {
       const world = ap6World(change);
       world.graphql.Agents = async () => {
-        const answer = ago(JSON.stringify(await fixture('ap7-agents.json')));
+        const answer = ago(JSON.stringify(await fixture('ap7-agents.json')), change.now);
         change.agents?.(answer.data.repository);
         return { status: 200, json: answer };
       };
       return world;
     };
+    const ap7Clock = iso => {
+      const fixed = Date.parse(iso);
+      assert(Number.isFinite(fixed), `invalid AP7 clock: ${iso}`);
+      return `(() => {
+        const RealDate = Date;
+        const fixed = ${fixed};
+        function FixedDate(...args) {
+          if (!new.target) return new RealDate(fixed).toString();
+          return args.length ? new RealDate(...args) : new RealDate(fixed);
+        }
+        FixedDate.now = () => fixed;
+        FixedDate.parse = RealDate.parse.bind(RealDate);
+        FixedDate.UTC = RealDate.UTC.bind(RealDate);
+        FixedDate.prototype = RealDate.prototype;
+        Object.setPrototypeOf(FixedDate, RealDate);
+        globalThis.Date = FixedDate;
+      })();`;
+    };
+    const ap7OpenAt = async (world, route, iso) => {
+      const page = await open(browser, world, undefined, ap7Clock(iso));
+      await signIn(page, world);
+      await page.click('acme/factory');
+      await page.until(`document.querySelector('nav a[aria-current="page"]')`, 'the shell');
+      if (route) await page.go(`${SITE}/app/${route}`);
+      return page;
+    };
     const agentRows = page => page.run(`[...document.querySelectorAll('main article.card')].map(c => [
       c.closest('.cards').previousElementSibling.textContent, Number(c.dataset.note), c.dataset.status, c.innerText.replace(/\\s+/g, ' ')])`);
 
     await check('AP7 Agents: working now and the last day, each with kind, model, last step, ticket, time and its pull request', async () => {
-      const world = ap7World();
-      const page = await ap6Open(world, '#/agents');
-      await page.until(`document.querySelectorAll('main article.card').length >= 10`, 'the agent cards');
-      const rows = await agentRows(page);
-      const ids = section => rows.filter(r => r[0] === section).map(r => [r[1], r[2]]);
-      assert(JSON.stringify(ids('Working now')) === JSON.stringify([[7201, 'asking'], [7001, 'working'], [7101, 'working']]),
-        `working now: ${JSON.stringify(ids('Working now'))}`);
-      assert(JSON.stringify(ids('In the last day')) === JSON.stringify([[7005, 'second'], [7601, 'unknown'], [7901, 'unknown'], [7401, 'lapsed'],
-        [7501, 'stopped'], [7102, 'done'], [7301, 'done']]), `the last day: ${JSON.stringify(ids('In the last day'))}`);
-      const text = Object.fromEntries(rows.map(r => [r[1], r[3]]));
-      assert(/Builder · Synthetic Harness, Synthetic Model/.test(text[7001]) && /#70 Synthetic agents page/.test(text[7001])
-        && /opened the pull request; CI is running/.test(text[7001]) && /Working · \d\d:\d\d \(3 min ago\)/.test(text[7001]),
-        `the builder's row: ${text[7001]}`);
-      assert(/Pull request #12: open, waiting for review, checks running/.test(text[7001]), `#12 from GitHub: ${text[7001]}`);
-      assert(/Reviewer ·/.test(text[7101]) && /Pull request #13: open, approved, checks pass/.test(text[7101]), `the reviewer's row: ${text[7101]}`);
-      assert(/Pull request #11: merged/.test(text[7301]) && /Stopped: lost claim/.test(text[7501]) && /Fleet ·/.test(text[7501]), 'merged or stopped rows');
-      assert(/Lapsed/.test(text[7401]) && /Asking you/.test(text[7201]) && /Not holding the claim/.test(text[7005]), 'lapsed, asking or second rows');
-      assert(!rows.some(r => [7701, 7801].includes(r[1])), 'a note older than a day, or a visitor\'s, is shown');
-      const links = await page.run(`[...document.querySelectorAll('main article.card[data-note="7001"] a')].map(a => a.getAttribute('href'))`);
-      assert(JSON.stringify(links) === JSON.stringify(['https://github.com/acme/factory/issues/70', 'https://github.com/acme/site/pull/12',
-        'https://12.example-site.pages.dev/app/']), `the builder's links: ${JSON.stringify(links)}`);
-      const badge = await page.run(`[...document.querySelectorAll('nav.main a')].find(a => a.getAttribute('href') === '#/agents').querySelector('.badge').textContent`);
-      assert(badge === '3', `the Agents badge says ${badge}, not 3 working now`);
-      assert(!/building|in-review/i.test(world.log.filter(r => operation(r) === 'Agents').map(r => r.body).join('')), 'the Agents read asks for a state label');
-      if (process.env.SHOTS) {
-        await page.shot(join(process.env.SHOTS, 'agents-laptop.png'), 1440, 900, false);
-        await page.shot(join(process.env.SHOTS, 'agents-phone.png'), 390, 844, true);
+      for (const item of [
+        { name: 'same-day', iso: '2026-12-18T12:05:00Z', shots: true },
+        { name: 'cross-midnight', iso: '2026-12-18T00:01:00Z', shots: false },
+      ]) {
+        const world = ap7World({ now: Date.parse(item.iso) });
+        const page = await ap7OpenAt(world, '#/agents', item.iso);
+        try {
+          await page.until(`document.querySelectorAll('main article.card').length >= 10`, 'the agent cards');
+          const rows = await agentRows(page);
+          const ids = section => rows.filter(r => r[0] === section).map(r => [r[1], r[2]]);
+          assert(JSON.stringify(ids('Working now')) === JSON.stringify([[7201, 'asking'], [7001, 'working'], [7101, 'working']]),
+            `${item.name} working now: ${JSON.stringify(ids('Working now'))}`);
+          assert(JSON.stringify(ids('In the last day')) === JSON.stringify([[7005, 'second'], [7601, 'unknown'], [7901, 'unknown'], [7401, 'lapsed'],
+            [7501, 'stopped'], [7102, 'done'], [7301, 'done']]), `${item.name} the last day: ${JSON.stringify(ids('In the last day'))}`);
+          const text = Object.fromEntries(rows.map(r => [r[1], r[3]]));
+          assert(/Builder · Synthetic Harness, Synthetic Model/.test(text[7001]) && /#70 Synthetic agents page/.test(text[7001])
+            && /opened the pull request; CI is running/.test(text[7001]) && /Working · \d\d:\d\d \(3 min ago\)/.test(text[7001]),
+            `${item.name} the builder's row: ${text[7001]}`);
+          assert(/Pull request #12: open, waiting for review, checks running/.test(text[7001]), `${item.name} #12 from GitHub: ${text[7001]}`);
+          assert(/Reviewer ·/.test(text[7101]) && /Pull request #13: open, approved, checks pass/.test(text[7101]), `${item.name} the reviewer's row: ${text[7101]}`);
+          assert(/Pull request #11: merged/.test(text[7301]) && /Stopped: lost claim/.test(text[7501]) && /Fleet ·/.test(text[7501]), `${item.name} merged or stopped rows`);
+          assert(/Lapsed/.test(text[7401]) && /Asking you/.test(text[7201]) && /Not holding the claim/.test(text[7005]), `${item.name} lapsed, asking or second rows`);
+          assert(!rows.some(r => [7701, 7801].includes(r[1])), `${item.name} a note older than a day, or a visitor's, is shown`);
+          const links = await page.run(`[...document.querySelectorAll('main article.card[data-note="7001"] a')].map(a => a.getAttribute('href'))`);
+          assert(JSON.stringify(links) === JSON.stringify(['https://github.com/acme/factory/issues/70', 'https://github.com/acme/site/pull/12',
+            'https://12.example-site.pages.dev/app/']), `${item.name} the builder's links: ${JSON.stringify(links)}`);
+          const badge = await page.run(`[...document.querySelectorAll('nav.main a')].find(a => a.getAttribute('href') === '#/agents').querySelector('.badge').textContent`);
+          assert(badge === '3', `${item.name} the Agents badge says ${badge}, not 3 working now`);
+          assert(!/building|in-review/i.test(world.log.filter(r => operation(r) === 'Agents').map(r => r.body).join('')), `${item.name} the Agents read asks for a state label`);
+          if (item.shots && process.env.SHOTS) {
+            await page.shot(join(process.env.SHOTS, 'agents-laptop.png'), 1440, 900, false);
+            await page.shot(join(process.env.SHOTS, 'agents-phone.png'), 390, 844, true);
+          }
+          checkRequestLog(world);
+        } finally {
+          await page.close();
+        }
       }
-      checkRequestLog(world);
-      await page.close();
     });
 
     await check('AP7 Agents: a status note of an unknown version, or one that does not read as v1, shows as unknown', async () => {
