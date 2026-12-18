@@ -223,3 +223,12 @@ test('built homepage has honest kernel cards, steps 1 to 5 and relative WebP ass
   assert.equal(steps.length, 5, 'catches: steps 1 to 5 missing from homepage');
   assert.doesNotMatch(html, /art\/(?:factory|wiz\/)[^"]*\.(?:png|jpe?g)/i, 'catches: PNG or JPG hero/wiz asset leaked');
 });
+
+test('catches: invented commands in factory stories', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const runs = [...html.matchAll(/class="wiz-example-tag">example run<\/span><code>([^<]+)<\/code>/g)];
+  assert.equal(runs.length, 6);
+  for (const [, command] of runs) {
+    assert.match(command, /^openwiz (?:help --agent|fleet 412|models --json|receipt 412|usage --json|fleets --json)$/);
+  }
+});
