@@ -25,11 +25,11 @@ async function withHome(world, fn, { reducedMotion = false, size = null } = {}) 
 
 test('factory has six focusable Wiz buttons with matching hover/tap/focus, Guard copy, no terminal and no parallax — catches: missing Wiz buttons, floating terminal, or factory parallax', async () => {
   const world = new World();
-  world.github['GET /repos/openwizdev/openwiz'] = () => ({ status: 200, json: { stargazers_count: 123 } });
+  world.github['GET /repos/openwizdev/OpenWiz'] = () => ({ status: 200, json: { stargazers_count: 123 } });
   await withHome(world, async page => {
     const state = await page.run(`(() => {
-      const buttons = [...document.querySelectorAll('.factory-stage button.wiz-station[type="button"]')];
-      const stage = document.querySelector('.factory-stage');
+      const buttons = [...document.querySelectorAll('.product-stage[data-factory] button.wiz-station[type="button"]')];
+      const stage = document.querySelector('.product-stage[data-factory]');
       const plate = document.querySelector('img.factory-plate');
       return {
         count: buttons.length,
@@ -73,7 +73,7 @@ test('factory has six focusable Wiz buttons with matching hover/tap/focus, Guard
     assert.ok(kernel.bubbleText.includes('openwiz receipt 412'), 'catches: example run missing real openwiz receipt 412 syntax');
 
     const afterMove = await page.run(`(() => {
-      const stage = document.querySelector('.factory-stage');
+      const stage = document.querySelector('.product-stage[data-factory]');
       const plate = document.querySelector('img.factory-plate');
       stage.dispatchEvent(new PointerEvent('pointermove', { clientX: 250, clientY: 180, pointerType: 'mouse', bubbles: true }));
       return { stage: getComputedStyle(stage).transform, plate: getComputedStyle(plate).transform };
@@ -152,7 +152,7 @@ test('reduced motion stops all animations while keeping Wiz selection working �
 
 test('blocked GitHub API hides stars and failing registry hides teaser count while keeping verified rows — catches: 0 stars or broken teaser on fetch failure', async () => {
   const world = new World();
-  world.github['GET /repos/openwizdev/openwiz'] = () => ({ abort: true });
+  world.github['GET /repos/openwizdev/OpenWiz'] = () => ({ abort: true });
   world.site['/market/registry.json'] = () => ({ status: 500, json: { error: 'unavailable' } });
   await withHome(world, async page => {
     await page.run('new Promise(resolve => setTimeout(resolve, 400))');

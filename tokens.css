@@ -34,6 +34,16 @@
   --ow-color-on-attention: #141414;
   --ow-color-brand: #552583;
   --ow-color-focus-ring: var(--ow-color-live);
+  --ow-clay-ground: #181411;
+  --ow-clay-surface: #231d18;
+  --ow-clay-card: #2a221c;
+  --ow-clay-edge: #5c4b3d;
+  --ow-clay-warm: #edcdab;
+  --ow-clay-ember: #f2a663;
+  --ow-clay-coral: #ff8f80;
+  --ow-clay-jade: #83d7bd;
+  --ow-clay-plum: #d9afe8;
+  --ow-clay-sky: #8ebef2;
   --ow-hairline-pattern: repeating-linear-gradient(90deg, var(--ow-color-hairline) 0 1px, transparent 1px 3px);
 
   --ow-font-sans: Geist, ui-sans-serif, system-ui, -apple-system, sans-serif;

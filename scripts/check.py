@@ -1382,7 +1382,7 @@ def check_homepage_guards(root, landing, page, site_js, names):
         'homepage star count must ship hidden and empty via data-stars, never hard-coded'
     assert 'async function showStars(' in site_js and 'showStars()' in site_js, 'site.js must keep the live showStars() hook'
     assert 'product-window' not in landing, 'homepage must not render a floating terminal over the Wizzes'
-    factory = re.search(r'<div class="product-stage factory-stage">[\s\S]*?(?=\n    <figure class="launch">)', landing)
+    factory = re.search(r'<div class="product-stage" data-factory="clay">[\s\S]*?(?=\n    <figure class="launch">)', landing)
     assert factory, 'homepage missing carved-clay factory stage'
     factory_page = Page(factory[0])
     wiz_buttons = [b for b in factory_page.buttons if 'wiz-station' in (b.get('class') or '').split() and b.get('type') == 'button']
