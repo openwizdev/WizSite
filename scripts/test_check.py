@@ -753,15 +753,22 @@ echo <name>
                 check_privacy('docs/evidence/speed/x/home.png', marked)
 
     def test_right_sized_images(self):
-        phone = '<link rel="preload" as="image" type="image/avif" media="(max-width: 480px)"'
+        hero_preload = '<link rel="preload" as="image" href="art/factory-hero.webp" type="image/webp" fetchpriority="high">'
         cases = (
-            ('index.html', phone, '<link rel="preload" as="image" type="image/avif" media="(max-width: 480px)" data-x', None),
-            ('index.html', 'class="landscape"', 'class="landscape" loading="lazy"', 'never lazy'),
+            ('index.html', hero_preload, '', 'preload'),
+            ('index.html', 'class="factory-plate"', 'class="factory-plate" loading="lazy"', 'never lazy'),
+            ('index.html', 'width="1344" height="756" fetchpriority="high"', 'width="1344" height="756"', 'fetchpriority'),
+            ('index.html', 'width="1344" height="756"', 'width="1200" height="756"', '1344x756'),
+            ('index.html', 'src="art/factory-hero.webp"', 'src="/art/factory-hero.webp"', 'relative art/factory-hero.webp'),
             ('index.html', 'class="moment-art" src="/art/moments-sea.webp" alt="" width="1600" height="705" loading="lazy"',
              'class="moment-art" src="/art/moments-sea.webp" alt="" width="1600" height="705"', 'loading="lazy" decoding="async"'),
             ('index.html', 'srcset="/art/moments-sea-1600.avif"', 'srcset="/art/moments-sea-9.avif"', 'missing local target'),
             ('drivers/index.html', '<source type="image/avif" srcset="/art/drivers-d-sea-1536.avif">', '', 'unused art variants'),
-            ('index.html', 'imagesizes="470px"', 'imagesizes="400px"', 'preload the painting'),
+            ('index.html', '<span data-stars hidden></span>', '<span data-stars>42</span>', 'never hard-coded'),
+            ('index.html', '<p class="teaser-count" data-market-count hidden>', '<p class="teaser-count" data-market-count>1030 listings', 'hard-coded listing count'),
+            ('index.html', 'Uses your existing logins', 'Zero-login agent factory', 'banned homepage claim'),
+            ('index.html', 'verifiable run receipts', 'signed run receipts', 'banned homepage claim'),
+            ('index.html', 'verifiable run receipts', 'saves money vs Claude, 50% cheaper ($0)', 'banned homepage claim'),
         )
         for page, old, new, error in cases:
             with self.subTest(page=page, new=new), tempfile.TemporaryDirectory() as temp:
@@ -769,22 +776,18 @@ echo <name>
                 shutil.copytree(ROOT / 'dist', root)
                 path = root / page
                 text = path.read_text()
-                self.assertIn(old, text)
-                if page == 'index.html' and old == phone:
-                    head, rest = text.split('</head>', 1)
-                    text = head.replace(old, '<!--', 1).replace('fetchpriority="high">', 'fetchpriority="high">-->', 1) + '</head>' + rest
-                    path.write_text(text)
-                    error = 'preload'
-                else:
-                    path.write_text(text.replace(old, new, 1))
-                with self.assertRaisesRegex(AssertionError, error or '.'):
+                self.assertIn(old, text, 'catches: homepage hero and honesty guards lose their target in dist/index.html')
+                path.write_text(text.replace(old, new, 1))
+                with self.assertRaisesRegex(AssertionError, error):
                     check_site(root)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / 'dist'
             shutil.copytree(ROOT / 'dist', root)
-            edit_built(root, 'site.css', lambda css: css.replace('.hero-fleet span { display: block;', '.hero-fleet span { background-image: url(/art/fleet-frames.webp); display: block;', 1))
+            edit_built(root, 'site.css', lambda css: css + '\n.eager-sheet { background-image: url(/art/hero-cave-frames.webp); }\n')
             with self.assertRaisesRegex(AssertionError, 'sprite sheet'):
                 check_site(root)
+        with mock.patch('check.HOME_HERO_MAX', 90_000), self.assertRaisesRegex(AssertionError, 'LCP budget'):
+            check_site(ROOT / 'dist')
 
     def test_image_preloads_match_active_sources(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -850,10 +853,10 @@ echo <name>
                 (headline, headline + '<p>play<b>bo</b>ok</p>', 'banned word'),
                 (headline, headline + '<p>Building in p&#117;blic</p>', 'cut copy'),
                 (headline, headline + '<p>Building <em>in</em> public</p>', 'cut copy'),
-                ('src="/art/hero-cave.webp" width="192" height="192" alt=""',
-                 'src="/art/hero-cave.webp" width="192" height="192" alt="Pl&#97;ybook"', 'banned word'),
-                ('src="/art/hero-cave.webp" width="192" height="192" alt=""',
-                 'src="/art/hero-cave.webp" width="192" height="192" alt="Illustration, not l&#105;ve data"', 'cut copy'),
+                ('src="art/wiz/wiz-crimson-cut.webp" width="448" height="378" loading="lazy" decoding="async" alt=""',
+                 'src="art/wiz/wiz-crimson-cut.webp" width="448" height="378" loading="lazy" decoding="async" alt="Pl&#97;ybook"', 'banned word'),
+                ('src="art/wiz/wiz-crimson-cut.webp" width="448" height="378" loading="lazy" decoding="async" alt=""',
+                 'src="art/wiz/wiz-crimson-cut.webp" width="448" height="378" loading="lazy" decoding="async" alt="Illustration, not l&#105;ve data"', 'cut copy'),
                 (headline, '<h1>Bring your own anything.</h1>', 'headline changed'),
                 ('<p class="sub">You make the decisions.<br>The agents run the factory.</p>',
                  '<p class="sub">You decide.<br>Agents build.</p>', 'subline changed'),
@@ -889,7 +892,7 @@ echo <name>
                 (lambda t: t.replace('</span></p>\n              <p class="reply">One list for now.</p>', '</span></p>\n              <p class="reply">Several lists.</p>'), 'expanded grill must show each question with its answer: Where'),
                 (lambda t: t.replace('<p class="ask">Where should tasks live?</p><p class="reply">One list for now.</p>', '<p class="ask">Where should tasks live?</p>'), 'grill bubbles must show each question with its answer: Where'),
                 (lambda t: t.replace('</main>', '<p>Add a dark mode toggle</p></main>'), 'old example'),
-                (lambda t: t.replace('Oil painting of Wiz scholars studying a to-do list', ''), 'painting without a description')):
+                (lambda t: t.replace('Carved-clay Wiz factory with six specialist Wizzes working along glowing conveyor belts', ''), 'painting without a description')):
             with self.subTest(error=error), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)

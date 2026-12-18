@@ -35,6 +35,7 @@ MARKET_SPRITES = {
 ART_HASHES = {
     **MARKET_SPRITES,
     'art/era-2-grill.webp': 'efaf213c3f389c8feb2f9d0436e94b1f9241d0ecf3cc3e793385d34f11cd11dd',
+    'art/factory-hero.webp': '2e6b9fc22b772589a9865afab9cfd0149fc16bbe7092b9a8de8a94b235f76383',
     'art/family-01.webp': '14532efb522eb7129ced9e1093f4b0321b1f00459301f059f2d9b5a8c2a7161f',
     'art/family-02.webp': '0c64fa6a32853b694b7c2b09c2f8a2d296ca878c464b57ba9d0aae101aed81d2',
     'art/family-03.webp': 'f7aa428b6d3961c0e6530898cb1bfaf1c74c81d6f4b3f23a1eb888dca5c1b40c',
@@ -86,9 +87,24 @@ ART_HASHES = {
     'art/launch-video.vtt': '591e52c30fb91d0afba1da4228e0240d08929c01e8291fe494102a1d76bfb4e4',
 }
 ART = set(ART_HASHES)
+RETIRED_HERO_VARIANTS = 'art/era-2-grill-'
 VARIANT = re.compile(r'(art/.+?)-(?:sq-)?\d+\.(?:avif|webp)')
-VARIANTS = {name: f'{m[1]}.webp' for name in ART if (m := VARIANT.fullmatch(name)) and f'{m[1]}.webp' in ART}
-LANDING_EAGER = ('landscape', 'hero-wiz')
+VARIANTS = {name: f'{m[1]}.webp' for name in ART
+            if not name.startswith(RETIRED_HERO_VARIANTS) and (m := VARIANT.fullmatch(name)) and f'{m[1]}.webp' in ART}
+LANDING_EAGER = ('factory-plate',)
+HOME_HERO_PLATE = 'art/factory-hero.webp'
+HOME_HERO_DIMS = ('1344', '756')
+HOME_HERO_MAX = 120_000
+HOME_ART_BUDGET = 900_000
+HOME_JS_GZIP_BUDGET = 15_360
+HOME_BANNED_CLAIMS = re.compile(r'zero[- ]login|\bno login\b|saves money|\bvs\.?\s*claude\b|\$|%\s*cheaper', re.I)
+HOME_BANNED_SIGNED = re.compile(r'\bsigned\b', re.I)
+HOME_REQUIRED_COPY = (
+    'Uses your existing logins',
+    'verifiable run receipts',
+    'Tracks usage, holds locks, and uses your existing local logins',
+    'Claude Code · Codex · Cursor · or another coding agent',
+)
 ICON_HASHES = {
     'favicon.ico': '7b1652147d449f4003ce051d157fc9db68ae69d596b3b38f426be71efcca04b4',
     'apple-touch-icon.png': '86ba37a310f7640af172e1b64b5ac71c1f427f8a941f7c020c5040c19e4cc208',
@@ -1331,31 +1347,76 @@ def check_page_delivery(root, name, *, indexable, page=None, report=False):
 def check_images(root, landing, page, site_css, htmls):
     for name, base in VARIANTS.items():
         assert (root / name).stat().st_size < (root / base).stat().st_size, f'{name} is not smaller than {base}'
-    assert all(name in VARIANTS for name in ART if name.endswith('.avif')), 'an AVIF without its pinned WebP original'
+    assert all(name in VARIANTS or name.startswith(RETIRED_HERO_VARIANTS) for name in ART if name.endswith('.avif')), \
+        'an AVIF without its pinned WebP original'
     offered = {url.removeprefix('/') for html in htmls for value in re.findall(r'\b(?:image)?srcset="([^"]*)"', html) for url in srcset_urls(value)}
     assert not set(VARIANTS) - offered, f'unused art variants: {sorted(set(VARIANTS) - offered)}'
-    hero = [i for i in page.images if i.get('class') == 'landscape']
-    assert len(hero) == 1 and hero[0].get('fetchpriority') == 'high' and 'loading' not in hero[0] \
-        and hero[0].get('width') and hero[0].get('height') and hero[0].get('srcset') and hero[0].get('sizes'), \
-        'the landing painting needs width, height, srcset, sizes and fetchpriority="high", and is never lazy'
-    picture = re.search(r'<picture>((?:(?!</picture>).)*?class="landscape".*?)</picture>', landing, re.S)
-    sources = Page(picture[1]).sources if picture else []
-    avif = [source for source in sources if source.get('type') == 'image/avif']
-    assert avif and all(source.get('srcset') and source.get('sizes') for source in sources), \
-        'the landing painting is a <picture> offering AVIF, each source with srcset and sizes'
+    hero = [i for i in page.images if i.get('class') == 'factory-plate']
+    assert len(hero) == 1 and hero[0].get('src') == HOME_HERO_PLATE \
+        and (hero[0].get('width'), hero[0].get('height')) == HOME_HERO_DIMS \
+        and hero[0].get('fetchpriority') == 'high' and 'loading' not in hero[0], \
+        'the landing hero plate needs relative art/factory-hero.webp, 1344x756 dimensions, fetchpriority="high", and is never lazy'
+    hero_bytes = (root / HOME_HERO_PLATE).stat().st_size
+    assert hero_bytes <= HOME_HERO_MAX, f'{HOME_HERO_PLATE} is {hero_bytes} bytes, over its {HOME_HERO_MAX} byte LCP budget'
     head = Page(landing.split('</head>', 1)[0])
-    preloads = {(p.get('media'), p.get('imagesrcset'), p.get('imagesizes')) for p in head.image_preloads
-                if p.get('fetchpriority') == 'high' and p.get('type') == 'image/avif'}
-    for source in avif:
-        assert any(srcset == source['srcset'] and sizes == source['sizes'] and (media is None or media == source.get('media') or not source.get('media'))
-                   for media, srcset, sizes in preloads), f'<head> must preload the painting\'s AVIF set: {source["srcset"]}'
-    assert len(head.image_preloads) == len(page.image_preloads) == len(preloads) == len(avif), 'one image preload per AVIF set, in <head>'
+    preloads = [p for p in head.image_preloads
+                if p.get('href') == HOME_HERO_PLATE and p.get('type') == 'image/webp' and p.get('fetchpriority') == 'high']
+    assert len(head.image_preloads) == len(page.image_preloads) == len(preloads) == 1, \
+        'the landing <head> must preload art/factory-hero.webp once as image/webp with fetchpriority="high"'
     for attrs in page.images:
         if attrs.get('class') not in LANDING_EAGER:
             assert attrs.get('loading') == 'lazy' and attrs.get('decoding') == 'async', \
                 f'a landing image below the first phone viewport must be loading="lazy" decoding="async": {attrs.get("src")}'
+    home_art = {ref.lstrip('/') for ref in page.refs if ref.lstrip('/').startswith('art/') and ref.lstrip('/').endswith(('.webp', '.avif'))}
+    home_art_bytes = sum((root / name).stat().st_size for name in home_art if (root / name).is_file())
+    assert home_art_bytes <= HOME_ART_BUDGET, f'homepage art is {home_art_bytes} bytes, over its {HOME_ART_BUDGET} byte budget'
     for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', site_css):
         assert '-frames.webp' not in body or '.is-playing' in selector, f'a sprite sheet that loads before its demo plays: {selector.strip()}'
+
+
+def check_homepage_guards(root, landing, page, site_js, names):
+    js_gzip = len(gzip.compress((root / names['site.js']).read_bytes(), mtime=0))
+    assert js_gzip <= HOME_JS_GZIP_BUDGET, f'site.js is {js_gzip} bytes gzipped, over its {HOME_JS_GZIP_BUDGET} byte budget'
+    stars = re.findall(r'<span([^>]*\bdata-stars\b[^>]*)>([\s\S]*?)</span>', landing)
+    assert stars and all(re.search(r'\bhidden\b', attrs) and not inner.strip() for attrs, inner in stars), \
+        'homepage star count must ship hidden and empty via data-stars, never hard-coded'
+    assert 'async function showStars(' in site_js and 'showStars()' in site_js, 'site.js must keep the live showStars() hook'
+    assert 'product-window' not in landing, 'homepage must not render a floating terminal over the Wizzes'
+    factory = re.search(r'<div class="product-stage factory-stage">[\s\S]*?(?=\n    <figure class="launch">)', landing)
+    assert factory, 'homepage missing carved-clay factory stage'
+    factory_page = Page(factory[0])
+    wiz_buttons = [b for b in factory_page.buttons if 'wiz-station' in (b.get('class') or '').split() and b.get('type') == 'button']
+    assert len(wiz_buttons) >= 6, f'factory needs six focusable Wiz buttons, found {len(wiz_buttons)}'
+    assert 'example run' in Text(factory[0]).spaced().lower(), 'factory story bubbles must label example runs'
+    for img in factory_page.images:
+        src = img.get('src') or ''
+        assert src.startswith('art/') and src.endswith('.webp') and '-frames.webp' not in src, \
+            f'factory image must use a relative WebP asset path: {src}'
+    teaser = re.search(r'<section class="market-teaser\b[\s\S]*?</section>', landing)
+    assert teaser, 'homepage missing market teaser section'
+    teaser_counts = re.findall(r'<p([^>]*\bdata-market-count\b[^>]*)>([\s\S]*?)</p>', teaser[0])
+    assert len(teaser_counts) == 1 and re.search(r'\bhidden\b', teaser_counts[0][0]) and not re.search(r'\d', teaser_counts[0][1]), \
+        'market teaser count must ship hidden with no hard-coded listing count'
+    teaser_text = Text(teaser[0]).spaced()
+    assert not re.search(r'\b\d+\s+(?:listings|items|drivers|skills|tools)\b', teaser_text, re.I), \
+        'market teaser must not hard-code a listing count'
+    teaser_page = Page(teaser[0])
+    assert teaser_page.images and all((i.get('src') or '').startswith('art/wiz/') and (i.get('src') or '').endswith('.webp') for i in teaser_page.images), \
+        'market teaser must reuse relative art/wiz/ WebP sprites'
+    own_html = landing.replace(FAQ, ' ', 1)
+    own_html = re.sub(r'<section class="agent-row\b[\s\S]*?</section>', ' ', own_html, count=1)
+    own_reader = Text(own_html)
+    own_flat = re.sub(r'\s+', ' ', own_reader.spaced())
+    for reading in [own_reader.joined(), own_reader.spaced()] + own_reader.shown:
+        norm = re.sub(r'\s+', ' ', reading)
+        hit = HOME_BANNED_CLAIMS.search(norm)
+        assert not hit, f'banned homepage claim: {hit[0]!r}'
+    no_note_reader = Text(own_html.replace(INSTALL_NOTE_HTML, ' ', 1))
+    for reading in [no_note_reader.joined(), no_note_reader.spaced()] + no_note_reader.shown:
+        hit = HOME_BANNED_SIGNED.search(re.sub(r'\s+', ' ', reading))
+        assert not hit, f'banned homepage claim: {hit[0]!r}'
+    for required in HOME_REQUIRED_COPY:
+        assert required.lower() in own_flat.lower(), f'missing required honest homepage copy: {required}'
 
 
 def check_motion(css):
@@ -2314,8 +2375,9 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
     for reading in [Text(landing).spaced()] + Text(landing).shown:
         assert not any(old in reading.lower() for old in OLD_EXAMPLE), 'the old example idea is back on the landing'
     check_images(root, landing, pages[root / 'index.html'], (root / names['site.css']).read_text(), [(root / name).read_text() for name in PAGES])
+    check_homepage_guards(root, landing, pages[root / 'index.html'], site_js, names)
     for attrs in pages[root / 'index.html'].images:
-        if attrs.get('src') == '/art/era-2-grill.webp':
+        if attrs.get('src') == HOME_HERO_PLATE:
             assert (attrs.get('alt') or '').strip(), f'painting without a description: {attrs.get("src")}'
     for style_name in ('site.css', *PAGE_STYLES.values()):
         check_motion((root / names[style_name]).read_text())
@@ -2354,7 +2416,7 @@ def check_site(root, registry=ROOT / 'market/registry.json', now=None, *, report
         for img in page.images:
             src = img.get('src', '')
             assert all(re.fullmatch(r'[1-9]\d*', img.get(dim) or '') for dim in ('width', 'height')), f'image needs dimensions: {src}'
-            if img.get('class') not in ('landscape', 'hero-wiz', 'voyage-sea', 'voyage-ship'):
+            if img.get('class') not in (*LANDING_EAGER, 'voyage-sea', 'voyage-ship'):
                 assert img.get('loading') == 'lazy', f'image needs lazy loading: {src}'
     main = re.search(r'<main\b[^>]*>[\s\S]*?</main>', changelog)
     assert main and sha256(main[0].encode()).hexdigest() == CHANGELOG_MAIN, 'changelog content changed; review explicitly before updating its snapshot'
