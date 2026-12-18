@@ -1013,6 +1013,7 @@ async function main() {
     });
 
     const ago = (text, now = Date.now()) => {
+      assert(Number.isFinite(now), `invalid AP7 fixture clock: ${now}`);
       const at = n => new Date(now - Number(n) * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
       return JSON.parse(text.replace(/"LIVE-(\d+)"/g, (_, n) => JSON.stringify(at(n))).replace(/time: LIVE-(\d+)/g, (_, n) => `time: ${at(n)}`));
     };
@@ -1056,8 +1057,8 @@ async function main() {
 
     await check('AP7 Agents: working now and the last day, each with kind, model, last step, ticket, time and its pull request', async () => {
       for (const item of [
-        { name: 'same-day', iso: '2026-12-18T12:05:00Z', shots: true },
-        { name: 'cross-midnight', iso: '2026-12-18T00:01:00Z', shots: false },
+        { name: 'same-day', iso: '2026-12-18T12:05:00Z', builder: 'Working · 12:02 (3 min ago)', reviewer: 'Working · 11:55 (10 min ago)', shots: true },
+        { name: 'cross-midnight', iso: '2026-12-18T00:01:00Z', builder: 'Working · Dec 17 23:58 (3 min ago)', reviewer: 'Working · Dec 17 23:51 (10 min ago)', shots: false },
       ]) {
         const world = ap7World({ now: Date.parse(item.iso) });
         const page = await ap7OpenAt(world, '#/agents', item.iso);
@@ -1071,10 +1072,12 @@ async function main() {
             [7501, 'stopped'], [7102, 'done'], [7301, 'done']]), `${item.name} the last day: ${JSON.stringify(ids('In the last day'))}`);
           const text = Object.fromEntries(rows.map(r => [r[1], r[3]]));
           assert(/Builder · Synthetic Harness, Synthetic Model/.test(text[7001]) && /#70 Synthetic agents page/.test(text[7001])
-            && /opened the pull request; CI is running/.test(text[7001]) && /Working · \d\d:\d\d \(3 min ago\)/.test(text[7001]),
+            && /opened the pull request; CI is running/.test(text[7001])
+            && text[7001].includes(`${item.builder} · Pull request #12: open, waiting for review, checks running`),
             `${item.name} the builder's row: ${text[7001]}`);
-          assert(/Pull request #12: open, waiting for review, checks running/.test(text[7001]), `${item.name} #12 from GitHub: ${text[7001]}`);
-          assert(/Reviewer ·/.test(text[7101]) && /Pull request #13: open, approved, checks pass/.test(text[7101]), `${item.name} the reviewer's row: ${text[7101]}`);
+          assert(/Reviewer ·/.test(text[7101])
+            && text[7101].includes(`${item.reviewer} · Pull request #13: open, approved, checks pass`),
+            `${item.name} the reviewer's row: ${text[7101]}`);
           assert(/Pull request #11: merged/.test(text[7301]) && /Stopped: lost claim/.test(text[7501]) && /Fleet ·/.test(text[7501]), `${item.name} merged or stopped rows`);
           assert(/Lapsed/.test(text[7401]) && /Asking you/.test(text[7201]) && /Not holding the claim/.test(text[7005]), `${item.name} lapsed, asking or second rows`);
           assert(!rows.some(r => [7701, 7801].includes(r[1])), `${item.name} a note older than a day, or a visitor's, is shown`);
