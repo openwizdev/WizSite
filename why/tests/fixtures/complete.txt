@@ -1,0 +1,6 @@
+OpenWiz proof v1 (redacted)
+fleet merges: 4
+read: complete
+strength: started
+days from install to first merge: 2
+days from first start to first merge: 0

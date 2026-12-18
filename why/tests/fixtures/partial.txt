@@ -1,0 +1,6 @@
+OpenWiz proof v1 (redacted)
+fleet merges: at least 5 (a later page could not be read; the --limit was reached)
+read: incomplete
+strength: at least strong
+days from install to first merge: unknown
+days from first start to first merge: unknown
