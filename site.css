@@ -451,6 +451,7 @@ body.landing > main { flex: 1 0 auto; }
   .hero-copy h1 { font-size: clamp(44px, 13vw, 52px); }
   .ember-ticket { overflow-wrap: anywhere; }
 }
+@media (max-width: 900px) { .landing-nav nav { gap: 6px; } }
 @media (max-width: 760px) {
   .landing-nav .landing-brand { gap: 0; font-size: 0; }
   .landing-nav .github-star span { display: none; }
@@ -458,12 +459,12 @@ body.landing > main { flex: 1 0 auto; }
   .nav-team-short { display: inline; }
 }
 @media (max-width: 520px) {
-  .landing-nav nav { gap: 6px; font-size: 13px; }
-  .landing-nav .sign-in, .landing-nav .nav-team, .landing-nav .github-star { padding-inline: 8px; }
+  .landing-nav nav { font-size: 13px; }
+  .landing-nav :is(.sign-in,.nav-team,.github-star) { padding-inline: 8px; }
 }
 @media (max-width: 360px) {
   .landing-nav nav { gap: 4px; font-size: 12px; }
-  .landing-nav .sign-in, .landing-nav .nav-team, .landing-nav .github-star { padding-inline: 4px; }
+  .landing-nav :is(.sign-in,.nav-team,.github-star) { padding-inline: 4px; }
 }
 
 .drivers-page { --gold: #f2c27b; --night: #0f0d0b; --sand: #e9c99a; }
