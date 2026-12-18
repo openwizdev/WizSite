@@ -1,95 +1,91 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><template data-slot="page-metadata"></template><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta property="og:image" content="https://openwiz.dev/brand/og.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="OpenWiz"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://openwiz.dev/brand/og.png?v=2"><link rel="preload" href="/fonts/Geist-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/GeistMono-var.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/book/book.css"><script src="/site.js" data-gsap="/vendor/gsap-3.15.1.min.js" defer></script><script src="/book/book.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><template data-slot="page-metadata"></template><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta property="og:image" content="https://openwiz.dev/brand/og.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="OpenWiz"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://openwiz.dev/brand/og.png?v=2"><link rel="preload" href="/fonts/Geist-var.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/GeistMono-var.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/book/book.css"><script src="/site.js" data-gsap="/vendor/gsap-3.15.1.min.js" defer></script><script src="/book/book.js" type="module"></script></head>
 <body class="landing book-page"><a class="skip" href="#main">Skip to content</a>
 <template data-slot="top-bar"></template>
 <main id="main" class="wrap book">
   <div class="book-shell">
     <div class="book-head">
       <p class="book-kicker">Book a setup call</p>
-      <h1>Four quick questions before we pick a time.</h1>
-      <p class="book-lead">So Jake can tailor the live setup to your stack before you hop on the call. Takes about 30 seconds.</p>
+      <h1>Plan your setup call</h1>
+      <p class="book-lead">Tell Jake what you use and what you want to ship so he can tailor the call. Your answers stay here until you continue to Cal.com.</p>
     </div>
 
-    <form class="book-card" id="book-form" action="https://cal.com/openwiz-jake/setup" method="get" data-cal="https://cal.com/openwiz-jake/setup" novalidate>
+    <template id="book-intake">
+    <form class="book-card" id="book-form" autocomplete="off" data-cal="https://cal.com/openwiz-jake/setup" novalidate>
       <div class="book-progress" aria-hidden="true">
         <span class="book-step-label" data-step-label>Step 1 of 4</span>
         <div class="book-bar"><i data-step-bar></i></div>
       </div>
 
-      <section class="book-step is-active" data-step="1" aria-labelledby="q1-title">
-        <h2 id="q1-title">Which camp fits you best?</h2>
+      <section class="book-step" data-step="1" aria-labelledby="q1-title">
+        <h2 id="q1-title">Who is this for?</h2>
         <div class="book-field">
           <label for="book-name">Your name or company <small>(optional)</small></label>
           <input id="book-name" name="name" type="text" autocomplete="name" placeholder="Alex at Acme" maxlength="120">
         </div>
-        <div class="book-choices" role="radiogroup" aria-label="Your camp">
+        <div class="book-choices" role="radiogroup" aria-labelledby="q1-title">
           <label class="book-choice">
-            <input type="radio" name="camp" value="Engineering team / builder shipping PRs faster">
-            <span class="book-choice-title">Engineering team or builder shipping PRs faster</span>
-            <span class="book-choice-sub">Bring your own Claude Code or Codex plans, cross-model reviews, and local or cloud runners.</span>
+            <input type="radio" name="who" value="Just me (solo builder)" required>
+            <span class="book-choice-title">Just me (solo builder)</span>
           </label>
           <label class="book-choice">
-            <input type="radio" name="camp" value="Founder / operator wanting work shipped via Slack or Discord">
-            <span class="book-choice-title">Founder or operator — just get real work shipped</span>
-            <span class="book-choice-sub">Run workflows from Slack or Discord and focus on outcomes, without git jargon.</span>
+            <input type="radio" name="who" value="My team (2–20+)" required>
+            <span class="book-choice-title">My team (2–20+)</span>
           </label>
           <label class="book-choice">
-            <input type="radio" name="camp" value="Solo builder / free 15-min install help">
-            <span class="book-choice-title">Solo builder or stuck on setup</span>
-            <span class="book-choice-sub">Quick 15-minute walkthrough to install OpenWiz and run your first fleet.</span>
+            <input type="radio" name="who" value="An agency or studio (client work)" required>
+            <span class="book-choice-title">An agency or studio (client work)</span>
+          </label>
+          <label class="book-choice">
+            <input type="radio" name="who" value="My business: I want the outcome, not the code" required>
+            <span class="book-choice-title">My business: I want the outcome, not the code</span>
           </label>
         </div>
       </section>
 
       <section class="book-step" data-step="2" aria-labelledby="q2-title">
-        <h2 id="q2-title">Who are you setting this up for?</h2>
-        <p class="book-hint">Helps us match the right call length and setup path.</p>
-        <div class="book-choices" role="radiogroup" aria-label="Team size">
+        <h2 id="q2-title">Monthly budget for AI tools and setup help?</h2>
+        <div class="book-choices" role="radiogroup" aria-labelledby="q2-title">
           <label class="book-choice">
-            <input type="radio" name="team" value="Funded or revenue engineering team (2-20+)">
-            <span class="book-choice-title">Funded or revenue team (2–20+)</span>
-            <span class="book-choice-sub">30-minute hands-on team pilot on your real repository.</span>
+            <input type="radio" name="budget" value="Free and open source only" required>
+            <span class="book-choice-title">Free and open source only</span>
           </label>
           <label class="book-choice">
-            <input type="radio" name="team" value="Dev agency, studio, or consultancy">
-            <span class="book-choice-title">Dev agency, studio, or consultancy</span>
-            <span class="book-choice-sub">Repeatable multi-repo agent fleets across client projects.</span>
+            <input type="radio" name="budget" value="Under $100" required>
+            <span class="book-choice-title">Under $100</span>
           </label>
           <label class="book-choice">
-            <input type="radio" name="team" value="Small business / operator">
-            <span class="book-choice-title">Small business or operator</span>
-            <span class="book-choice-sub">Done-with-you workflow automation wired into your tools.</span>
+            <input type="radio" name="budget" value="$100–$1,000" required>
+            <span class="book-choice-title">$100–$1,000</span>
           </label>
           <label class="book-choice">
-            <input type="radio" name="team" value="Solo builder / bootstrapped">
-            <span class="book-choice-title">Solo builder or bootstrapped</span>
-            <span class="book-choice-sub">Free open-source setup and first-fleet walkthrough.</span>
+            <input type="radio" name="budget" value="$1,000+ or a paid pilot" required>
+            <span class="book-choice-title">$1,000+ or a paid pilot</span>
           </label>
         </div>
       </section>
 
       <section class="book-step" data-step="3" aria-labelledby="q3-title">
-        <h2 id="q3-title">What tools or machines do you already use?</h2>
-        <p class="book-hint">Pick any that apply — OpenWiz plugs into what you already pay for.</p>
+        <h2 id="q3-title">What do you already use?</h2>
+        <p class="book-hint">Optional. Pick as many as you like.</p>
         <div class="book-chips" role="group" aria-label="Existing AI subscriptions and machines">
-          <label class="book-chip"><input type="checkbox" name="stack" value="Claude Code"><span>Claude Code</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Codex"><span>Codex</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Gemini"><span>Gemini</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Cursor"><span>Cursor</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Mac / Mac mini"><span>Mac / Mac mini</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Linux / VPS"><span>Linux / VPS</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Cloud sandboxes"><span>Cloud sandboxes</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Slack / Discord"><span>Slack / Discord</span></label>
-          <label class="book-chip"><input type="checkbox" name="stack" value="Not sure yet"><span>Not sure yet</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Claude Code"><span>Claude Code</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Codex"><span>Codex</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Gemini"><span>Gemini</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Cursor"><span>Cursor</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Mac / Mac mini"><span>Mac / Mac mini</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Linux / VPS"><span>Linux / VPS</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Cloud sandboxes"><span>Cloud sandboxes</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Slack / Discord"><span>Slack / Discord</span></label>
+          <label class="book-chip"><input type="checkbox" name="uses" value="Not sure yet"><span>Not sure yet</span></label>
         </div>
       </section>
 
       <section class="book-step" data-step="4" aria-labelledby="q4-title">
-        <h2 id="q4-title">What's the #1 thing you want shipped in the next 30 days?</h2>
-        <p class="book-hint">One sentence is plenty — we'll pre-fill this into your calendar booking so we can jump right in.</p>
+        <h2 id="q4-title">The one thing you want shipped in 30 days.</h2>
         <div class="book-field">
-          <label for="book-goal" class="sr-only">30-day shipping goal</label>
-          <input id="book-goal" name="goal" type="text" maxlength="320" placeholder="e.g. Run parallel PR builders with cross-model review on our main repo, or wire a Slack bot for daily ops">
+          <label for="book-goal">Your goal (required, up to 320 characters)</label>
+          <textarea id="book-goal" name="goal" rows="4" required maxlength="320" placeholder="Launch a client portal with secure sign-in"></textarea>
         </div>
       </section>
 
@@ -101,8 +97,9 @@
         <button type="submit" class="book-btn book-submit" data-submit hidden>Pick a time on Cal.com</button>
       </div>
     </form>
+    </template>
 
-    <p class="book-direct">Prefer to jump straight to times? <a href="https://cal.com/openwiz-jake/setup" rel="noreferrer" data-count="book-call">Open Jake's calendar directly</a>.</p>
+    <p class="book-direct">Ready to pick a time without answering questions? <a href="https://cal.com/openwiz-jake/setup" rel="noreferrer" data-count="book-call">Open Jake's calendar directly</a>.</p>
   </div>
 </main>
 <template data-slot="footer"></template>
