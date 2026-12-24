@@ -106,6 +106,7 @@ test('catches: showing numbers on a missing read or retaining them after a faile
 test('catches: unpublished results or empty viewer blocks leaking into Markdown', () => {
   const mirror = toMarkdown(read('index.html'), 'https://openwiz.dev/why/');
   assert.match(mirror, /Numbers appear here only with their receipts/);
+  assert.doesNotMatch(mirror, /is being measured/);
   assert.doesNotMatch(mirror, /Timed comparison|View results|```/);
 });
 
