@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { clickLinkAttribute } from './count-links.mjs';
+import { fill } from './release.mjs';
 
 export const KINDS = {
   host: { title: 'Hosts', sub: 'Where your agents run. Each host has its own driver.' },
@@ -37,7 +38,7 @@ export function logoAlt(entry) {
 }
 
 export async function readDrivers(root = new URL('../', import.meta.url)) {
-  return JSON.parse(await readFile(new URL('drivers/drivers.json', root), 'utf8'));
+  return JSON.parse(fill(await readFile(new URL('drivers/drivers.json', root), 'utf8')));
 }
 
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { answerPath, readAnswers } from './answers.mjs';
+import { readVersions } from './release.mjs';
 
 export const site = 'https://openwiz.dev/';
 export const sections = Object.freeze(['pages', 'market', 'docs', 'answers']);
@@ -89,7 +90,7 @@ const staticPages = [
     'Learn how OpenWiz runs fleets of coding agents, where the agents run, how work is tracked on GitHub, and how to install it.'],
   ['/guides/run-many-coding-agents/', 'How to run many coding agents at once', 'pages', '2026-11-26',
     'How to run many coding agents at once: OpenWiz agent factory',
-    'How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz 0.1.3, step by step.'],
+    `How to run a fleet of coding agents like Claude Code and Codex: what an agent factory does and how to run one with OpenWiz ${readVersions().openwiz}, step by step.`],
   ['/faq/', 'FAQ', 'pages', '2026-11-28',
     'FAQ — OpenWiz',
     'Questions about OpenWiz, the open source kernel for agent factories: what it is, what you need, where your agents run and what it costs.'],

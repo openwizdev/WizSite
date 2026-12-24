@@ -86,7 +86,8 @@ class ChangelogFeed(unittest.TestCase):
         release_data['bullets'].append('Records the sample workspace settings and shows the current project status.')
         first_release.write_text(json.dumps(release_data))
         for state, titles in [('off', ['0.01']), ('on', ['0.02', '0.01'])]:
-            shutil.copyfile(FIXTURES / f'ship-{state}.json', self.switch)
+            switch = json.loads((FIXTURES / f'ship-{state}.json').read_text())
+            self.switch.write_text(json.dumps({**json.loads((ROOT / 'release.json').read_text()), **switch}))
             self.build()
             entries = self.atom().findall('a:entry', ATOM)
             self.assertEqual([e.findtext('a:title', namespaces=ATOM) for e in entries], titles)

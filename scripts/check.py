@@ -18,6 +18,38 @@ from urllib.parse import unquote, urljoin, urlsplit
 import font_chars
 
 ROOT = Path(__file__).resolve().parents[1]
+RELEASE_SWITCH = ROOT / 'release.json'
+RELEASED = ('openwiz', 'wizskills')
+
+
+def read_versions(path=RELEASE_SWITCH):
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise AssertionError(f'release.json: not readable as JSON: {error}') from None
+    versions = {name: data.get(name) if isinstance(data, dict) else None for name in RELEASED}
+    for name, version in versions.items():
+        assert isinstance(version, str) and re.fullmatch(r'\d+\.\d+\.\d+', version), \
+            f'release.json: {name} must be a released version like 0.1.4'
+    return versions
+
+
+VERSIONS = read_versions()
+VERSION = VERSIONS['openwiz']
+
+
+PAST_VERSIONS = {'0.1.0', '0.1.1'}
+WRITTEN_VERSION = re.compile(r'(?:OpenWiz |\bIn |OpenWiz/(?:blob|tree|releases/tag)/v)(\d+\.\d+\.\d+)')
+VERSIONED = ('faq.html', 'team/index.html', 'drivers/index.html', 'drivers/drivers.json', 'what-is-openwiz/index.html',
+             'guides/run-many-coding-agents/index.html', 'SKILL.md', 'README.md', 'scripts/registry.mjs', 'scripts/discovery.mjs')
+
+
+def fill(text):
+    for name, version in VERSIONS.items():
+        text = text.replace('{{' + name + '}}', version)
+    return text
+
+
 TODO_RUN = (
     ('Where should tasks live?', 'One list for now.', 'Keep completed tasks visible?', 'Yes, greyed out.'),
     ('Problem Statement', 'As a user, I want an empty task to be refused', 'todo-demo.tasks.v1', 'Out of Scope'),
@@ -377,7 +409,7 @@ TEAM_STEPS = (('Connect', 'We connect OpenWiz to your repository and the coding 
               ('Ship', 'Your agents build it, a second agent reviews it, and the pull request opens on your repository. '
                        'Merging is your call.'))
 TEAM_PARTS = ('On the call', 'What you’re setting up', 'One small change. One call.')
-TEAM_FACTS = ('OpenWiz 0.1.3 is out: open source, Apache-2.0.',
+TEAM_FACTS = (f'OpenWiz {VERSION} is out: open source, Apache-2.0.',
               'It never touches a login and runs no server of ours.',
               'Which drivers passed their live check: the Drivers page.',
               'One person built it, with fleets of agents.')
@@ -396,10 +428,7 @@ COUNT_NOTICE = ('openwiz.dev counts visits with Cloudflare Web Analytics and sel
                 'without cookies or personal data.')
 X_ACCOUNT = 'https://x.com/openwiz'
 CLOUDROOM_LINK = 'https://cloudroom.dev'
-INSTALL_GUIDE = 'https://github.com/openwizdev/OpenWiz/blob/v0.1.3/docs/install.md'
-INSTALL_GUIDE_ARM = INSTALL_GUIDE + '#what-happens-in-order'
-INSTALL_ARM = 'On ARM64 Linux, install from the install guide for now, because the install skill your agent follows still turns ARM Linux away.'
-INSTALL_ARM_HTML = INSTALL_ARM.replace('the install guide', f'<a href="{INSTALL_GUIDE_ARM}" rel="noreferrer">the install guide</a>')
+INSTALL_GUIDE = f'https://github.com/openwizdev/OpenWiz/blob/v{VERSION}/docs/install.md'
 INSTALL_LINKS = (
     'https://claude.com/product/claude-code',
     'https://openai.com/codex/',
@@ -407,17 +436,17 @@ INSTALL_LINKS = (
 BOOK_PAGE = 'book/index.html'
 BOOK_CAL_LINK = 'https://cal.com/openwiz-jake/setup'
 INSTALL_PLATFORMS = 'For macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later.'
-INSTALL_NOTE = ("No CloudRoom needed: in OpenWiz 0.1.3 you install it and run your first fleet on your own computer, with the Claude Code "
+INSTALL_NOTE = (f"No CloudRoom needed: in OpenWiz {VERSION} you install it and run your first fleet on your own computer, with the Claude Code "
                 "or Codex you're already signed in to. CloudRoom is installed and signed in to only if you pick it. "
-                + INSTALL_PLATFORMS + ' ' + INSTALL_ARM)
+                + INSTALL_PLATFORMS)
 INSTALL_PREREQS = 'You need Python 3.9 or later, git, and the GitHub CLI (gh). See the install guide.'
 INSTALL_PREREQS_HTML = f'<p>You need Python 3.9 or later, git, and the GitHub CLI (gh). See <a href="{INSTALL_GUIDE}" rel="noreferrer">the install guide</a>.</p>'
-INSTALL_NOTE_HTML = ('<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz 0.1.3 you install it and run your first fleet '
+INSTALL_NOTE_HTML = (f'<details class="install-note"><summary>Details for developers</summary><p>No CloudRoom needed: in OpenWiz {VERSION} you install it and run your first fleet '
                      "on your own computer, with the Claude Code or Codex you're already signed in to. "
                      '<a href="https://cloudroom.dev" rel="noreferrer">CloudRoom</a> is installed and signed in to only if you pick it. '
-                     + INSTALL_PLATFORMS + ' ' + INSTALL_ARM_HTML + '</p>'
+                     + INSTALL_PLATFORMS + '</p>'
                      + INSTALL_PREREQS_HTML + '</details>')
-FAQ = (ROOT / 'faq.html').read_text()
+FAQ = fill((ROOT / 'faq.html').read_text())
 FAQ_TOP = re.sub(r'<(/?)h3\b', r'<\1h2', re.sub(r'<(/?)h2\b', r'<\1h1', FAQ))
 FAQ_SLOTS = {'<template data-slot="faq"></template>\n': FAQ, '<template data-slot="faq-h1"></template>\n': FAQ_TOP}
 FAQ_PAGE = 'faq/index.html'
@@ -431,7 +460,7 @@ FAQ_QUESTIONS = ('What is OpenWiz?', 'What is a kernel?', 'What do I need to run
 DISAMBIGUATION = ('This OpenWiz is the open source agent factory for coding agents. It is not the open firmware for the GP2X Wiz handheld '
                   'or the Windows utility of the same name.')
 FAQ_PREREQS = ('macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later, with Python 3.9 or later, '
-               'git, and the GitHub CLI (gh). ' + INSTALL_ARM + ' See the install guide for every step and command.')
+               'git, and the GitHub CLI (gh). See the install guide for every step and command.')
 FAQ_TEAM = 'Yes. Book a 30-minute call. Your first fleet ships on it.'
 SUPPORTER_COST = ('Apprentice ($0.99), Wizard ($9.99) and Archmage ($99.99) are monthly supporter tiers. '
                   'Each tier supports the project and includes the same software as Free.')
@@ -441,7 +470,7 @@ LOCAL_WAKE = ('a scheduled job that wakes your fleet every 10 minutes is offered
               'session ends before the work is done')
 FAQ_WHERE = ("Builders run where you choose: this computer, with the Claude Code or Codex you're signed in to, boat.dev, "
              "or CloudRoom. Each is a driver that passed the same five-check test. Since OpenWiz 0.1.1, your first fleet's builders "
-             'and reviewers on this computer start with your own login. In OpenWiz 0.1.3, that first fleet runs in your current '
+             'and reviewers on this computer start with your own login. In OpenWiz ' + VERSION + ', that first fleet runs in your current '
              'session, and ' + LOCAL_WAKE + '. In OpenWiz 0.1.0, you started builders by hand on this computer or boat.dev, '
              'and the automatic fleet ran in CloudRoom.')
 
@@ -473,7 +502,7 @@ ABOUT_PAGE = 'what-is-openwiz/index.html'
 GUIDE_PAGE = 'guides/run-many-coding-agents/index.html'
 GUIDE_H1 = 'How to run many coding agents at once'
 GUIDE_STEPS = re.compile(r'<li><strong>([^<]+)\.</strong>([\s\S]*?)</li>')
-GUIDE_NEVER = re.compile(r'\b0\.1\.(?:[4-9]|\d\d)|\b0\.0[3-9]\b')
+GUIDE_NEVER = re.compile(r'\b0\.0[3-9]\b')
 NOT_FOUND = '404.html'
 COUNTERS_PAGE = 'counters/index.html'
 COUNTERS_SLOT = '<template data-slot="counters"></template>'
@@ -672,7 +701,6 @@ RELEASE_AREAS = (2, 12)
 RELEASE_AREA_NAME_MAX = 40
 RELEASE_LINES_MAX = 80
 RELEASE_LINE_MAX = 300
-RELEASE_SWITCH = ROOT / 'release.json'
 PRE_RELEASES = 'https://github.com/openwizdev/OpenWiz/releases'
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 DRIVERS_PAGE = 'drivers/index.html'
@@ -682,11 +710,11 @@ MARKET_SLOT = '<template data-slot="market"></template>'
 MARKET_REPO = 'https://github.com/openwizdev/WizMarket'
 DRIVERS_LINKS = ('/drivers/', '/drivers')
 DRIVERS_DATA = 'drivers/drivers.json'
-DRIVER_RELEASE = ('0.1.3', 'v0.1.3')
+DRIVER_RELEASE = (VERSION, f'v{VERSION}')
 DRIVER_KINDS = {'host': ('Hosts', 'Where your agents run. Each host has its own driver.'),
                 'harness': ('Harnesses', 'Which agent you already use. Each runs on the local driver, on your computer or a VPS.')}
 DRIVER_LADDER = {
-    'shipped': ('Shipped in 0.1.3', 'In the release. Its driver passed the five-check test on its real host.'),
+    'shipped': (f'Shipped in {VERSION}', 'In the release. Its driver passed the five-check test on its real host.'),
     'live': ('Live-checked', 'Passed the five-check test on its real host. Merged, not in a release yet.'),
     'merged': ('Merged', 'On OpenWiz main, waiting on its live check. Not in a release yet.'),
     'review': ('In review', 'An open pull request.'),
@@ -697,9 +725,9 @@ DRIVER_LADDER = {
 DRIVER_FILTERS = (('shipped',), ('live',), ('merged',), ('review',), ('planned',), ('held', 'parked'))
 DRIVER_ENTRY_KEYS = {'id', 'name', 'kind', 'state', 'logo', 'mark', 'login', 'note', 'reason', 'kit', 'evidence', 'docs'}
 DRIVER_SHIPPED = {
-    'boat-dev': ('host', 'boat.dev', 'In 0.1.1 you start builders by hand here.', 'boat'),
-    'vps': ('host', 'Your own computer or VPS', "In 0.1.1 your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.", 'local'),
-    'cloudroom': ('host', 'Cloudroom', 'In 0.1.1 the automatic fleet runs here if you pick it; Cloudroom is optional.', 'cloudroom'),
+    'boat-dev': ('host', 'boat.dev', f'In {VERSION} a scheduled job, installed on your yes, runs the automatic fleet here.', 'boat'),
+    'vps': ('host', 'Your own computer or VPS', f"In {VERSION} your first fleet runs here with the Claude Code or Codex you're signed in to, no Cloudroom needed.", 'local'),
+    'cloudroom': ('host', 'Cloudroom', f'In {VERSION} the automatic fleet runs here if you pick it; Cloudroom is optional.', 'cloudroom'),
     'claude-code': ('harness', 'Claude Code', 'Built into the local driver, on your computer or a VPS.', 'local'),
     'codex': ('harness', 'Codex', 'Built into the local driver, on your computer or a VPS.', 'local'),
 }
@@ -769,7 +797,7 @@ DRIVER_REASONS = {
 }
 DRIVER_HIDDEN = re.compile(r'\s(?:style|hidden|aria-hidden|inert)\b|\bclass="[^"]*\b(?:hidden|sr-only|visually-hidden)\b', re.I)
 DRIVER_LEAD = 'A host is where your agents run. A harness is the agent you already use. Each row says its state and links its proof.'
-DRIVER_START_NOTE = ("In OpenWiz 0.1.3, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
+DRIVER_START_NOTE = (f"In OpenWiz {VERSION}, your first fleet runs on your own computer with the Claude Code or Codex you're signed in to, "
                      'no Cloudroom needed. Cloudroom is optional; on boat.dev, a scheduled job installed on your yes starts or wakes '
                      'the orchestrator, which starts builders.')
 DRIVER_LOGO_NOTE = ('Logos belong to their owners. They name the products these drivers and harnesses are for, '
@@ -1613,6 +1641,19 @@ def check_drivers_export(built, source):
     assert expected == built, f'export differs: {DRIVERS_PAGE}'
 
 
+def check_current_release(releases, ship):
+    shown = max((data['semver'] for data in releases.values() if ship.get(data['semver']) != 'off'), key=semver, default=None)
+    assert shown == VERSION, \
+        f'release.json says OpenWiz {VERSION} is the current release, but the newest Changelog entry is {shown}: add changelog/releases/{VERSION}.json from its published notes'
+
+
+def check_written_versions(files):
+    for name, text in files.items():
+        written = set(WRITTEN_VERSION.findall(text))
+        assert written <= PAST_VERSIONS, \
+            f'{name}: write the current release as {{{{openwiz}}}}, which release.json fills; only {sorted(PAST_VERSIONS)} are history: {sorted(written - PAST_VERSIONS)}'
+
+
 def check_changelog_feed(root, page):
     href = '/' + CHANGELOG_FEED
     url = SITE_URL + CHANGELOG_FEED
@@ -1877,7 +1918,10 @@ def check_discovery(root, pages):
     assert how_to.get('name') == GUIDE_H1 and re.findall(r'<h1>([\s\S]*?)</h1>', guide_main) == [GUIDE_H1], 'the guide h1 and HowTo name'
     assert how_to.get('description') == pages[GUIDE_PAGE].head_fields['description'][0] and how_to.get('about') == {'@id': software['@id']}, \
         'the guide JSON-LD must match its description and link to the application'
-    assert not GUIDE_NEVER.search(plain(guide_main)), 'the guide names no release after OpenWiz 0.1.3'
+    named = re.findall(r'\b\d+\.\d+\.\d+\b', plain(guide_main))
+    assert not GUIDE_NEVER.search(plain(guide_main)) and all(semver(version) <= semver(VERSION) for version in named), \
+        f'the guide names no release after OpenWiz {VERSION}'
+    assert f'These steps are for OpenWiz {VERSION}, the current release.' in plain(guide_main), f'the guide names the current release, OpenWiz {VERSION}'
     assert LOCAL_WAKE in plain(guide_main) and 'wakes your fleet every 10 minutes.' not in plain(guide_main), \
         'the guide says a local first fleet runs in its session, with the 10-minute job offered only after'
     assert 'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>' in (root / ABOUT_PAGE).read_text(), \
@@ -1921,6 +1965,8 @@ def check_discovery(root, pages):
         r'^- \[Install guide\]\((https://github\.com/openwizdev/OpenWiz/blob/[^/)\s]+/docs/install\.md)\)', brief, re.M)
     release = re.search(r'^- \[Release ([0-9]+\.[0-9]+\.[0-9]+)\]', brief, re.M)
     assert install_guide and release, 'llms.txt must link the install guide and the release'
+    assert (install_guide[1], release[1], install_skill[1]) == (INSTALL_GUIDE, VERSION, f'v{VERSIONS["wizskills"]}'), \
+        f'llms.txt must link the release in release.json: OpenWiz {VERSION} and WizSkills {VERSIONS["wizskills"]}'
     assert re.findall(r'https://github\.com/openwizdev/OpenWiz/blob/\S+', skill) == [install_guide[1]] \
         and re.findall(r'\bOpenWiz ([0-9]+\.[0-9]+\.[0-9]+)', skill) == [release[1]], \
         f'SKILL.md must name the release and install guide llms.txt links (OpenWiz {release[1]})'
@@ -2424,7 +2470,7 @@ INSTALL_LINE = 'Install OpenWiz'
 INSTALL_HINT = 'Paste this into your AI helper'
 INSTALL_BUTTON = {'coming-soon': 'Copy · coming soon', 'live': 'Copy'}
 INSTALL_SWITCH = ('coming-soon', 'live')
-INSTALL_VERSION = 'OpenWiz 0.1.3'
+INSTALL_VERSION = f'OpenWiz {VERSION}'
 
 
 def landing_state():
@@ -2525,7 +2571,7 @@ def top_bar(html):
 
 
 def read_drivers(root=ROOT):
-    return json.loads((root / DRIVERS_DATA).read_text())
+    return json.loads(fill((root / DRIVERS_DATA).read_text()))
 
 
 def check_drivers_data(data, landing=None):
@@ -2789,7 +2835,7 @@ def check_drivers(landing, changelog, drivers, page, data=None):
     for reading in [reader.joined(), reader.spaced()] + reader.shown:
         jargon = DRIVER_JARGON.search(re.sub(r'\b5 of 5\b', 'the kit result', re.sub(r'\s+', ' ', reading)))
         assert not jargon, f'a jargon count on the drivers page: {jargon[0]!r}'
-        for number in re.findall(r'\d+', reading):
+        for number in re.findall(r'\d+', reading.replace(VERSION, ' ')):
             assert number in allowed, f'invented number on the drivers page: {number}'
     said = len(DRIVER_RESULT.findall(re.sub(r'\s+', ' ', reader.spaced())))
     assert 1 <= said <= DRIVER_RESULT_MAX, f'say boat.dev\'s five-of-five result at most {DRIVER_RESULT_MAX} times on the page: {said}'
@@ -2823,7 +2869,7 @@ def check_driver_start(main):
         and re.search(r'<button class="btn install" type="button" disabled data-count="install-copy">Copy</button>', start[0]), \
         'the start part has the install box, its Copy button shipped disabled until site.js runs'
     notes = [plain(n) for n in re.findall(r'<p class="start-note">([\s\S]*?)</p>', start[0])]
-    assert notes == [DRIVER_START_NOTE], f'the start part says where 0.1.3 runs agents, and how: {DRIVER_START_NOTE!r}'
+    assert notes == [DRIVER_START_NOTE], f'the start part says where {VERSION} runs agents, and how: {DRIVER_START_NOTE!r}'
     assert main.index('class="host-marks"') < main.index('class="start"'), 'what runs today comes before how to start it'
     assert re.findall(r'<a href="([^"]+)">', re.search(r'<p class="voyage-jump">([\s\S]*?)</p>', hero)[1]) == ['#all', '#kit'], \
         'the hero jumps to every host and harness, and to what the five checks prove'
@@ -3123,7 +3169,7 @@ def check_faq(htmls, pages, names):
             f'each question ships open and disabled until faq.js runs: {plain(question)}'
         assert plain(answer), f'a question without its answer: {plain(question)}'
         for href in re.findall(r'href="([^"]*)"', answer):
-            assert href.startswith('/') or href in (INSTALL_GUIDE, INSTALL_GUIDE_ARM), f'an answer links off the site: {href}'
+            assert href.startswith('/') or href == INSTALL_GUIDE, f'an answer links off the site: {href}'
     prereqs = [plain(a) for _, q, _, a in rows if plain(q) == 'What do I need before installing?']
     assert prereqs == [FAQ_PREREQS], f'the Questions\u2019 answer to What do I need before installing?: {FAQ_PREREQS}'
     where = [plain(a) for _, q, _, a in rows if plain(q) == 'Where do my agents run?']
@@ -3488,6 +3534,8 @@ def check_showcase_fixtures():
 
 
 def main():
+    check_current_release(read_releases(), read_ship())
+    check_written_versions({name: (ROOT / name).read_text() for name in VERSIONED})
     check_showcase_fixtures()
     subprocess.run(['node', '--test', 'showcase/tests/render.test.mjs'], cwd=ROOT, check=True)
     subprocess.run(['node', '--test', 'tests/docs-build.test.mjs', 'tests/docs-source-fixtures/check.test.mjs'], cwd=ROOT, check=True)
@@ -3495,7 +3543,10 @@ def main():
     check_site(output, report_delivery=True)
     for name in RUNTIME - set(FINGERPRINTS.values()) - set(ALL_PAGES) - {ASK_INDEX, DEPLOY_COMMIT, SHOWCASE_PAGE} - DISCOVERY_FILES:
         source = APP_VENDOR[name][0] if name in APP_VENDOR else name
-        assert (ROOT / source).read_bytes() == (output / name).read_bytes(), f'export differs: {name}'
+        expected = (ROOT / source).read_bytes()
+        if name == 'SKILL.md':
+            expected = fill(expected.decode()).encode()
+        assert expected == (output / name).read_bytes(), f'export differs: {name}'
     showcase = (ROOT / SHOWCASE_PAGE).read_text()
     for source, hashed in FINGERPRINTS.items():
         if source.startswith('showcase/'):
@@ -3517,7 +3568,7 @@ def main():
             built = split_counters(built)[0]
         if name in (GUIDE_PAGE, FAQ_PAGE):
             built = RELATED_QUESTIONS.sub(RELATED_SLOT, built, count=1)
-        source = (ROOT / name).read_text()
+        source = fill((ROOT / name).read_text())
         if name == 'index.html':
             source = landing_source(source)
         if name in SHARE_IMAGES:

@@ -1,4 +1,6 @@
 {
+  "openwiz": "0.1.4",
+  "wizskills": "0.7.0",
   "landing": "off",
   "changelog": {"0.2.0": "off"}
 }

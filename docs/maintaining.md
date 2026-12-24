@@ -55,6 +55,19 @@ curl -sI http://127.0.0.1:8788/.well-known/security.txt
 curl -sI http://127.0.0.1:8788/robots.txt
 ```
 
+## The current release
+
+`openwiz` in `release.json` is the OpenWiz version the site calls current, and `wizskills` is the WizSkills version in that release's `wizskills.lock`. Pages, `faq.html`, `drivers/drivers.json`, `SKILL.md` and the answers write them as `{{openwiz}}` and `{{wizskills}}`; the build fills every slot in and stops on an unknown one. `scripts/check.py` takes its expected words from the same file and refuses a current version written by hand.
+
+When a new OpenWiz release is published:
+
+1. Read its notes, install guide and `wizskills.lock`, and confirm that each sentence with a slot still holds.
+2. Set `openwiz` in `release.json`, and `wizskills` if the lock moved.
+3. Add `changelog/releases/<version>.json` (next section). Until its entry is the newest one shown, `npm run check` fails and names the missing file.
+4. Run `node scripts/drivers-verify.mjs`, then the checks above.
+
+The answers' source links stay at the tag they were read at, beside their `checked` date. Move both only after reading the sources again.
+
 ## The Changelog's releases
 
 `/changelog` lists one short entry per public release, newest first by semver. Each entry is one data file, `changelog/releases/<public name>.json`, which `build.mjs` reads (through `scripts/changelog.mjs`) and writes into the page; nothing is read from the network.

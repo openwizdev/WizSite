@@ -6,6 +6,7 @@ import { FEED_PATH, renderFeed } from './scripts/changelog-feed.mjs';
 import { readRegistry, render as renderMarket, summary as marketSummary, withMarket } from './scripts/market.mjs';
 import { listingPath, renderListingPage } from './scripts/listing-pages.mjs';
 import { readReach, render as renderReach, summary as reachSummary, withReach } from './scripts/reach.mjs';
+import { fill } from './scripts/release.mjs';
 import { readDrivers, withDrivers } from './scripts/drivers.mjs';
 import { aboutPage, crawlerFiles, faqPage, guidePage, withMetadata } from './scripts/discovery.mjs';
 import { mirrorPath, toMarkdown } from './scripts/mirrors.mjs';
@@ -42,7 +43,7 @@ async function readLandingState() {
   if (release.landing === 'on' || release.landing === 'off') return release.landing;
   throw new Error('release.json: landing must be on or off');
 }
-const landingSource = await readFile(new URL('index.html', root), 'utf8');
+const landingSource = fill(await readFile(new URL('index.html', root), 'utf8'));
 const landingState = await readLandingState();
 const heroVersions = /^(    <div class="hero-copy">[\s\S]*?)    <template data-landing="0\.2\.0">\n([\s\S]*?)    <\/template>\n/gm;
 if ([...landingSource.matchAll(heroVersions)].length !== 1) throw new Error('index.html: expected one landing switch template');
@@ -65,7 +66,7 @@ const withFooter = html => {
   if (html.split(slot).length !== 2) throw new Error('a site page needs exactly one footer slot');
   return html.replace(slot, footer);
 };
-const faq = await readFile(new URL('faq.html', root), 'utf8');
+const faq = fill(await readFile(new URL('faq.html', root), 'utf8'));
 const faqTop = faq.replace(/<(\/?)h2\b/g, '<$1h1').replace(/<(\/?)h3\b/g, '<$1h2');
 const withFaq = html => html.replace('<template data-slot="faq"></template>\n', faq).replace('<template data-slot="faq-h1"></template>\n', faqTop);
 const appFolder = async folder => (await readdir(new URL(`${folder}/`, root)).catch(() => [])).filter(name => /\.(js|css)$/.test(name)).sort().map(name => `${folder}/${name}`);
@@ -82,7 +83,8 @@ const sprites = (await readdir(new URL('art/wiz/', root))).map(name => `art/wiz/
 if (sprites.length !== 6 || sprites.some(path => !/^art\/wiz\/wiz-(blue|cream|crimson|emerald|purple|terracotta)-cut\.webp$/.test(path))) {
   throw new Error('Expected the six market sprites in art/wiz/');
 }
-const files = [...sprites, 'market/featured.json', 'market/registry.json', '_headers', '.well-known/security.txt', 'SKILL.md', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt', ...clips];
+const files = [...sprites, 'market/featured.json', 'market/registry.json', '_headers', '.well-known/security.txt', 'c76a1a01e62d088edd3789d30d6a4d29.txt', 'app/manifest.webmanifest', ...appBrand, ...art, ...driverLogos, 'art/todo-spec.mp4', 'art/todo-spec.vtt', 'art/launch-video.mp4', 'art/launch-video.vtt', ...vendor.slice(1), ...brand, 'fonts/OFL.txt', ...clips];
+const skill = fill(await readFile(new URL('SKILL.md', root), 'utf8'));
 const releases = await readReleases();
 const feed = renderFeed(releases, live);
 console.log(`Changelog releases: ${summary(releases, live)}`);
@@ -148,7 +150,7 @@ const mirrors = new Map();
 for (const entry of pages) {
   const page = pageFile(entry.path);
   let html = page === 'index.html' ? landing : answerPages.get(entry.path);
-  html ??= await readFile(new URL(page, root), 'utf8');
+  html ??= fill(await readFile(new URL(page, root), 'utf8'));
   if (page === guidePage || page === faqPage) {
     html = html.replace('<template data-slot="related-questions"></template>', () => relatedQuestions(answerEntries, page === faqPage));
   }
@@ -199,6 +201,7 @@ for (const [route, page] of docsPages) {
   await put(docsPageFile(route), withFooter(withCta(html)));
 }
 console.log(`Docs: ${docsPages.size} pages from ${docsSources.length} pinned sources`);
+await put('SKILL.md', skill);
 await put('deploy-commit.txt', `${deployCommit}\n`);
 for (const [file, source] of Object.entries(npmVendor)) await put(file, await readFile(new URL(source, root)));
 for (const file of files) {
