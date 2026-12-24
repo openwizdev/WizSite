@@ -25,315 +25,190 @@ async function showStars() {
   }
 }
 
-const scenes = [
-  { era: 'cave', label: 'Answering a few questions', states: [0, 0, 0] },
-  { era: 'renaissance', label: 'Writing the spec', states: [0, 0, 0] },
-  { era: 'samurai', label: 'Agents building the to-do app', states: [3, 1, 0] },
-  { era: 'steam', label: 'Reviewing the changes', states: [3, 3, 2] },
-  { era: 'astronaut', label: 'Merged · to-do app shipped', states: [3, 3, 3] },
+const FACTORY_WIZZES = [
+  { id: 'spec', label: 'Writing the spec' },
+  { id: 'builder', label: 'Building the ticket' },
+  { id: 'harness', label: 'Running your coding agent' },
+  { id: 'kernel', label: 'Recording the receipt' },
+  { id: 'guard', label: 'Holding locks and usage' },
+  { id: 'reviewer', label: 'Reviewing the pull request' },
 ];
-const ticketStates = [
-  ['waiting', 'Waiting'],
-  ['building', 'Building'],
-  ['review', 'In review'],
-  ['merged', 'Merged'],
+const TEASER_SPRITES = [
+  'art/wiz/wiz-terracotta-cut.webp',
+  'art/wiz/wiz-purple-cut.webp',
+  'art/wiz/wiz-emerald-cut.webp',
+  'art/wiz/wiz-blue-cut.webp',
+  'art/wiz/wiz-cream-cut.webp',
+  'art/wiz/wiz-crimson-cut.webp',
 ];
 
-function showHero(gsap, held, signal) {
-  const demo = document.querySelector('.product-window');
-  const status = demo.querySelector('.demo-status');
-  const tickets = [...demo.querySelectorAll('.ember-ticket')];
-  const metrics = [...demo.querySelectorAll('dd')];
-  const steps = [...demo.querySelectorAll('.demo-steps i')];
-  const mascot = demo.querySelector('.hero-sprite');
-  const smoke = demo.querySelector('.hero-smoke');
-  const fleet = [...demo.querySelectorAll('.hero-fleet span')];
-  const builder = demo.querySelector('.ticket-builder');
-  const stillStatus = status.textContent;
-  const stillTickets = tickets.map(ticket => [ticket.className, ticket.querySelector('small').textContent]);
-  const stillNumbers = metrics.map(metric => metric.textContent);
-  const sheets = scenes.map(({ era }) => `/art/hero-${era}-frames.webp`);
-  let timeline;
-
-  const setFrame = (element, sheet, frame) => {
-    element.style.backgroundImage = `url("${sheet}")`;
-    element.style.backgroundPositionX = `${frame * 100 / 8}%`;
-  };
-  const setCrew = (scene, frame) => {
-    const crewVisible = scene >= 2;
-    for (const [i, member] of fleet.entries()) {
-      member.style.backgroundPosition = `${frame * 100 / 3}% ${(scene * 2 + i) * 100 / 9}%`;
-      member.style.visibility = crewVisible ? 'visible' : 'hidden';
+function enableInstallTabs() {
+  const bar = document.querySelector('.install-tabs');
+  if (!bar) return;
+  const tabs = [...bar.querySelectorAll('[role="tab"]')];
+  const select = tab => {
+    for (const item of tabs) {
+      const on = item === tab;
+      item.setAttribute('aria-selected', String(on));
+      item.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(item.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
     }
   };
-  const setScene = (index) => {
-    const scene = scenes[index];
-    status.textContent = scene.label;
-    const counts = [Number(index < 3), 0, 0, 0];
-    for (const [i, ticket] of tickets.entries()) {
-      const state = scene.states[i];
-      const [name, label] = ticketStates[state];
-      ticket.className = `ember-ticket ${name}`;
-      ticket.querySelector('small').textContent = label;
-      if (state > 0) counts[state] += 1;
-    }
-    metrics.forEach((metric, i) => { metric.textContent = counts[i]; });
-    steps.forEach((step, i) => step.classList.toggle('active', i <= index));
-    demo.dataset.scene = index;
-    setCrew(index, 0);
-  };
-
-  const loaded = new Promise(resolve => {
-    if (document.readyState === 'complete') resolve();
-    else addEventListener('load', resolve, { once: true, signal });
-  });
-  const near = new Promise(resolve => {
-    const watch = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      watch.disconnect();
-      resolve();
-    }, { rootMargin: '400px 0px' });
-    watch.observe(demo);
-    signal.addEventListener('abort', () => watch.disconnect(), { once: true });
-  });
-
-  const start = async () => {
-    await Promise.all([loaded, near]);
-    if (signal.aborted) return;
-    await Promise.all([...sheets, '/art/fleet-frames.webp'].map(src => {
-      const image = new Image();
-      image.src = src;
-      return image.decode();
-    }));
-    if (signal.aborted) return;
-
-    timeline = gsap.timeline({ repeat: -1, paused: true });
-    const duration = 3.8;
-    for (const [index, sheet] of sheets.entries()) {
-      const at = index * duration;
-      const nextSheet = sheets[(index + 1) % sheets.length];
-      timeline.call(() => {
-        setScene(index);
-        setFrame(mascot, sheet, 0);
-        smoke.style.visibility = 'hidden';
-        mascot.style.visibility = 'visible';
-      }, [], at);
-      timeline.call(() => setFrame(mascot, sheet, 1), [], at + .65);
-      timeline.call(() => setFrame(mascot, sheet, 0), [], at + .78);
-      for (let frame = 0; frame < 4; frame++) {
-        timeline.call(() => {
-          setFrame(mascot, sheet, frame + 2);
-          setCrew(index, frame);
-        }, [], at + 1.35 + frame * .21);
-      }
-      timeline.call(() => {
-        setFrame(mascot, sheet, 0);
-        setCrew(index, 0);
-      }, [], at + 2.19);
-      timeline.fromTo(builder, { rotation: -10 }, {
-        rotation: 8, duration: .32, repeat: 7, yoyo: true, ease: 'sine.inOut', transformOrigin: '50% 85%',
-      }, at + .1);
-      timeline.call(() => {
-        setFrame(smoke, sheet, 6);
-        smoke.style.visibility = 'visible';
-      }, [], at + duration - .34);
-      timeline.call(() => {
-        setFrame(smoke, sheet, 7);
-        mascot.style.visibility = 'hidden';
-        setFrame(mascot, nextSheet, 0);
-      }, [], at + duration - .25);
-      timeline.call(() => {
-        setFrame(smoke, sheet, 8);
-        mascot.style.visibility = 'visible';
-      }, [], at + duration - .14);
-    }
-    timeline.call(() => { smoke.style.visibility = 'hidden'; }, [], sheets.length * duration);
-    setScene(0);
-    setFrame(mascot, sheets[0], 0);
-    smoke.style.visibility = 'hidden';
-    demo.classList.add('is-playing');
-    update();
-  };
-
-  let visible = false;
-  const update = () => timeline?.paused(!visible || held() || document.hidden);
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    update();
-  });
-  observer.observe(demo);
-  document.addEventListener('visibilitychange', update, { signal });
-  start().catch(() => {});
-  signal.addEventListener('abort', () => {
-    observer.disconnect();
-    timeline?.kill();
-    demo.classList.remove('is-playing');
-    status.textContent = stillStatus;
-    tickets.forEach((ticket, i) => {
-      ticket.className = stillTickets[i][0];
-      ticket.querySelector('small').textContent = stillTickets[i][1];
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', event => {
+      const index = tabs.indexOf(tab);
+      let next = -1;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      select(tabs[next]);
+      tabs[next].focus();
     });
-    metrics.forEach((metric, i) => { metric.textContent = stillNumbers[i]; });
-    steps.forEach(step => step.classList.remove('active'));
-    delete demo.dataset.scene;
-    builder.removeAttribute('style');
-  }, { once: true });
-  return update;
+  }
 }
 
-const FRAME = 160;
-const EYES_IN_FRAME = {
-  cave: [[74.5, 71], [89, 72]], renaissance: [[74, 72], [88, 72]], samurai: [[74.5, 71.5], [88.5, 72]],
-  steam: [[76, 71.5], [90, 72]], astronaut: [[77, 71], [91.5, 71.5]],
-};
-
-function heroWiz(gsap, hold, signal) {
-  const demo = document.querySelector('.product-window');
-  const mascot = demo.querySelector('.hero-sprite');
-  const smoke = demo.querySelector('.hero-smoke');
-  const builder = demo.querySelector('.ticket-builder');
-  const tickets = [...demo.querySelectorAll('.ember-ticket')];
-  const metrics = [...demo.querySelectorAll('dd')];
-  const part = name => mascot.appendChild(Object.assign(document.createElement('span'), { className: name }));
-  const eyes = [part('hero-eye'), part('hero-eye')];
-  const pupils = eyes.map(eye => eye.appendChild(document.createElement('i')));
-  const hit = part('hero-hit');
-  let now = null;
-  let pointer = null;
-  let frame = 0;
-
-  const pose = n => { mascot.style.backgroundPositionX = `${n * 100 / 8}%`; };
-  const looking = on => demo.classList.toggle('is-looking', on);
-  const begin = () => {
-    if (now) return now;
-    gsap.killTweensOf(mascot);
-    const box = mascot.getBoundingClientRect();
-    const waiting = tickets.find(ticket => ticket.classList.contains('waiting') && ticket.getClientRects().length);
-    const era = /hero-(\w+)-frames/.exec(mascot.style.backgroundImage)?.[1];
-    const spots = EYES_IN_FRAME[era] || EYES_IN_FRAME.cave;
-    eyes.forEach((eye, i) => { eye.style.left = `${spots[i][0] * 100 / FRAME}%`; eye.style.top = `${spots[i][1] * 100 / FRAME}%`; });
-    now = {
-      box: { left: box.left + scrollX, top: box.top + scrollY, size: box.width }, spots, waiting,
-      saved: { pose: mascot.style.backgroundPositionX, shown: mascot.style.visibility, smoke: smoke.style.visibility,
-        tickets: tickets.map(ticket => [ticket.className, ticket.querySelector('small').textContent]),
-        metrics: metrics.map(metric => metric.textContent), builder: gsap.getProperty(builder, 'rotation') },
-    };
-    hold(true);
-    mascot.style.visibility = 'visible';
-    smoke.style.visibility = 'hidden';
-    pose(0);
-    gsap.set(mascot, { transformOrigin: '50% 92%' });
-    return now;
+function enableFactory() {
+  const stage = document.querySelector('.product-stage[data-factory]');
+  if (!stage) return;
+  const stations = [...stage.querySelectorAll('button.wiz-station')];
+  if (!stations.length) return;
+  const status = stage.querySelector('.demo-status');
+  const motionOk = matchMedia('(prefers-reduced-motion: no-preference)');
+  const activate = button => {
+    const targetId = button.getAttribute('aria-controls');
+    for (const other of stations) {
+      const active = other === button;
+      other.classList.toggle('is-active', active);
+      other.setAttribute('aria-expanded', String(active));
+      const bubble = document.getElementById(other.getAttribute('aria-controls'));
+      if (bubble) bubble.hidden = !active;
+    }
+    const bubble = targetId ? document.getElementById(targetId) : null;
+    if (status && bubble) {
+      const name = bubble.querySelector('.wiz-bubble-head strong')?.textContent || '';
+      const copy = bubble.querySelector('.wiz-bubble-copy')?.textContent || '';
+      status.textContent = name && copy ? `${name}: ${copy}` : status.textContent;
+    }
+    if (window.gsap && motionOk.matches) {
+      const sprite = button.querySelector('.wiz-sprite-img');
+      if (sprite) {
+        window.gsap.fromTo(sprite, { y: 0, rotation: 0 }, {
+          y: -6, rotation: -3, duration: .18, yoyo: true, repeat: 1,
+          ease: 'power2.out', transformOrigin: '50% 90%', overwrite: 'auto',
+        });
+      }
+    }
   };
-  const drop = () => {
-    const { timeline, helper, turn, look } = now;
-    timeline?.kill();
-    for (const quick of [turn, ...(look || [])]) quick?.tween.kill();
-    cancelAnimationFrame(frame);
-    frame = 0;
-    looking(false);
-    helper?.remove();
-    gsap.set(pupils, { clearProps: 'transform' });
-  };
-  const end = () => {
-    if (!now) return;
-    const { saved } = now;
-    drop();
-    now = null;
-    mascot.style.backgroundPositionX = saved.pose;
-    mascot.style.visibility = saved.shown;
-    smoke.style.visibility = saved.smoke;
-    tickets.forEach((ticket, i) => {
-      ticket.className = saved.tickets[i][0];
-      ticket.querySelector('small').textContent = saved.tickets[i][1];
+  for (const button of stations) {
+    button.addEventListener('click', () => activate(button));
+    button.addEventListener('focus', () => activate(button));
+    button.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') activate(button);
     });
-    metrics.forEach((metric, i) => { metric.textContent = saved.metrics[i]; });
-    gsap.set(builder, { rotation: saved.builder });
-    gsap.to(mascot, { rotation: 0, y: 0, duration: .22, ease: 'power2.out', clearProps: 'transform,transformOrigin' });
-    hold(false);
-  };
-  const follow = () => {
-    frame = 0;
-    if (!now?.turn || !pointer) return;
-    const { box, spots, turn, look } = now;
-    const x = pointer.clientX + scrollX;
-    const y = pointer.clientY + scrollY;
-    turn(gsap.utils.clamp(-1, 1, (x - box.left - box.size / 2) / (box.size / 2)) * 7);
-    spots.forEach(([ex, ey], i) => {
-      const dx = x - box.left - box.size * ex / FRAME;
-      const dy = y - box.top - box.size * ey / FRAME;
-      const ratio = box.size * .02 / Math.max(1, Math.hypot(dx, dy));
-      look[i * 2](dx * ratio);
-      look[i * 2 + 1](dy * ratio);
-    });
-  };
-  const work = state => {
-    const timeline = gsap.timeline();
-    const ticket = state.waiting;
-    const helper = ticket && builder.cloneNode(true);
-    timeline.call(() => {
-      looking(false);
-      if (!ticket) return;
-      ticket.className = 'ember-ticket building';
-      ticket.querySelector('small').textContent = 'Building';
-      metrics[1].textContent = Number(metrics[1].textContent) + 1;
-      state.helper = ticket.appendChild(helper);
-    }, [], 0);
-    for (let i = 0; i < 8; i++) timeline.call(pose, [2 + i % 4], i * .12);
-    timeline.fromTo(helper ? [builder, helper] : builder, { rotation: -12 }, {
-      rotation: 10, duration: .12, repeat: 7, yoyo: true, ease: 'sine.inOut', transformOrigin: '50% 85%', immediateRender: false,
-    }, 0);
-    timeline.call(() => { pose(0); looking(true); follow(); }, [], .96);
-    timeline.call(() => { looking(false); pose(1); }, [], 2.3);
-    timeline.call(() => { pose(0); looking(true); }, [], 2.42);
-    return timeline;
-  };
+  }
+}
 
-  hit.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch' || !demo.classList.contains('is-playing')) return;
-    const state = begin();
-    if (state.turn) return;
-    state.turn = gsap.quickTo(mascot, 'rotation', { duration: .3, ease: 'power2.out' });
-    state.look = pupils.flatMap(pupil => ['x', 'y'].map(axis => gsap.quickTo(pupil, axis, { duration: .18 })));
-    state.timeline?.kill();
-    gsap.set(mascot, { y: 0 });
-    state.timeline = gsap.timeline().add(work(state), .45);
-    looking(true);
-    pointer = event;
-    follow();
-  }, { signal });
-  hit.addEventListener('pointermove', event => {
-    if (!now?.turn || event.pointerType === 'touch') return;
-    pointer = event;
-    frame ||= requestAnimationFrame(follow);
-  }, { passive: true, signal });
-  hit.addEventListener('pointerleave', event => { if (event.pointerType !== 'touch') end(); }, { signal });
-  hit.addEventListener('pointerup', event => {
-    if (event.pointerType !== 'touch' || !demo.classList.contains('is-playing')) return;
-    const state = begin();
-    state.timeline?.kill();
-    gsap.set(pupils, { x: 0, y: 0 });
-    looking(true);
-    state.timeline = gsap.timeline({ onComplete: end })
-      .to(mascot, { rotation: -9, y: -4, duration: .16, ease: 'power2.out' })
-      .to(mascot, { rotation: 7, duration: .2, ease: 'sine.inOut' })
-      .to(mascot, { rotation: 0, y: 0, duration: .18, ease: 'power2.in' })
-      .call(() => { looking(false); pose(1); }, [], '+=.3')
-      .call(() => { pose(0); looking(true); }, [], '+=.12')
-      .to({}, { duration: .25 });
-  }, { signal });
-
-  const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) end(); });
-  observer.observe(demo);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) end(); }, { signal });
+function animateFactory(gsap, signal) {
+  const stage = document.querySelector('.product-stage[data-factory]');
+  if (!stage) return;
+  const sprites = [...stage.querySelectorAll('.wiz-station .wiz-sprite-img')];
+  if (!sprites.length) return;
+  const tweens = sprites.map((sprite, i) => gsap.to(sprite, {
+    y: -3, rotation: i % 2 ? 1.8 : -1.8, duration: 1.5 + (i % 3) * .25,
+    repeat: -1, yoyo: true, ease: 'sine.inOut', transformOrigin: '50% 90%', paused: true, delay: i * .18,
+  }));
+  let visible = false;
+  const sync = () => {
+    const play = visible && !document.hidden;
+    for (const tween of tweens) tween.paused(!play);
+  };
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  });
+  observer.observe(stage);
+  document.addEventListener('visibilitychange', sync, { signal });
   signal.addEventListener('abort', () => {
     observer.disconnect();
-    if (now) drop();
-    now = null;
-    gsap.killTweensOf(mascot);
-    gsap.set(mascot, { clearProps: 'transform,transformOrigin' });
-    for (const element of [...eyes, hit]) element.remove();
+    for (const tween of tweens) tween.kill();
+    gsap.set(sprites, { clearProps: 'transform,transformOrigin' });
   }, { once: true });
+}
+
+async function loadMarketTeaser() {
+  const section = document.querySelector('.market-teaser');
+  if (!section) return;
+  const countNode = section.querySelector('[data-market-count]');
+  const grid = section.querySelector('[data-market-picks]');
+  if (!countNode || !grid) return;
+  const hideCount = () => {
+    countNode.textContent = '';
+    countNode.hidden = true;
+  };
+  try {
+    const [featuredRes, registryRes] = await Promise.all([
+      fetch('market/featured.json'),
+      fetch('market/registry.json'),
+    ]);
+    if (!featuredRes.ok || !registryRes.ok) {
+      hideCount();
+      return;
+    }
+    const [featured, registry] = await Promise.all([featuredRes.json(), registryRes.json()]);
+    const listings = Array.isArray(registry?.listings) ? registry.listings : null;
+    if (!listings || !Array.isArray(featured)) {
+      hideCount();
+      return;
+    }
+    if (listings.length > 0) {
+      const formatted = new Intl.NumberFormat(document.documentElement.lang).format(listings.length);
+      countNode.textContent = `${formatted} ${listings.length === 1 ? 'listing' : 'listings'} in WizMarket`;
+      countNode.hidden = false;
+    } else {
+      hideCount();
+    }
+    const byId = new Map(listings.map(item => [item.id, item]));
+    const picks = featured.map(id => byId.get(id)).filter(Boolean);
+    if (!picks.length) return;
+    const fragment = document.createDocumentFragment();
+    picks.forEach((item, index) => {
+      const hasReceipt = Boolean(item.proof && item.proof.receipt);
+      const status = hasReceipt ? 'verified' : 'listed';
+      const card = document.createElement('article');
+      card.className = 'teaser-card';
+      card.dataset.listing = item.id;
+      card.dataset.status = status;
+      const img = document.createElement('img');
+      img.src = TEASER_SPRITES[index % TEASER_SPRITES.length];
+      img.alt = '';
+      img.width = 448;
+      img.height = 378;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      const badge = document.createElement('span');
+      badge.className = 'teaser-badge';
+      badge.textContent = hasReceipt ? 'Verified' : 'Listed';
+      const name = document.createElement('p');
+      name.className = 'teaser-name';
+      const link = document.createElement('a');
+      link.href = `/market/${encodeURIComponent(item.id)}/`;
+      link.textContent = item.name;
+      name.append(link);
+      const summary = document.createElement('p');
+      summary.className = 'teaser-summary';
+      summary.textContent = item.summary || '';
+      card.append(img, badge, name, summary);
+      fragment.append(card);
+    });
+    grid.replaceChildren(fragment);
+  } catch {
+    hideCount();
+  }
 }
 
 function followPointer(gsap, signal) {
@@ -407,10 +282,7 @@ function enableMotion(gsap) {
     controller = new AbortController();
     const { signal } = controller;
     followPointer(gsap, signal);
-    if (!document.querySelector('.product-window')) return;
-    let held = false;
-    const updateHero = showHero(gsap, () => held, signal);
-    heroWiz(gsap, value => { held = value; updateHero(); }, signal);
+    animateFactory(gsap, signal);
   };
   preference.addEventListener('change', configure);
   configure();
@@ -1061,6 +933,9 @@ function driverFilter() {
 }
 
 enableCopy();
+enableInstallTabs();
+enableFactory();
+loadMarketTeaser();
 browseMarket();
 driverFilter();
 askAWiz();
