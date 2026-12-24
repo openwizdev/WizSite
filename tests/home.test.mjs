@@ -121,12 +121,14 @@ test('install pill defaults to Agent prompt above the fold at 390px and switches
         agentHidden: document.getElementById('panel-agent')?.hidden,
         cliHidden: cliPanel?.hidden,
         href: link?.getAttribute('href'),
+        noteHref: [...document.querySelectorAll('.install-note a')].at(-1)?.getAttribute('href'),
         text: cliPanel?.textContent.replace(/\\s+/g, ' ').trim(),
       };
     })()`);
     assert.equal(afterCli.agentHidden, true, 'catches: Agent panel stays visible on CLI tab');
     assert.equal(afterCli.cliHidden, false, 'catches: CLI panel fails to show');
-    assert.equal(afterCli.href, 'https://github.com/openwizdev/OpenWiz/blob/v0.1.3/docs/install.md', 'catches: CLI tab misses macOS & Linux install guide link');
+    assert.match(afterCli.href, /^https:\/\/github\.com\/openwizdev\/OpenWiz\/blob\/v\d+\.\d+\.\d+\/docs\/install\.md$/, 'catches: CLI tab misses macOS & Linux install guide link');
+    assert.equal(afterCli.href, afterCli.noteHref, 'catches: CLI tab links a different release than the install note');
     assert.ok(afterCli.text.includes('macOS & Linux'), 'catches: CLI tab missing macOS & Linux wording');
   }, { size: [390, 844, true] });
 });
@@ -260,4 +262,60 @@ for old, new, reason in [
         raise AssertionError(new)
 validate(html)
 `], { cwd: new URL('../scripts/', import.meta.url), timeout: 30000 });
+});
+
+test('catches: calc() sums without spaces, which browsers drop', async () => {
+  const css = await readFile(new URL('../site.css', import.meta.url), 'utf8');
+  const unspaced = /[\w)%][+-](?=[\d.(]|(?:calc|min|max|clamp)\()/;
+  const sums = text => [...text.matchAll(/(?:calc|min|max|clamp)\([^;{}]*/g)]
+    .map(([value]) => value.replace(/var\(--[\w-]+\)/g, '1px'))
+    .filter(value => unspaced.test(value));
+  assert.equal(sums('a{height:calc(56.25cqw+max(9.375cqw,36px));margin:calc(-1 * var(--m)+8px);width:calc(100%-20px)}').length, 3);
+  assert.deepEqual(sums(css), []);
+});
+
+for (const [width, height, mobile, bleed] of [[390, 844, true, true], [1440, 900, false, false]]) {
+  test(`catches: video controls covering the spec picture, or a clipped moments strip, at ${width}px`, async () => {
+    await withHome(new World(), async page => {
+      const got = await page.run(`(() => {
+        const frame = document.querySelector('.spec-frame');
+        const video = frame.querySelector('.spec-video');
+        frame.classList.remove('is-resting');
+        video.controls = true;
+        return {
+          room: video.getBoundingClientRect().height - frame.clientWidth * 9 / 16,
+          margin: parseFloat(getComputedStyle(document.querySelector('.moment-stage')).marginLeft),
+        };
+      })()`);
+      assert.ok(got.room >= 35.5, `controls have ${got.room}px below the picture`);
+      assert.equal(got.margin < 0, bleed, `moments strip margin is ${got.margin}px`);
+    }, { size: [width, height, mobile] });
+  });
+
+  test(`catches: a tap on one Wiz opening its neighbour at ${width}px`, async () => {
+    await withHome(new World(), async page => {
+      const hits = await page.run(`(() => {
+        document.querySelector('.factory-canvas').scrollIntoView({ block: 'center', behavior: 'instant' });
+        const stations = [...document.querySelectorAll('.wiz-station')];
+        return stations.flatMap(active => {
+          active.click();
+          return stations.map(station => {
+            const box = station.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return [station.dataset.wiz, hit?.closest('.wiz-station')?.dataset.wiz];
+          });
+        });
+      })()`);
+      assert.equal(hits.length, 36);
+      for (const [wiz, hit] of hits) assert.equal(hit, wiz);
+    }, { size: [width, height, mobile] });
+  });
+}
+
+test('catches: copy promising that merges wait for the user, or that OpenWiz runs Cursor', async () => {
+  const html = await readFile(DIST_INDEX, 'utf8');
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.equal(text.match(/merging stays your call|your own merge button/i)?.[0], undefined);
+  assert.equal(text.match(/\b(?:runs|drives)\b[^.]*\bCursor\b/i)?.[0], undefined);
+  assert.ok(text.includes('merge under the plan you approved'));
 });
