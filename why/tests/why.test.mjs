@@ -115,3 +115,10 @@ for (const phrase of ['Plan One chat', 'Build One branch', 'Review Self-check', 
     assert.ok(mirror.includes(phrase), phrase);
   });
 }
+
+test('catches: promising the other model family without both logins, or a format preview that sounds like verification', () => {
+  const page = read('index.html');
+  assert.ok(page.includes('from the other model family when you have both logins'));
+  assert.ok(page.includes('<h2>Preview a redacted card</h2>'));
+  assert.doesNotMatch(page, /Check a receipt/);
+});
