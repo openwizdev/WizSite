@@ -140,6 +140,9 @@ code,.v{font-family:var(--ow-font-mono)}
 .wiz-station[data-wiz="kernel"]{left:58.8%;bottom:17%}
 .wiz-station[data-wiz="guard"]{left:70.2%;bottom:18%}
 .wiz-station[data-wiz="reviewer"]{left:85.2%;bottom:17%}
+.wiz-station:is([data-wiz="builder"],[data-wiz="harness"]){pointer-events:none}
+.wiz-station:is([data-wiz="builder"],[data-wiz="harness"])::after{content:"";position:absolute;z-index:4;inset:0 24% 0 0;pointer-events:auto}
+.wiz-station[data-wiz="harness"]::after{inset:0 0 0 24%}
 .wiz-sprite-img{position:relative;z-index:2;display:block;width:100%;height:auto;filter:drop-shadow(0 8px 10px rgb(0 0 0/55%))}
 .wiz-spotlight{position:absolute;z-index:1;inset:-24% -28% -8%;border-radius:50%;background:radial-gradient(circle,rgb(242 166 99/48%),rgb(255 143 128/16%) 48%,transparent 72%);opacity:0;pointer-events:none}
 .wiz-sparkle{position:absolute;z-index:3;top:-10%;right:6%;width:14px;height:14px;background:var(--ow-clay-warm);clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);opacity:0;pointer-events:none}
@@ -286,7 +289,7 @@ code,.v{font-family:var(--ow-font-mono)}
 .spec-video:focus-visible{outline:2px solid var(--orchid);outline-offset:-2px}
 .spec-video::cue{color:#fff;background:rgba(15,17,21,.85)}
 .spec-frame{container-type:inline-size}
-.spec-frame:not(.is-resting) .spec-video[controls]{height:calc(56.25cqw+max(9.375cqw,36px));aspect-ratio:auto;object-fit:contain;object-position:top}
+.spec-frame:not(.is-resting) .spec-video[controls]{height:calc(56.25cqw + max(9.375cqw,36px));aspect-ratio:auto;object-fit:contain;object-position:top}
 .spec-video:fullscreen{object-position:center}
 .spec-frame.is-resting .spec-video{aspect-ratio:1280 / 432}
 .spec-caption{display:grid;gap:6px;padding:clamp(14px,1.6vw,18px) clamp(16px,2.4vw,28px) clamp(16px,2vw,24px);background:#25211e}
@@ -327,7 +330,7 @@ code,.v{font-family:var(--ow-font-mono)}
 .moment-thumb{width:100%;max-width:420px;height:auto;margin-inline:max(0px,(100% - 420px) / 2);filter:none}
 }
 @media (max-width:480px){
-.moment-stage{margin-inline:calc(-1 * var(--m)+8px);padding:14px 10px}
+.moment-stage{margin-inline:calc(-1 * var(--m) + 8px);padding:14px 10px}
 }
 body.landing{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
 body.landing>main{flex:1 0 auto}
