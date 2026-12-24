@@ -1,4 +1,14 @@
 {
+  "v0.1.4": {
+    "published": "2026-12-16T23:02:34Z",
+    "previous": "v0.1.3",
+    "prs": 29,
+    "commits": 126,
+    "added": 12862,
+    "removed": 2840,
+    "changes": 8,
+    "security": 0
+  },
   "v0.1.3": {
     "published": "2026-12-15T20:06:05Z",
     "previous": "v0.1.2",

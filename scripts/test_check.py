@@ -15,7 +15,7 @@ import re
 
 from check import SHARE_IMAGES, SHARE_IMAGE_PINS
 
-from check import ALL_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_ARM_HTML, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, Page, check_changelog, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
+from check import ALL_PAGES, ANSWER_PAGES, ART, CTA, DOC_HASHES, FAQ, FAQ_PREREQS, FAQ_WHERE, FOOTER, INSTALL_NOTE_HTML, INSTALL_PREREQS_HTML, FINGERPRINTS, HASHED, INSTALL_SWITCH, ROOT, VERSION, Page, check_changelog, check_current_release, check_discovery, check_image_preloads, check_release_data, check_releases, read_releases, read_versions, split_releases, check_motion, check_privacy, check_ref, check_security_txt, check_site, check_written_versions, discovery_registry, check_vector, check_webp, check_avif, check_png, fingerprint
 
 from check import EXISTING_CSS_BYTES, check_page_delivery
 
@@ -75,6 +75,64 @@ def with_switch(state):
     section = subprocess.run(['node', str(ROOT / 'scripts/changelog.mjs'), '--switch', state], capture_output=True, text=True, check=True).stdout
     before, rest = built.split('<!-- releases:start -->')
     return before + '<!-- releases:start -->' + section + '<!-- releases:end -->' + rest.split('<!-- releases:end -->')[1]
+
+
+class CurrentRelease(unittest.TestCase):
+    def test_one_value_changes_the_release_on_every_page_that_names_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'site'
+            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns('.git', 'dist', 'node_modules'))
+            (root / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
+            release = json.loads((root / 'release.json').read_text())
+            (root / 'release.json').write_text(json.dumps({**release, 'openwiz': '99.0.0'}))
+            build = subprocess.run(['node', 'build.mjs'], cwd=root, capture_output=True, text=True, timeout=120)
+            self.assertEqual(build.returncode, 0, build.stderr)
+            for name in ('index.html', 'faq/index.html', 'team/index.html', 'drivers/index.html', 'drivers.md',
+                         'guides/run-many-coding-agents/index.html', 'SKILL.md', 'llms.txt'):
+                with self.subTest(name=name):
+                    text = (root / 'dist' / name).read_text()
+                    self.assertIn('99.0.0', text)
+                    self.assertNotIn(VERSION, text)
+            for name in ANSWER_PAGES:
+                with self.subTest(name=name):
+                    self.assertIn('OpenWiz 99.0.0 runs automatic local fleets', (root / 'dist' / name).read_text())
+            for name in ('index.html', 'llms-full.txt', 'SKILL.md'):
+                self.assertNotIn('{{', (root / 'dist' / name).read_text())
+            check = subprocess.run(['python3', '-B', 'scripts/check.py'], cwd=root, capture_output=True, text=True, timeout=120)
+            self.assertNotEqual(check.returncode, 0)
+            self.assertIn('add changelog/releases/99.0.0.json from its published notes', check.stderr)
+
+    def test_release_values_and_slots_are_refused_when_wrong(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'release.json'
+            for bad, error in (('{', 'not readable as JSON'), ('[]', 'openwiz must be'), ('{"wizskills": "0.7.0"}', 'openwiz must be'),
+                               ('{"openwiz": "v0.1.4", "wizskills": "0.7.0"}', 'openwiz must be'), ('{"openwiz": "0.1.4"}', 'wizskills must be')):
+                with self.subTest(bad=bad):
+                    path.write_text(bad)
+                    with self.assertRaisesRegex(AssertionError, error):
+                        read_versions(path)
+                    run = subprocess.run(['node', '--input-type=module', '-e',
+                                          "import { pathToFileURL } from 'node:url'; const { readVersions } = await import('./scripts/release.mjs'); readVersions(pathToFileURL(process.argv[1]));",
+                                          str(path)], cwd=ROOT, capture_output=True, text=True)
+                    self.assertNotEqual(run.returncode, 0)
+                    self.assertRegex(run.stderr, error)
+        run = subprocess.run(['node', '--input-type=module', '-e', "import { fill } from './scripts/release.mjs'; fill('{{openwizz}}');"],
+                             cwd=ROOT, capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn('unknown release slot {{openwizz}}', run.stderr)
+
+    def test_the_newest_shown_changelog_entry_is_the_current_release(self):
+        releases = {'old': {'semver': '0.1.0'}, 'now': {'semver': VERSION}, 'later': {'semver': '99.0.0'}}
+        check_current_release(releases, {'99.0.0': 'off'})
+        for shown, ship in ((releases, {}), ({'old': releases['old']}, {}), ({}, {})):
+            with self.subTest(shown=shown), self.assertRaisesRegex(AssertionError, 'newest Changelog entry'):
+                check_current_release(shown, ship)
+
+    def test_a_current_release_written_by_hand_is_refused(self):
+        check_written_versions({'page': 'OpenWiz {{openwiz}} is out. Since OpenWiz 0.1.1, more. In OpenWiz 0.1.0, less.'})
+        for bad in ('OpenWiz 0.1.3 is out', 'In 0.1.3 the fleet runs here', 'https://github.com/openwizdev/OpenWiz/blob/v0.1.3/docs/install.md'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(AssertionError, 'page: write the current release'):
+                check_written_versions({'page': bad})
 
 
 class MarketBrowser(unittest.TestCase):
@@ -554,7 +612,8 @@ class Checks(unittest.TestCase):
                 (guide, r'<link rel="canonical"[^>]*>', '', 'canonical'),
                 (guide, r'"name": "Install OpenWiz"', '"name": "Setup OpenWiz"', 'HowTo JSON-LD'),
                 (guide, r'<h1>How to run many coding agents at once</h1>', '<h1>Run coding agents</h1>', 'guide h1 and HowTo name'),
-                (guide, r'These steps are for OpenWiz 0\.1\.3', 'These steps are for OpenWiz 0.1.4', 'names no release after OpenWiz 0.1.3'),
+                (guide, rf'OpenWiz {re.escape(VERSION)} carries', 'OpenWiz 99.0.0 carries', f'names no release after OpenWiz {VERSION}'),
+                (guide, rf'These steps are for OpenWiz {re.escape(VERSION)}', 'These steps are for OpenWiz 0.1.0', 'the guide names the current release'),
                 ('what-is-openwiz/index.html', r'href="/guides/run-many-coding-agents/">Guide: run many coding agents</a>', 'href="/faq/">Guide</a>', 'overview links the guide'),
                 ('sitemaps/pages.xml', r'<url><loc>https://openwiz\.dev/guides/run-many-coding-agents/</loc>.*?</url>', '', 'sitemap must list'),
                 ('llms.txt', r'- \[How to run many coding agents at once\]\(https://openwiz\.dev/guides/run-many-coding-agents/\)[^\n]*\n', '', 'invalid llms.txt'),
@@ -1423,8 +1482,7 @@ echo <name>
             ('index.html', note, note.replace('x86_64 or ARM64 (aarch64)', 'x86_64')),
             ('index.html', note, note.replace('macOS on Apple silicon or Intel', 'macOS')),
             ('index.html', note, note.replace('No CloudRoom needed: ', '')),
-            ('index.html', note, note.replace(" " + INSTALL_ARM_HTML, "")),
-            ('index.html', note, note.replace('#what-happens-in-order', '#openwiz-010')),
+            ('index.html', note, note.replace(f'/blob/v{VERSION}/', '/blob/v0.1.0/')),
             ('index.html', note, note.replace(link, 'CloudRoom')),
             ('index.html', note, note.replace('https://cloudroom.dev', 'https://cloudroom.dev/x')),
             ('index.html', note, note.replace(' rel="noreferrer"', '')),
@@ -1439,31 +1497,31 @@ echo <name>
                 root = Path(temp) / 'dist'
                 shutil.copytree(ROOT / 'dist', root)
                 changed = (root / page).read_text().replace(good, bad, 1)
-                if i == 8:
+                if i == 7:
                     changed = changed.replace('</main>', note + '</main>', 1)
                 (root / page).write_text(changed)
                 with self.assertRaises(AssertionError):
                     check_site(root)
 
     def test_install_version_label_is_the_only_version_on_the_landing(self):
-        label = '<p class="install-version">OpenWiz <small>0.1.3</small></p>'
+        label = f'<p class="install-version">OpenWiz <small>{VERSION}</small></p>'
         text = (ROOT / 'dist/index.html').read_text()
         self.assertEqual(text.count(label), 1, label)
         shipped = re.findall(r'data-install="[^"]*"', text)
         self.assertEqual(len(shipped), 1, 'one install switch')
         hint = '<p class="install-hint">'
         breaks = [
-            (label, label.replace('0.1.3', '0.1.2')),
+            (label, label.replace(VERSION, '0.1.2')),
             (label, label.replace('OpenWiz', 'OpenWiz 0.02')),
             (label, label.replace('OpenWiz', 'OpenWiz 0.01')),
             (label, ''),
             (label, label + label),
-            (hint, '<p>0.1.3</p>' + hint),
-            ('</main>', '<p>Now 0.1.3</p></main>'),
-            ('</main>', '<p>OpenWiz <small>0.1.3</small></p></main>'),
+            (hint, f'<p>{VERSION}</p>' + hint),
+            ('</main>', f'<p>Now {VERSION}</p></main>'),
+            ('</main>', f'<p>OpenWiz <small>{VERSION}</small></p></main>'),
         ]
         moved = lambda variant, trace: variant.replace(label, trace, 1).replace('</main>', label + '</main>', 1)
-        relocations = ['<!-- OpenWiz <small>0.1.3</small>. -->', f'<!-- {label} -->', '']
+        relocations = [f'<!-- OpenWiz <small>{VERSION}</small>. -->', f'<!-- {label} -->', '']
         for state in INSTALL_SWITCH:
             variant = re.sub(r'(data-count="install-copy">)[^<]*<', lambda m: m[1] + ('Copy' if state == 'live' else 'Copy · coming soon') + '<', text.replace(shipped[0], f'data-install="{state}"'), count=1)
             changelog = with_switch(state)
@@ -1854,8 +1912,8 @@ echo <name>
                 ('drivers/index.html', '</main>', '<p hidden>Later.</p></main>', 'without a script|waits for a script'),
                 ('drivers/index.html', '</head>', '<script>1</script></head>', 'never its own'),
                 ('drivers/index.html', '</head>', '<script src="/drivers/logos/monitor.svg"></script></head>', 'never its own'),
-                ('drivers/index.html', 'In OpenWiz 0.1.3, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', 'where 0.1.3 runs agents'),
-                ('drivers/index.html', 'on boat.dev, a scheduled job installed on your yes starts or wakes the orchestrator, which starts builders.', 'on boat.dev you start builders by hand.', 'where 0.1.3 runs agents'),
+                ('drivers/index.html', f'In OpenWiz {VERSION}, your first fleet runs on your own computer', 'In OpenWiz 0.1.0 you start builders by hand on your own computer', f'where {VERSION} runs agents'),
+                ('drivers/index.html', 'on boat.dev, a scheduled job installed on your yes starts or wakes the orchestrator, which starts builders.', 'on boat.dev you start builders by hand.', f'where {VERSION} runs agents'),
                 ('drivers/index.html', '<code class="install-line">Install OpenWiz</code>', '<code class="install-line">Install OpenWiz now</code>', 'one install line'),
                 ('drivers/index.html', '<p class="voyage-jump"><a href="#all">', '<p class="voyage-jump"><a href="#hosts">', 'jumps to every host'),
                 ('index.html', '<a class="nav-drivers" href="/drivers/" data-count="drivers">Drivers</a>', '', 'identical to the landing|landing top bar needs one Drivers'),

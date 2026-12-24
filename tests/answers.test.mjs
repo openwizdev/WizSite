@@ -121,7 +121,7 @@ test('a duplicate or incomplete record fails before replacing the prior export a
   }
 });
 
-test('all ten guides and comparisons describe OpenWiz 0.1.4 local fleets and Linux ARM64 support', () => {
+test('all ten guides and comparisons describe the current release with local fleets and Linux ARM64 support', () => {
   const records = new URL('../answers/', import.meta.url);
   const files = readdirSync(records).filter(name => name.endsWith('.json'));
   assert.equal(files.length, 10);
@@ -136,8 +136,7 @@ test('all ten guides and comparisons describe OpenWiz 0.1.4 local fleets and Lin
       }
     }
     const body = sections.map(section => section.body).join('\n');
-    assert.match(body, /OpenWiz 0\.1\.4/, file);
-    assert.match(body, /automatic local fleets/i, file);
+    assert.match(body, /OpenWiz \{\{openwiz\}\} runs automatic local fleets/, file);
     assert.match(body, /CloudRoom is optional/, file);
     assert.match(body, /Linux on x86_64 and ARM64 \(aarch64\) with glibc 2\.34 or later/, file);
     assert.doesNotMatch(raw, /(?:Linux|ARM64|local fleets?)[^.!?"]{0,50}(?:unavailable|unsupported|not supported|requires? x86)/i, file);

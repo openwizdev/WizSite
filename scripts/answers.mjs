@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { fill } from './release.mjs';
 
 const root = new URL('../', import.meta.url);
 const escape = text => text.replace(/[&<>"']/g, char => ({
@@ -6,7 +7,7 @@ const escape = text => text.replace(/[&<>"']/g, char => ({
 })[char]);
 
 export function readAnswers(base = root) {
-  return JSON.parse(execFileSync('python3', ['-B', '-c', `
+  return JSON.parse(fill(execFileSync('python3', ['-B', '-c', `
 import json
 import sys
 from pathlib import Path
@@ -32,7 +33,7 @@ for path in sorted(Path('answers').iterdir()):
         sys.exit(f'{path.name}: {error}')
     pages.append(page)
 print(json.dumps(pages))
-`], { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }));
+`], { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })));
 }
 
 export function answerPath({ slug, kind }) {

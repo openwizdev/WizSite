@@ -187,8 +187,8 @@ def git(cwd, *args):
 class SiteDocsMatchTheSite(unittest.TestCase):
     def test_readme_names_the_release_every_page_and_every_function(self):
         readme = read_text('README.md')
-        self.assertIn('0.1.1', readme)
-        self.assertRegex(readme, r'current release')
+        self.assertIn('The current release is on [OpenWiz\'s releases page](https://github.com/openwizdev/OpenWiz/releases/latest)', readme)
+        self.assertNotRegex(readme, r'\d+\.\d+\.\d+')
         self.assertNotIn('coming soon', readme.lower())
         pages = discovery_page_urls()
         self.assertIn('https://openwiz.dev/404.html', pages)

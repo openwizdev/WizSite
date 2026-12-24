@@ -1,0 +1,22 @@
+{
+  "name": "0.1.4",
+  "semver": "0.1.4",
+  "date": "2026-12-16",
+  "headline": "Find and install verified market tools from the command line.",
+  "areas": [
+    {"name": "What's new for you", "bullets": [
+      "openwiz market search <need> [--json] searches the public market index at openwiz.dev/market, ranking verified tools ahead of listed ones and reporting unknown rather than reading credential files (proven on synthetic fixtures).",
+      "openwiz market install <id> previews a market listing and its files in one card, and --yes installs a verified, pinned skill or launches the driver installer (proven on synthetic fixtures).",
+      "install skills now installs the 9 core skills named in core.json (including /wiz) by default, with --skill to add one and --all for the full set, and install install links ~/.local/bin/openwiz by default unless --no-link is passed without editing shell profiles.",
+      "openwiz --version and openwiz -V print the OpenWiz release version, source commit, and whether the binary is a release build or a source build without reading external files or state.",
+      "OpenWiz 0.1.4 pins WizSkills 0.7.0 (including /wiz, strict Agent Skills frontmatter, and ARM64 Linux install-skill support) and refuses a stale skills lock.",
+      "Tested on synthetic fixtures and dry-run checks only: the new commands, install skills, install install, and the npm and Homebrew release tooling. A live end-to-end market install, npm publish and Homebrew tap bump are not checked live yet. WizSkills 0.7.0 is tagged live on openwizdev/WizSkills."
+    ]},
+    {"name": "Under the hood", "bullets": [
+      "The workspace version in Cargo.toml is 0.1.4, source builds report the release version, and packaging refuses a release version that differs from the source version.",
+      "Releases can publish the zero-dependency openwiz-cli npm launcher via GitHub OIDC and render a checksum-verified Homebrew formula with a dry-run-tested tap bump script.",
+      "The openwiz.dev market index serves every listing, carries ?ref= links, and publishes registry.json."
+    ]}
+  ],
+  "notes": "https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4"
+}

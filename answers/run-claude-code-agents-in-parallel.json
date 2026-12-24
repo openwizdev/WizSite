@@ -12,7 +12,7 @@
     },
     {
       "heading": "Running OpenWiz on your computer",
-      "body": "OpenWiz 0.1.4 runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
+      "body": "OpenWiz {{openwiz}} runs automatic local fleets with your signed-in Claude Code or Codex. CloudRoom is optional. You can use macOS on Apple silicon or Intel, or Linux on x86_64 and ARM64 (aarch64) with glibc 2.34 or later. On Intel Macs and ARM64 Linux, choose this computer or boat.dev.\n\nTell your agent `Install OpenWiz` to get the core skills. To add a tool, use `openwiz market search <need>` and preview its files with `openwiz market install <id>`. Add `--yes` to install a verified skill or start a driver installer. [OpenWiz 0.1.4 release notes](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.4)"
     }
   ],
   "steps": [

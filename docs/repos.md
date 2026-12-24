@@ -20,7 +20,7 @@ OpenWiz is the factory’s command and kernel. It reads and drives your coding a
 - `openwiz loop` checks loop files, shows what would change, creates or updates one Cloudroom loop, and writes your live loops back to files.
 - `openwiz help --agent` lists every command for scripts and agents, and most commands give one clean result with `--json`.
 
-The current release is [OpenWiz 0.01 (0.1.0)](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.0) for macOS and Linux. It and the earlier pre-releases are on [GitHub](https://github.com/openwizdev/OpenWiz/releases) and trail main. Most of this is tested on synthetic fixtures only.
+The current release is on [the releases page](https://github.com/openwizdev/OpenWiz/releases/latest), for macOS and Linux. It and the earlier pre-releases are on [GitHub](https://github.com/openwizdev/OpenWiz/releases) and trail main. Most of this is tested on synthetic fixtures only.
 
 ### [WizSkills](https://github.com/openwizdev/WizSkills#readme)
 
@@ -58,7 +58,7 @@ WizMarket is the registry behind [openwiz.dev/market](https://openwiz.dev/market
 
 ### [WizSite](https://github.com/openwizdev/WizSite#readme)
 
-WizSite is openwiz.dev. It is a static site on Cloudflare Pages. The app reads GitHub from your browser. OpenWiz 0.01 (0.1.0) is the current release, and the landing install box is live: **Copy** copies `Install OpenWiz from github.com/openwizdev/OpenWiz`.
+WizSite is openwiz.dev. It is a static site on Cloudflare Pages. The app reads GitHub from your browser. The landing install box is live: **Copy** copies `Install OpenWiz from github.com/openwizdev/OpenWiz`.
 
 - [The landing page](https://openwiz.dev/) walks through a sample to-do build and the agents OpenWiz works with.
 - The other pages are [What is OpenWiz?](https://openwiz.dev/what-is-openwiz/), [the guide](https://openwiz.dev/guides/run-many-coding-agents/), [FAQ](https://openwiz.dev/faq/), [Drivers](https://openwiz.dev/drivers/), [Changelog](https://openwiz.dev/changelog/), [Market](https://openwiz.dev/market/), [For your team](https://openwiz.dev/team/) and [Pricing](https://openwiz.dev/pricing/).

@@ -383,7 +383,9 @@ class Ship(unittest.TestCase):
 
     def build(self, root, switch=None, check=True):
         if switch:
-            (root / 'release.json').write_text(json.dumps({'changelog': {'0.2.0': switch}}))
+            release = json.loads((ROOT / 'release.json').read_text())
+            current = '0.2.0' if switch == 'on' else release['openwiz']
+            (root / 'release.json').write_text(json.dumps({**release, 'openwiz': current, 'changelog': {'0.2.0': switch}}))
         steps = [['node', 'build.mjs']] + ([['python3', '-B', 'scripts/check.py']] if check else [])
         for step in steps:
             done = subprocess.run(step, cwd=root, capture_output=True, text=True, timeout=300)
@@ -398,7 +400,9 @@ class Ship(unittest.TestCase):
             self.assertEqual(self.build(root, 'off'), today)
             shipped = self.build(root, 'on')
             entries = Entries(shipped.split('<!-- releases:start -->')[1].split('<!-- releases:end -->')[0]).entries
-            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', '0.1.3', '0.1.2', '0.1.1', '0.1.0'])
+            released = [e['h2'].strip() for e in Entries(today.split('<!-- releases:start -->')[1].split('<!-- releases:end -->')[0]).entries]
+            self.assertEqual(released[0], json.loads((ROOT / 'release.json').read_text())['openwiz'])
+            self.assertEqual([e['h2'].strip() for e in entries], ['0.03', *released])
             self.assertEqual(sum(len(area['bullets']) for area in entries[0]['areas']), 60)
             self.assertEqual(shipped.split('<!-- releases:start -->')[0], today.split('<!-- releases:start -->')[0])
             page = root / 'dist/changelog/index.html'
