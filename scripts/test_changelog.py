@@ -421,6 +421,9 @@ class Ship(unittest.TestCase):
             root = self.site(temp)
             self.add_fixture_after_the_real_releases_as_0_03(root)
             built = self.build(root, 'on', check=False)
+            releases = [json.loads(path.read_text()) for path in (root / 'changelog/releases').glob('*.json')]
+            areas = [area for data in releases for area in data.get('areas', [])]
+            lines = sum(len(part['bullets']) for part in [*areas, *(data for data in releases if 'bullets' in data)])
             (root / 'dist/changelog/index.html').write_text(built.replace('</body>', MEASURE + '</body>'))
             for width, height in ((390, 844), (1440, 900)):
                 (root / f'dist/frame-{width}.html').write_text(FRAME % (width, height))
@@ -441,7 +444,7 @@ class Ship(unittest.TestCase):
                         self.assertLessEqual(seen['scroll'], width)
                         self.assertLessEqual(seen['right'], width)
                         self.assertGreaterEqual(seen['left'], 0)
-                        self.assertEqual((seen['lines'], seen['areas']), (95, 12))
+                        self.assertEqual((seen['lines'], seen['areas']), (lines, len(areas)))
                         self.assertGreaterEqual(seen['font'], 15)
             finally:
                 server.shutdown()
